@@ -1,20 +1,24 @@
-import type { Metadata } from "next";
-import { DM_Serif_Display, JetBrains_Mono, Manrope } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import "@fontsource/press-start-2p/latin-400.css";
+import "@fontsource/press-start-2p/cyrillic-400.css";
+import "@fontsource/russo-one/latin-400.css";
+import "@fontsource/russo-one/cyrillic-400.css";
+import { Arcade } from "@/components/arcade";
+import { Platform } from "@/components/platform";
 import "./globals.css";
 
-const display = DM_Serif_Display({ variable: "--font-display", subsets: ["latin"], weight: "400" });
-const body = Manrope({ variable: "--font-body", subsets: ["latin"] });
-const mono = JetBrains_Mono({ variable: "--font-num", subsets: ["latin"] });
-
 export const metadata: Metadata = {
-  title: "Jev Poker Tutor",
-  description: "Play No-Limit Hold'em against bots while TypeSafe AI's Jev reads opponents and recommends your best move.",
+  title: "Pixel Poker · Техасский холдем",
+  icons: { icon: "/pixel/chip.webp" },
+  description: "Учебный холдем с ботами и друзьями.",
 };
+
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#151632" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+    <html lang="ru" className="h-full antialiased">
+      <body><Arcade>{children}<Platform/></Arcade></body>
     </html>
   );
 }

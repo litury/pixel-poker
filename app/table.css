@@ -1,0 +1,378 @@
+.lab::before {background-image:linear-gradient(#110e2a99,#090a25c9),var(--land)}
+.game-shell {display:flex;flex-direction:column;align-items:center;gap:12px;--card:clamp(42px,min(7.7dvh,6vw),78px)}
+.toolbar,.console {display:flex;align-items:center;gap:10px;width:min(100%,1080px)}
+.table-title {font:clamp(12px,1.35vw,19px) var(--pixel);color:var(--gold);text-shadow:2px 3px #15142f;margin-right:auto}
+.table-title small {display:block;font:14px "Russo One";color:#fff3d4;margin-top:5px}
+.series-track {display:block;height:4px;background:#060727;margin-top:3px}
+.series-track span {display:block;background:var(--aqua);height:100%;transition:width .35s}
+.series-end {color:var(--gold);text-shadow:1px 2px #15132a}
+.restart {font-size:23px;line-height:1}
+.stage {position:relative;flex:1;width:min(100%,1100px,145dvh);min-height:425px;max-height:840px;margin:auto;isolation:isolate}
+.rail,.cloth,.cloth::before {position:absolute;border-radius:999px}
+.rail {inset:10% 5% 13%;background:linear-gradient(#ffc879 0%,#d87a51 4%,#84425a 10%,#4c263f 35%,#9a4f49 85%,#ffb05f 100%);border:4px solid #21162f;box-shadow:0 6px #722e42,0 11px #171125,0 22px 32px #070d27aa,inset 0 0 0 4px #f4a365}
+.cloth {inset:13px;border:4px solid #26172d;background:radial-gradient(ellipse,#0c776b91,#092f3bbb),url(/pixel/felt.webp);box-shadow:inset 0 0 24px #020f2c99,inset 0 0 0 2px #29988f}
+.cloth::before {content:"";inset:6%;border:2px dashed #ffe6a43b}
+.community,.seat {position:absolute;display:flex;align-items:center;flex-direction:column;transform:translate(-50%,-50%);left:50%;top:48%;gap:8px}
+.bank,.waiting,.street {text-shadow:1px 2px #051528a1}
+.bank {display:flex;align-items:center;gap:8px;background:#091831;border:2px solid #bba565;padding:4px 14px;border-radius:8px;color:#fff4d5;font-size:15px;animation:pop .21s ease-out}
+.bank b {font:16px var(--pixel);color:var(--gold)}
+.bank {position:relative;font-variant-numeric:tabular-nums}
+.bank:not(.outcome) b {min-width:3ch;text-align:center}
+.seat .seat-tag {transition:border-color .18s,box-shadow .18s}
+.seat.turn .seat-tag {border-color:var(--gold);box-shadow:0 0 0 2px #4e3915,0 0 14px #f4bf4855}
+.seat.winner .avatar {animation:salute .46s ease-out .36s}
+@keyframes salute {45% {transform:translateY(-5px) rotate(7deg)} 75% {transform:rotate(-4deg)}}
+.crown {display:inline-block;width:1.15em;vertical-align:middle;shape-rendering:crispEdges}
+.bank.outcome {font-size:clamp(15px,2.7dvh,26px);line-height:1.2;text-transform:uppercase;letter-spacing:.04em;border-radius:4px;padding:.2em .6em;border:2px solid #090f23;box-shadow:0 3px #090f23,inset 0 2px #fff4;white-space:nowrap;color:var(--paper);background:#22213f}
+.outcome.won {background:var(--gold);color:#281932;text-shadow:none}
+.outcome.lost b {color:#ff998b}
+.outcome.won b {color:inherit}
+.outcome b {font-size:.84em;margin-left:.25em}
+.street span {display:inline-block;max-width:28vw;text-overflow:ellipsis;overflow:hidden;vertical-align:bottom;color:var(--gold)}
+.winner .move .crown {width:15px;vertical-align:baseline}
+@media (max-height:640px) {
+  .bank.outcome {font-size:14px;padding:2px 6px}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .bank.outcome {font-size:12px}
+  .street span {max-width:13vw}
+}
+.chip.flying {position:absolute;left:calc(50% - 11px);top:calc(50% - 11px);width:22px;height:22px;opacity:0;pointer-events:none;filter:drop-shadow(0 3px 1px #171735a6)}
+.stage .community {z-index:2;pointer-events:none}
+.stage .board .pc {pointer-events:auto}
+.mine .pocket .pc:active {transform:translateY(-13px) scale(1.14);box-shadow:0 12px 12px #070d27a6}
+.seat-tag:active {transform:translateY(3px) scale(.96)}
+.turn .avatar {animation:nod 1.6s ease infinite}
+@keyframes nod {50%{transform:translateY(-3px) rotate(-5deg)}}
+.stage .board .pc {animation-name:turn-card;animation-duration:.32s}
+@keyframes turn-card {from{transform:perspective(300px) rotateY(90deg) translateY(-20px);opacity:0}70%{transform:perspective(300px) rotateY(-12deg) translateY(-4px)}}
+.chip,.radio,.avatar,.royal,.back-card {display:inline-block;background-position:center;background-size:contain;background-repeat:no-repeat;image-rendering:pixelated}
+.chip {width:1.35em;height:1.3em;background-image:url(/pixel/chip.webp);vertical-align:middle}
+.board,.pocket {display:flex;gap:calc(var(--card)*.1);align-items:center}
+.pc,.card-slot {position:relative;width:var(--card);aspect-ratio:5/7;border-radius:6%;display:inline-block;flex:none}
+.card-slot {border:1px solid #adffe229;background:#06282c42;box-shadow:inset 0 2px #00191938}
+.pc {background-color:#fff6dc;color:#201f3d;box-shadow:0 2px #c7b9b8,0 4px #10162b,0 6px 6px #0015328c;animation:deal .24s backwards;transition:transform .15s;border:1px solid #251839;overflow:hidden}
+.pc strong {position:absolute;top:7%;left:8%;font:calc(var(--card)*.32) var(--pixel);z-index:1}
+.pip {position:absolute;width:69%;bottom:10%;right:15%}
+.pc:has(.royal) .pip {top:5%;right:6%;width:35%}
+.royal {position:absolute;bottom:0;left:2%;width:96%;height:68%;background-image:url(/pixel/royals.webp);background-size:300% 100%}
+.back-card {background-image:url(/pixel/back.webp);background-size:100% 100%;border:2px solid #ffe4a3}
+.suit-h,.suit-d {color:#dc3548}
+html[data-colors=on] .suit-d {color:#2767c7}
+html[data-colors=on] .suit-c {color:#0a815b}
+.street {font-size:14px;text-transform:uppercase;letter-spacing:1.4px;color:#c5f3d9;text-align:center;white-space:nowrap;margin-top:3px}
+.seat {gap:4px;z-index:1}
+.seat0 {top:84%}
+.seat1,.seat5 {top:67%}
+.seat2,.seat4 {top:29%}
+.seat1,.seat2 {left:12%}
+.seat4,.seat5 {left:88%}
+.seat3 {top:13%}
+.seat:not(.mine) .pocket {--card:clamp(24px,3.8dvh,39px);gap:2px;margin-bottom:-9px}
+.pocket .pc:first-child {rotate:-6deg}
+.pocket .pc:nth-child(2) {rotate:6deg}
+.pocket .pc {transition:transform .2s}
+.mine .pocket {--card:clamp(53px,9dvh,92px);margin-bottom:2px}
+.mine .pocket .pc:hover,.board .pc:hover {transform:translateY(-7px) scale(1.05)}
+.seat-tag,.empty {min-width:132px;display:flex;align-items:center;justify-content:center;position:relative;gap:7px;min-height:54px;padding:4px 10px 4px 6px;box-shadow:inset 0 2px var(--shine),0 3px #0e0e24}
+.avatar {width:43px;aspect-ratio:1;background:url(/pixel/avatars.webp);background-size:300% 200%;flex-shrink:0;filter:drop-shadow(0 2px #10132e)}
+.identity {display:grid;flex:1;text-align:left;line-height:1.2}
+.player-name {font-size:15px;max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stack {font-size:14px;color:var(--gold);display:flex;align-items:center;gap:3px}
+.seat-tag>.dealer {position:absolute;top:0;right:0;transform:translate(40%,-66%);width:clamp(21px,3dvh,28px);aspect-ratio:1;background:url(/pixel/dealer.webp) center/contain;filter:drop-shadow(0 2px #16142d);image-rendering:pixelated;pointer-events:none;z-index:4}
+.role {position:absolute;left:4px;bottom:-6px;background:#16132e;color:#bfb5ec;line-height:1;padding:2px 4px;border-radius:3px;font-size:9px}
+.role:empty {display:none}
+.move {min-height:19px;line-height:18px;font-size:12px;text-align:center;padding:0 7px;border-radius:4px;background:#0e102ae0;animation:pop .16s}
+.move:empty {visibility:hidden}
+.move .stake {display:inline-flex;align-items:center;gap:2px;color:var(--gold);margin-left:5px}
+.stake .chip {width:1em;height:1em}
+.turn .move .stake {color:#121835}
+.seat .move:has(.stake) {background:#0b2831;border-radius:8px;box-shadow:0 1px #488579;white-space:nowrap}
+.seat.turn .move {background:var(--gold);color:#211737}
+.blind {color:#ffd988;font-size:.92em;letter-spacing:.04em;border-right:1px solid #816c4a;padding-right:4px}
+.seat .move:has(.stake) {display:flex;align-items:center}
+.seat:not(.mine).folded .seat-tag {opacity:.78}
+.winner .seat-tag {border-color:var(--gold)}
+.winner .move {color:#121835}
+.winner .seat-tag,.shine {box-shadow:0 0 0 3px #ffd06a,0 0 15px #fdb932}
+.winner .move {background:var(--gold)}
+.winner .avatar {animation:cheer .52s .83s ease-out}
+.winner .stack {animation:cash-in .4s .83s ease-out}
+.revealed .pc:not(.shine) {filter:brightness(.7) saturate(.55)}
+.revealed .pc {transition:filter .25s .3s,translate .24s .32s,transform .15s}
+.revealed .shine {translate:0 -5%;z-index:1}
+.revealed .board {padding-top:calc(var(--card)*.1)}
+.stack {font-variant-numeric:tabular-nums}
+@keyframes cheer {30% {transform:translateY(-28%) rotate(-12deg)} 65% {transform:translateY(-8%) rotate(9deg)}}
+@keyframes cash-in {40% {transform:scale(1.14);color:white}}
+.folded .pocket,.folded .seat-tag {filter:saturate(.25) brightness(.66)}
+.folded:not(.mine) .pocket {opacity:0;animation:muck .32s ease-in both}
+.folded:not(.mine) .pocket .pc {rotate:0deg;transition:rotate .16s,translate .16s}
+.folded:not(.mine) .pocket .pc:first-child {translate:34% 0}
+.folded:not(.mine) .pocket .pc:nth-child(2) {translate:-34% 0}
+.seat1,.seat2 {--muck-x:125%}
+.seat4,.seat5 {--muck-x:-125%}
+.seat1,.seat5 {--muck-y:-45%}
+.seat3 {--muck-y:155%}
+@keyframes muck {0%,28%{opacity:1}to{translate:var(--muck-x,0) var(--muck-y,75%);scale:.64;opacity:0}}
+.empty {border:2px dashed #8de2cec2;color:#defff2;background:#143341cc;border-radius:10px;box-shadow:none}
+.console {justify-content:center;gap:18px;min-height:84px;flex-wrap:wrap}
+.coach,.actions,.sizes {display:flex;align-items:center;justify-content:center;gap:10px}
+.coach {background:#161733f2;border:2px solid #635984;border-radius:10px;min-width:282px;justify-content:space-between;padding:4px 10px;box-shadow:0 3px #0a0c23}
+.radio-prompt {display:flex;align-items:center;gap:8px;text-align:left;font-size:14px;min-width:0;flex:1}
+.radio-prompt:disabled {opacity:1;filter:none}
+.coach-copy {display:grid;gap:2px;line-height:1.23}
+.coach-copy strong {font-size:1.13em;color:var(--gold)}
+.coach-copy small {color:#cbc9e5;font-size:.94em;font-variant-numeric:tabular-nums}
+.coach-copy b {color:var(--aqua)}
+.coach-copy small span {white-space:nowrap}
+.radio {background-image:url(/pixel/radio.webp);width:47px;height:53px;flex-shrink:0}
+.switch {font:10px var(--pixel);color:#bdb2df;padding:14px 5px}
+.switch[aria-pressed=true] {color:var(--aqua)}
+.actions {flex-wrap:nowrap;gap:10px;position:relative;min-height:53px}
+.actions.choosing>.key {flex:1;min-width:0;padding-inline:3px;white-space:nowrap;font-size:clamp(13px,1.65vw,17px)}
+.console.coached {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:84px;max-width:950px;flex:none}
+.coached .coach {height:100%;min-width:0}
+.coached .actions {grid-column:2}
+.coached .series-end {text-align:center}
+.console:not(.coached) .actions.choosing {width:min(100%,480px)}
+@media (min-width:761px) and (max-width:890px) {
+  .coach .radio {display:none}
+  .coach .radio-prompt {font-size:13px}
+}
+.actions .key {min-width:108px;min-height:53px}
+.waiting {max-width:390px;text-align:center}
+.actions .next-hand {width:100%}
+.actions .commit-all {flex-grow:1.6}
+.wager {display:grid;grid-template-columns:44px 44px minmax(50px,1fr) 44px minmax(110px,auto);gap:6px;align-items:center;width:100%}
+.wager .square,.wager .key {min-width:0;min-height:44px;padding:4px;font-size:20px}
+.wager .submit-bet {font-size:13px;letter-spacing:0;white-space:nowrap}
+.wager .cancel {color:#ffafa2}
+.wager input {appearance:none;width:100%;min-width:0;height:44px;cursor:pointer;background:linear-gradient(var(--gold),#dc8938) left center no-repeat,linear-gradient(#0b0b22 75%,#5f597e 75%) left center no-repeat}
+.wager input::-webkit-slider-thumb {appearance:none;width:26px;height:26px;background:url(/pixel/chip.webp) center/contain no-repeat;image-rendering:pixelated;filter:drop-shadow(0 3px #101029)}
+.wager input::-moz-range-thumb {width:26px;height:26px;border:0;background:url(/pixel/chip.webp) center/contain no-repeat;image-rendering:pixelated;filter:drop-shadow(0 3px #101029)}
+.wager input:active {cursor:grabbing}
+.wager input:focus-visible {outline:2px solid var(--aqua)}
+.presets {grid-column:1/-1;display:flex;gap:6px}
+.presets button {flex:1;background:#171934;border:2px solid #655e88;border-radius:6px;font-size:14px;min-height:32px}
+.presets button[aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
+.actions:has(.wager)>b {right:0}
+.winning-five {--card:clamp(35px,10vw,52px);margin-top:8px}
+.sizes {justify-content:space-between}
+.sizes strong {font:20px var(--pixel);color:var(--gold)}
+.sizes .square {flex:1;max-width:84px}
+.notice {position:fixed;top:75px;left:50%;transform:translateX(-50%);padding:10px;background:#371934;z-index:10}
+.room-panel {display:grid;gap:12px;width:min(100%,390px);min-width:0;background:#161733f2;padding:10px 14px;border:2px solid #625488;border-radius:8px}
+.room-code,.inline-form {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.room-code {color:var(--gold);letter-spacing:1px}
+.room-code .small-link {padding:4px;font-size:14px}
+.room-panel .key {flex:auto;font-size:15px}
+.room-panel summary {font-size:14px;color:#cabce1;padding-top:6px}
+.room-panel .sizes {overflow-wrap:anywhere}
+.lab section {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:18px auto;padding:18px;width:min(100%,850px);--card:clamp(38px,8vw,64px)}
+.lab h2 {width:100%;color:var(--gold)}
+.review {padding:8px;background:#171838;margin-top:5px}
+@keyframes deal {from {transform:translate(-12px,-28px) rotate(-14deg) scale(.78);opacity:0} 72% {transform:translateY(2px) rotate(2deg) scale(1.02)}}
+@keyframes pop {from {transform:scale(.88)}}
+@media (max-width:840px) {
+  .game-shell {--card:clamp(33px,6.6vw,48px);gap:7px}
+  .game-shell .square {min-width:38px;min-height:40px;padding:5px}
+  .seat-tag,.empty {min-width:100px;padding:3px;gap:3px;min-height:44px}
+  .seat-tag .avatar {width:33px}
+  .console {gap:10px}
+  .toolbar {gap:6px}
+  .table-title {font-size:10px;line-height:1.5}
+  .table-title small {font-size:11px;margin-top:2px}
+  .player-name {font-size:13px;max-width:68px}
+}
+@media (max-width:620px), (max-aspect-ratio:4/5) {
+  .game-shell {padding-inline:9px;--card:clamp(37px,min(12vw,6.2dvh),62px);padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  .stage {min-height:410px;max-width:560px}
+  .rail {inset:6% 6% 9%;border-radius:45% / 30%}
+  .cloth {inset:8px}
+  .cloth::before {border-radius:44% / 30%}
+  .community {gap:5px;top:47%}
+  .bank {font-size:12px;padding:2px 10px;gap:5px}
+  .bank b {font-size:12px}
+  .street {font-size:11px;letter-spacing:.5px}
+  .seat1,.seat2 {left:16%}
+  .seat4,.seat5 {left:84%}
+  .seat1,.seat5 {top:69%}
+  .seat2,.seat4 {top:24%}
+  .seat3 {top:12%}
+  .seat0 {top:84%}
+  .seat-tag,.empty {min-width:clamp(84px,26vw,114px);min-height:42px}
+  .empty {font-size:13px}
+  .player-name {max-width:clamp(45px,13vw,68px)}
+  .seat-tag .avatar {width:clamp(26px,8vw,40px)}
+  .seat-tag>small {font-size:8px}
+  .seat:not(.mine) .pocket {--card:clamp(21px,3.4dvh,32px)}
+  .mine .pocket {--card:clamp(42px,7.3dvh,76px)}
+  .move {font-size:11px;line-height:16px;min-height:16px}
+  .stack {font-size:12px}
+  .actions {width:100%;gap:7px;position:relative;min-height:44px}
+  .actions .key {flex:1;min-width:0;min-height:46px;font-size:clamp(13px,3.7vw,18px);padding:7px 4px;letter-spacing:0}
+  .coach {width:100%;min-width:0;padding:0 8px}
+  .radio {width:36px;height:42px}
+  .radio-prompt {font-size:13px}
+  .console {max-width:510px}
+}
+@media (max-width:380px) {
+  .toolbar {gap:4px}
+  .table-title {font-size:9px}
+  .table-title small {max-width:103px}
+  .game-shell .square {min-width:34px}
+}
+@media (max-width:620px) and (max-height:640px) {
+  .game-shell {padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom));gap:5px}
+  .stage {min-height:363px}
+  .seat:not(.mine) .pocket {--card:18px}
+  .seat-tag,.empty {min-height:37px}
+  .seat3 {top:11%}
+  .seat2,.seat4 {top:22%}
+  .seat1,.seat5 {top:70%}
+  .seat0 {top:85%}
+  .street {font-size:10px}
+  .community {gap:3px}
+  .radio {height:35px}
+  .console {gap:7px}
+}
+@media (max-width:760px), (max-aspect-ratio:4/5) {
+  .console.coached {grid-template-columns:minmax(0,1fr);grid-template-rows:78px 46px;gap:10px;max-width:510px}
+  .coached .actions {grid-column:1;grid-row:2;min-height:46px}
+  .coached .switch {align-self:flex-start;padding:11px 2px;min-height:40px}
+  .coach {padding:2px 7px;gap:3px}
+  .radio-prompt {font-size:clamp(12px,3.35vw,14px);gap:6px}
+  .actions.choosing>.key {font-size:clamp(12px,3.5vw,16px)}
+  .wager {grid-template-columns:44px 44px minmax(40px,1fr) 44px 28%;gap:4px}
+  .game-shell .wager .square {min-height:44px}
+  .wager .submit-bet {flex-direction:column;gap:1px;font-size:12px;padding:2px;height:46px}
+  .wager .submit-bet b {font-size:15px}
+  .wager .presets {display:none}
+  .game-shell .stage {min-height:min(410px,calc(100svh - 225px))}
+}
+@media (max-width:365px) {
+  .coach .radio {display:none}
+  .coach-copy small,.coach-copy {font-size:12px}
+  .lobby-menu .small-link {font-size:14px;padding-inline:5px}
+}
+@media (max-width:620px) and (max-height:600px) {
+  .stage .seat0 {top:82%}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .game-shell {display:grid;grid-template-columns:1fr clamp(152px,23vw,245px);grid-template-rows:auto 1fr;padding-block:6px;gap:6px;--card:clamp(29px,8.5dvh,44px)}
+  .toolbar {grid-column:1/-1;justify-self:center;gap:6px}
+  .toolbar .square {min-height:34px;min-width:38px;padding:4px}
+  .table-title {font-size:11px}
+  .table-title small {font-size:11px;margin-top:1px}
+  .stage {height:100%;width:100%;min-height:262px;max-width:850px}
+  .rail {inset:10% 6% 12%}
+  .cloth {inset:5px}
+  .seat {gap:1px}
+  .seat0 {top:83%}
+  .seat1,.seat5 {top:69%}
+  .seat2,.seat4 {top:28%}
+  .seat1,.seat2 {left:13%}
+  .seat4,.seat5 {left:87%}
+  .seat-tag,.empty {min-width:78px;min-height:32px;gap:2px;padding:2px 4px}
+  .seat-tag .avatar {width:23px}
+  .seat-tag>small {font-size:8px;top:-8px}
+  .role {font-size:7px;padding:1px}
+  .player-name,.stack {font-size:10px;max-width:45px}
+  .pocket {--card:clamp(32px,9dvh,48px)!important}
+  .seat:not(.mine) .pocket {--card:16px!important;margin-bottom:-4px}
+  .move {font-size:10px;min-height:14px;line-height:14px;margin-top:3px}
+  .community {gap:3px}
+  .street {font-size:9px}
+  .bank {font-size:10px;padding:1px 6px}
+  .bank b {font-size:10px}
+  .console,.actions {flex-direction:column;flex-wrap:nowrap;gap:9px;width:100%}
+  .console.coached {display:flex;align-self:center;gap:6px}
+  .coached .coach {height:116px;position:relative;justify-content:center;align-items:stretch}
+  .coached .actions {height:148px;justify-content:flex-end}
+  .coached .actions:not(.choosing) {justify-content:center}
+  .coach .radio {display:none}
+  .coached .radio-prompt {font-size:12px;flex:0 1 auto}
+  .coached .switch {align-self:center;padding:5px}
+  .actions.choosing>.key {flex:none;font-size:14px}
+  .actions .key {width:100%;min-height:38px;font-size:14px;padding:6px}
+  .wager {grid-template-columns:44px 1fr 44px;grid-template-rows:32px 44px 44px;gap:4px}
+  .wager .presets {display:flex;gap:2px}
+  .presets button {font-size:11px;min-width:0;padding:0}
+  .wager .cancel {grid-row:3;grid-column:1}
+  .wager .submit-bet {grid-row:3;grid-column:2/-1;font-size:11px;flex-direction:row}
+  .wager .square {min-height:38px;min-width:0;padding:0}
+  .actions:has(.wager) {gap:3px}
+  .coach {min-width:0;width:100%;padding:5px;flex-direction:column;gap:0}
+  .switch {padding:8px}
+  .radio {width:30px;height:36px;flex-shrink:0}
+  .radio-prompt {font-size:12px}
+  .room-panel {padding:6px}
+  .room-code,.inline-form {flex-wrap:wrap}
+}
+.coach-off,.series-end {min-height:44px;align-self:center;color:var(--aqua)}
+.series-end strong {color:var(--gold)}
+.coached .switch {min-width:44px;min-height:44px}
+.coach-copy {overflow-wrap:anywhere}
+.room-panel .room-code button {min-height:44px;letter-spacing:0}
+.room-panel .inline-form {gap:5px;flex-wrap:nowrap}
+.room-panel .inline-form input {min-width:0;flex:1;padding-inline:6px}
+.room-panel select {height:44px;max-width:80px;background:#1a203e;border:1px solid #767796;border-radius:6px;font-size:14px}
+.room-panel .inline-form .key {padding-inline:7px;min-height:44px;min-width:0}
+.room-panel form.inline-form .key {flex:none}
+.room-panel .inline-form select {min-height:44px}
+.room-panel .inline-form input {width:100%}
+.game-shell:has(.room-panel) .stage {min-height:240px}
+.coach-off {background:#151733ed;padding:8px 14px;border-radius:8px;justify-self:center}
+.seat-number {color:#efefdbad;font-size:12px}
+.game-shell .toolbar .square {min-height:44px;min-width:44px}
+.game-shell .toolbar {gap:6px}
+@media (max-width:385px) {
+  .game-shell .toolbar {gap:3px}
+  .game-shell .toolbar .square {padding:3px}
+  .toolbar .table-title {font-size:0}
+  .toolbar .table-title small {font-size:12px;margin:0}
+  .room-panel {padding:5px 8px;gap:5px}
+  .room-panel .inline-form .key {font-size:13px}
+  .coach-copy small {font-size:12px}
+  .coach .radio {display:none}
+}
+@media (min-width:761px) and (min-height:561px) and (max-height:645px) {
+  .game-shell .stage {min-height:calc(100dvh - 201px)}
+  .stage .seat0 {top:82%}
+  .stage .mine .pocket {--card:46px}
+  .stage .community {gap:3px;top:47%}
+  .stage .seat {gap:2px}
+  .stage .seat-tag {min-height:44px;padding-block:2px}
+  .stage .seat-tag .avatar {width:32px}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .game-shell .stage {min-height:0}
+  .game-shell {grid-template-columns:minmax(0,1fr) clamp(174px,24vw,245px);grid-template-rows:44px minmax(0,1fr);height:100dvh}
+  .game-shell .console {gap:5px;max-height:100%;min-height:0}
+  .console.coached .actions {height:144px;gap:5px;flex:none}
+  .console .actions .key {min-height:44px;line-height:1.05}
+  .console .actions.choosing>.key {font-size:13px}
+  .console .wager .presets {display:none}
+  .console .wager {grid-template-rows:44px 44px}
+  .console .wager .cancel,.console .wager .submit-bet {grid-row:2}
+  .console .wager .submit-bet {gap:4px}
+  .room-panel {max-height:100%;overflow:auto}
+  .room-panel .inline-form {flex-wrap:wrap}
+  .room-panel .inline-form input {flex-basis:100%}
+  .room-panel .room-code {gap:2px}
+  .console.coached .coach {height:clamp(96px,calc(100dvh - 218px),130px);padding:3px;align-items:center}
+  .coached .coach .switch {position:absolute;right:0;top:0;padding:2px;font-size:9px;min-height:32px}
+  .coached .coach-copy strong {padding-right:40px;font-size:12px}
+  .coach-copy {font-size:12px}
+  .console .radio-prompt {width:100%}
+  .seat0 {top:80%}
+}
+@media (orientation:landscape) and (max-height:350px) {
+  .stage .seat3 {top:14%}
+  .stage .seat0 {top:82%}
+  .stage .mine .pocket {--card:28px!important;margin-bottom:0}
+  .stage .community {gap:1px;top:47%}
+  .stage .street {margin-top:0}
+  .stage .seat:not(.mine) .pocket {margin-bottom:-7px}
+}
