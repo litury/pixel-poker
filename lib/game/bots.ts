@@ -1,9 +1,25 @@
-import { GameState, PlayerAction, pot } from "./engine";
+import { GameState, PlayerAction, pot } from "./index";
 import { actionMenu, ActionOption } from "../poker/spot";
 import { allCombos, classPercentile, handClass, Range } from "../poker/ranges";
 import { equityVsRanges } from "../poker/equity";
 
 export type Personality = "rock" | "tag" | "lag" | "station" | "maniac";
+
+export const rivals: Record<Personality,{name:string;portrait:number;hint:string}> = {
+  rock:{name:"Шелл",portrait:1,hint:"Шелл редко повышает без сильной руки."},
+  tag:{name:"Сова",portrait:2,hint:"Сова тщательно выбирает руки."},
+  lag:{name:"Шарк",portrait:3,hint:"Шарк часто повышает ставки."},
+  station:{name:"Рик",portrait:4,hint:"Рик не любит сбрасывать карты."},
+  maniac:{name:"Фокс",portrait:5,hint:"Фокс способен блефовать."},
+};
+
+export const botStyles: Record<Personality, string> = {
+  rock: "Скала · ждёт сильную руку, редко блефует",
+  tag: "Тактик · выбирает руки и ставит уверенно",
+  lag: "Натиск · часто играет и повышает ставки",
+  station: "Упрямец · редко сбрасывает даже слабую пару",
+  maniac: "Ураган · давит ставками даже без комбинации",
+};
 
 export interface BotProfile {
   personality: Personality;

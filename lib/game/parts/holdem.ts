@@ -1,77 +1,12 @@
-import { Card, fullDeck, shuffle } from "../poker/cards";
-import { evaluate, winners as bestOf } from "../poker/evaluator";
+import type { GameState, LegalActions, NewHandOptions, Player, PlayerAction, PotResult } from "../contracts";
+import { fullDeck, shuffle } from "../../poker/cards";
+import { evaluate, winners as bestOf } from "../../poker/evaluator";
 
-export type Street = "preflop" | "flop" | "turn" | "river" | "showdown";
-export type ActionType = "fold" | "check" | "call" | "bet" | "raise" | "allin";
-
-export interface Player {
-  id: string;
-  name: string;
-  stack: number;
-  hole: Card[];
-  folded: boolean;
-  allIn: boolean;
-  /** Chips put in on the current street. */
-  committed: number;
-  /** Chips put in over the whole hand. */
-  totalCommitted: number;
-  needsToAct: boolean;
-  isHuman: boolean;
-  sittingOut: boolean;
-}
-
-export interface ActionEvent {
-  street: Street;
-  playerId: string;
-  type: ActionType | "sb" | "bb";
-  /** Total committed this street after the action. */
-  to: number;
-  /** Chips added by this action. */
-  added: number;
-  potAfter: number;
-}
-
-export interface PotResult {
-  amount: number;
-  eligible: string[];
-  winners: string[];
-}
-
-export interface GameState {
-  players: Player[];
-  button: number;
-  sb: number;
-  bb: number;
-  street: Street;
-  board: Card[];
-  deck: Card[];
-  toAct: number;
-  currentBet: number;
-  /** Size of the last full raise (the minimum raise increment). */
-  minRaise: number;
-  history: ActionEvent[];
-  handOver: boolean;
-  results: PotResult[] | null;
-  handNumber: number;
-}
-
-export interface PlayerAction {
-  type: ActionType;
-  /** For bet/raise: the total amount to commit this street ("raise to"). */
-  amount?: number;
-}
-
-export interface LegalActions {
-  canFold: boolean;
-  canCheck: boolean;
-  canCall: boolean;
-  callAmount: number;
-  canRaise: boolean;
-  /** "Raise to" bounds, as total committed this street. */
-  minRaiseTo: number;
-  maxRaiseTo: number;
-  /** True if no bet yet this street (so an aggressive action is a "bet"). */
-  isBet: boolean;
+export function payout(result: PotResult, id: string) {
+  const order = result.winners.indexOf(id);
+  if (order < 0) return 0;
+  const count = result.winners.length;
+  return Math.floor(result.amount / count) + Number(order < result.amount % count);
 }
 
 const clone = (s: GameState): GameState => ({
@@ -97,18 +32,6 @@ function nextSeat(s: GameState, from: number, pred: (p: Player) => boolean): num
   return -1;
 }
 
-export interface NewHandOptions {
-  sb?: number;
-  bb?: number;
-  /** Pre-arranged deck for tests: dealt from the front. */
-  deck?: Card[];
-  handNumber?: number;
-}
-
-/**
- * Start a new hand. Players with 0 chips sit out. `button` is the seat index of the dealer
- * button (it should already be moved by the caller).
- */
 export function newHand(
   seats: Pick<Player, "id" | "name" | "stack" | "isHuman">[],
   button: number,
@@ -147,7 +70,6 @@ export function newHand(
   if (active.length < 2) throw new Error("Need at least 2 players with chips");
   if (players[button].sittingOut) s.button = nextSeat(s, button, (p) => !p.sittingOut);
 
-  // Deal two cards each, starting left of the button
   for (let round = 0; round < 2; round++) {
     let idx = s.button;
     for (let k = 0; k < active.length; k++) {
@@ -184,7 +106,7 @@ export function legalActions(s: GameState): LegalActions {
   const callAmount = Math.min(s.currentBet - p.committed, p.stack);
   const maxRaiseTo = p.committed + p.stack;
   const minRaiseTo = Math.min(s.currentBet + s.minRaise, maxRaiseTo);
-  // A player may raise if they have chips beyond a call and someone else could still respond
+
   const othersCanAct = s.players.some((o, i) => i !== s.toAct && canAct(o));
   return {
     canFold: callAmount > 0,
@@ -198,7 +120,6 @@ export function legalActions(s: GameState): LegalActions {
   };
 }
 
-/** Apply an action for the player to act. Returns a new state. Throws on illegal actions. */
 export function applyAction(state: GameState, action: PlayerAction): GameState {
   if (state.handOver) throw new Error("Hand is over");
   const s = clone(state);
@@ -218,7 +139,7 @@ export function applyAction(state: GameState, action: PlayerAction): GameState {
   let added = 0;
   switch (type) {
     case "fold":
-      if (!legal.canFold) type = "check"; // folding when you can check is just a check
+      if (!legal.canFold) type = "check";
       else p.folded = true;
       break;
     case "check":
@@ -234,7 +155,7 @@ export function applyAction(state: GameState, action: PlayerAction): GameState {
     case "allin": {
       const to = type === "allin" ? legal.maxRaiseTo : Math.round(action.amount ?? 0);
       if (to <= s.currentBet) {
-        // All-in for less than (or equal to) a call is just a call
+
         if (type === "allin" && legal.canCall) {
           added = commitTo(legal.maxRaiseTo);
           break;
@@ -262,7 +183,6 @@ export function applyAction(state: GameState, action: PlayerAction): GameState {
   return settleIfDone(s);
 }
 
-/** Advance streets / finish the hand if the betting round is complete. */
 function settleIfDone(s: GameState): GameState {
   const remaining = s.players.filter(inHand);
   if (remaining.length === 1) return finishHand(s);
@@ -270,9 +190,8 @@ function settleIfDone(s: GameState): GameState {
   const roundOpen = s.players.some((p) => canAct(p) && p.needsToAct);
   if (roundOpen && s.toAct >= 0) return s;
 
-  // Betting round complete: move to next street
   const actors = s.players.filter(canAct);
-  const runOut = actors.length <= 1; // nobody left to bet against
+  const runOut = actors.length <= 1;
   while (true) {
     if (s.street === "river") return finishHand(s);
     dealNextStreet(s);
@@ -288,7 +207,7 @@ function dealNextStreet(s: GameState) {
   for (const p of s.players) p.committed = 0;
   s.currentBet = 0;
   s.minRaise = s.bb;
-  s.deck.shift(); // burn
+  s.deck.shift();
   if (s.street === "preflop") {
     s.board.push(s.deck.shift()!, s.deck.shift()!, s.deck.shift()!);
     s.street = "flop";
@@ -301,7 +220,6 @@ function dealNextStreet(s: GameState) {
   }
 }
 
-/** Split total contributions into main and side pots. */
 export function buildPots(players: Player[]): { amount: number; eligible: string[] }[] {
   const levels = [...new Set(players.filter((p) => p.totalCommitted > 0).map((p) => p.totalCommitted))].sort(
     (a, b) => a - b
@@ -318,7 +236,7 @@ export function buildPots(players: Player[]): { amount: number; eligible: string
     if (amount === 0) continue;
     const last = pots[pots.length - 1];
     if (last && sameSet(last.eligible, eligible)) last.amount += amount;
-    else if (eligible.length === 0 && last) last.amount += amount; // dead money from folded players
+    else if (eligible.length === 0 && last) last.amount += amount;
     else pots.push({ amount, eligible });
   }
   return pots;
@@ -337,7 +255,7 @@ function finishHand(s: GameState): GameState {
     s.results = [{ amount, eligible: [w.id], winners: [w.id] }];
     return s;
   }
-  // Deal any remaining board cards (all-in run-out)
+
   while (s.board.length < 5) {
     s.deck.shift();
     s.board.push(s.deck.shift()!);
@@ -349,16 +267,14 @@ function finishHand(s: GameState): GameState {
     const elig = potInfo.eligible;
     const idxs = bestOf(elig.map((id) => scores.get(id)!));
     const winnerIds = idxs.map((i) => elig[i]);
-    // Odd chips go to the first winner left of the button
+
     const ordered = orderFromButton(s, winnerIds);
-    const share = Math.floor(potInfo.amount / ordered.length);
-    let odd = potInfo.amount - share * ordered.length;
+    const result = { amount: potInfo.amount, eligible: elig, winners: ordered };
     for (const id of ordered) {
       const pl = s.players.find((p) => p.id === id)!;
-      pl.stack += share + (odd > 0 ? 1 : 0);
-      odd--;
+      pl.stack += payout(result, id);
     }
-    results.push({ amount: potInfo.amount, eligible: elig, winners: ordered });
+    results.push(result);
   }
   s.results = results;
   return s;
@@ -374,7 +290,6 @@ function orderFromButton(s: GameState, ids: string[]): string[] {
   return out;
 }
 
-/** Position labels for a 6-max table, relative to the button. */
 export function positionName(s: GameState, seat: number): string {
   const active = s.players.map((p, i) => ({ p, i })).filter(({ p }) => !p.sittingOut);
   const n = active.length;

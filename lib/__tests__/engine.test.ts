@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Card, cards, fullDeck } from "../poker/cards";
-import { applyAction, buildPots, GameState, legalActions, newHand, pot } from "../game/engine";
+import { applyAction, buildPots, GameState, legalActions, newHand, payout, pot } from "../game";
+
+it("allocates odd chips in winner order and excludes losing seats", () => {
+  const result = { amount: 11, winners: ["Ben", "Ada"], eligible: ["Ada", "Ben", "Eli"] };
+  expect(result.eligible.map(id => payout(result, id))).toEqual([5, 6, 0]);
+});
 
 const seat = (id: string, stack = 200) => ({ id, name: id, stack, isHuman: false });
 
