@@ -1,0 +1,80 @@
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Database } from "../database";
+
+type Provider = "web" | "telegram" | "vk";
+
+interface Login {
+  provider: Provider;
+  proof: string;
+}
+
+function equal(_actual: string, _expected: string) {
+  const actual = Buffer.from(_actual);
+  const expected = Buffer.from(_expected);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export function verifyLogin(_login: Login, _now = Date.now()) {
+  if (!_login || typeof _login.proof !== "string" || _login.proof.length > 16384) return;
+  const {provider, proof} = _login;
+  if (provider === "web") {
+    if (process.env.ALLOW_GUESTS === "false" || !/^[a-zA-Z0-9-]{32,128}$/.test(proof)) return;
+    return createHash("sha256").update(proof).digest("hex");
+  }
+  const data = new URLSearchParams(proof);
+  if (new Set(data.keys()).size !== data.size) return;
+  const timestamp = Number(data.get(provider === "telegram" ? "auth_date" : "vk_ts"));
+  const age = Math.floor(_now / 1000) - timestamp;
+  if (!Number.isSafeInteger(timestamp) || age < -60 || age > 3600) return;
+  data.sort();
+  if (provider === "telegram" && process.env.TELEGRAM_BOT_TOKEN) {
+    const hash = data.get("hash") ?? "";
+    data.delete("hash");
+    const payload = [...data].map(([key,value]) => key + "=" + value).join("\n");
+    const secret = createHmac("sha256", "WebAppData").update(process.env.TELEGRAM_BOT_TOKEN).digest();
+    if (!equal(hash, createHmac("sha256", secret).update(payload).digest("hex"))) return;
+    try {
+      const id = JSON.parse(data.get("user") ?? "null")?.id;
+      if (Number.isSafeInteger(id) && id > 0) return String(id);
+    } catch {}
+  }
+  if (provider === "vk" && process.env.VK_APP_SECRET && process.env.VK_APP_ID) {
+    if (data.get("vk_app_id") !== process.env.VK_APP_ID) return;
+    const payload = new URLSearchParams([...data].filter(([key]) => key.startsWith("vk_"))).toString();
+    const signature = createHmac("sha256", process.env.VK_APP_SECRET).update(payload).digest("base64url");
+    const id = data.get("vk_user_id") ?? "";
+    if (equal(data.get("sign") ?? "", signature) && /^[1-9]\d{0,15}$/.test(id)) return id;
+  }
+}
+
+export function createTickets(_database: Pick<Database, "playerAsync">) {
+  const pending = new Map<string, {player: string; room: string; expires: number}>();
+  const sweep = setInterval(() => {
+    for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key);
+  }, 30000);
+  sweep.unref();
+  return {
+    async issueAsync(_request: Request) {
+      const data = await _request.json();
+      const subject = verifyLogin(data);
+      if (!subject) return new Response(null, {status:401});
+      if (typeof data.room !== "string" || !/^(?:[A-Z0-9]{5}|ranked-v1)$/.test(data.room)) {
+        return new Response(null, {status:400});
+      }
+      if (pending.size >= 10000) return new Response(null, {status:429});
+      const player = await _database.playerAsync(data.provider, subject);
+      const ticket = randomBytes(32).toString("base64url");
+      pending.set(ticket, {player, room:data.room, expires:Date.now()+30000});
+      return Response.json({ticket});
+    },
+    consume(_ticket: string, _room: string) {
+      const entry = pending.get(_ticket);
+      pending.delete(_ticket);
+      if (entry && entry.room === _room && entry.expires > Date.now()) return entry.player;
+    },
+    dispose() {
+      clearInterval(sweep);
+      pending.clear();
+    },
+  };
+}

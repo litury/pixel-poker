@@ -1,22 +1,22 @@
-import { Connection, ConnectionContext, routePartykitRequest, Server, WSMessage } from "partyserver";
-import { applyAction, GameState, legalActions, newHand, PlayerAction } from "../lib/game/engine";
-import { botDecision, Personality, PROFILES } from "../lib/game/bots";
-import { shuffle } from "../lib/poker/cards";
+import { WebSocket } from "ws";
+import type { Database } from "../database";
+import { restore, snapshot, type LeagueSnapshot } from "./leagueSnapshot";
+import { applyAction, GameState, legalActions, newHand, PlayerAction } from "../../../lib/game";
+import { botDecision, Personality, PROFILES, rivals } from "../../../lib/game/bots";
+import { shuffle } from "../../../lib/poker/cards";
+import { LEAGUE, advanceLeague, leagueView, leagueMessage, presence, boards, findDuel, type LeagueState } from "../../../lib/room/league";
 import {
   ClientMessage,
   MAX_SEATS,
   redactGame,
+  react,
   RoomSeat,
   RoomView,
   ServerMessage,
   START_STACK,
   TURN_SECONDS,
-} from "../lib/room/protocol";
+} from "../../../lib/room/protocol";
 
-export interface Env {
-  PokerRoom: DurableObjectNamespace<PokerRoom>;
-  [key: string]: unknown;
-}
 
 interface SeatRecord extends RoomSeat {
   stack: number;
@@ -25,6 +25,7 @@ interface SeatRecord extends RoomSeat {
 }
 
 interface RoomData {
+  reactions?:Record<string,number>;
   seats: (SeatRecord | null)[];
   /** Secret player token → public seat id. Never sent to clients. */
   tokens: Record<string, string>;
@@ -39,11 +40,12 @@ interface RoomData {
   turnKey: string | null;
 }
 
-interface ConnState {
+
+export interface Connection {
+  socket: WebSocket;
   token: string;
 }
 
-const BOT_NAMES = ["Ava", "Ben", "Cleo", "Dev", "Eli", "Fay"];
 const BOT_DELAY_MS = 900;
 const NEXT_HAND_DELAY_MS = 5000;
 const AWAY_ACT_DELAY_MS = 700;
@@ -63,53 +65,151 @@ const emptyRoom = (): RoomData => ({
 
 const newId = () => crypto.randomUUID().slice(0, 8);
 
-export class PokerRoom extends Server<Env> {
-  static options = { hibernate: true };
-  room: RoomData = emptyRoom();
 
-  async onStart() {
-    this.room = (await this.ctx.storage.get<RoomData>("room")) ?? emptyRoom();
-    // After a restart, trust only sockets that are actually still open for "connected"
-    const live = new Set([...this.getConnections<ConnState>()].map((c) => c.state?.token));
-    for (const [token, seatId] of Object.entries(this.room.tokens)) {
-      const seat = this.seatById(seatId);
-      if (seat && !seat.isBot) seat.connected = live.has(token);
-    }
+export class PokerRoom {
+  private room = emptyRoom();
+  private league?: LeagueState;
+  private ranking?: ReturnType<typeof boards>;
+  private clients = new Set<Connection>();
+  private timer?: ReturnType<typeof setTimeout>;
+  private deadline: number | null = null;
+  private queue = Promise.resolve();
+  private pending = 0;
+  private stopping = false;
+  private counters=new Map<string,number>();
+
+  private increment(event:string) {
+    this.counters.set(event,(this.counters.get(event)??0)+1);
   }
 
-  // ---------- connection lifecycle ----------
+  private flushCounters() {
+    for(const [event,hits] of this.counters){
+      void this.database.countAsync("server",event,hits).catch(()=>console.warn("Не удалось обновить общий счётчик",event));
+    }
+    this.counters.clear();
+  }
 
-  onConnect(conn: Connection<ConnState>, ctx: ConnectionContext) {
-    const url = new URL(ctx.request.url);
-    const token = url.searchParams.get("token") ?? "";
-    if (token.length < 16) {
-      conn.close(4000, "missing token");
+  constructor(
+    private name: string,
+    private database: Database,
+    private idle: () => void,
+    private failed: (error: Error) => void,
+  ) {
+    this.enqueue(() => this.restoreAsync());
+  }
+
+  enqueue(_task: () => Promise<void>) {
+    if (this.stopping) return;
+    this.pending++;
+    this.queue = this.queue.then(async () => {
+      if (!this.stopping && this.deadline !== null && this.deadline <= Date.now()) await this.alarmAsync();
+      await _task();
+    }).catch(error => {
+      this.stopping = true;
+      this.failed(error);
+    }).finally(() => {
+      this.pending--;
+      if (!this.pending && !this.clients.size && this.deadline === null) this.idle();
+    });
+  }
+
+  async shutdownAsync() {
+    this.stopping = true;
+    clearTimeout(this.timer);
+    await this.queue;
+  }
+
+  private schedule(_deadline: number | null) {
+    clearTimeout(this.timer);
+    this.deadline = _deadline;
+    if (_deadline === null || this.stopping) return;
+    this.timer = setTimeout(() => {
+      this.enqueue(async () => {
+        if (this.deadline === _deadline && this.deadline > Date.now()) this.schedule(this.deadline);
+      });
+    }, Math.max(1, _deadline - Date.now()));
+  }
+
+  private async restoreAsync() {
+    if (this.name === LEAGUE) {
+      this.league = restore(await this.database.loadAsync<LeagueSnapshot>(this.name));
+      this.league.onEvent=event=>this.increment(event);
+      advanceLeague(this.league, Date.now());
+      for (const match of new Set(this.league.matches.values())) {
+        for (const token of match.ids) presence(this.league, token, false, Date.now());
+      }
+      await this.saveLeagueAsync(this.league);
       return;
     }
-    conn.setState({ token });
+    const saved = await this.database.loadAsync<RoomData>(this.name);
+    if (!saved) return;
+    this.room = saved;
+    for (const seat of saved.seats) {
+      if(!seat) continue;
+      if(!seat.isBot) seat.connected=false;
+      else if(seat.personality){
+        const name=rivals[seat.personality].name;
+        seat.name=name+(saved.seats.some(other=>other!==seat && other?.name===name)?" · Бот":"");
+        const player=saved.game?.players.find(entry=>entry.id===seat.seatId);
+        if(player) player.name=seat.name;
+      }
+    }
+    await this.commitAsync();
+  }
+
+  async connectAsync(conn: Connection) {
+    this.clients.add(conn);
+    const { token } = conn;
+    if (this.league) {
+      presence(this.league, token, true, Date.now());
+      return this.saveLeagueAsync(this.league);
+    }
     const seat = this.seatByToken(token);
     if (seat) {
       seat.connected = true;
-      if (seat.away && seat.timeouts === 0) seat.away = false;
+      if (seat.away && !seat.timeouts) seat.away = false;
+      await this.commitAsync();
+    } else {
+      this.send(conn, {type:"state",view:this.viewFor(null)});
     }
-    void this.commit();
   }
 
-  onClose(conn: Connection<ConnState>) {
-    const token = conn.state?.token;
-    if (!token) return;
+  async disconnectAsync(conn: Connection) {
+    if (!this.clients.delete(conn)) return;
+    const { token } = conn;
+    if ([...this.clients].some(client => client.token === token)) return;
+    if (this.league) {
+      presence(this.league, token, false, Date.now());
+      return this.saveLeagueAsync(this.league);
+    }
     const seat = this.seatByToken(token);
-    // Only mark disconnected if this was their last open tab
-    const stillOpen = [...this.getConnections<ConnState>()].some((c) => c !== conn && c.state?.token === token);
-    if (seat && !stillOpen) {
+    if (seat) {
       seat.connected = false;
-      void this.commit();
+      await this.commitAsync();
     }
   }
 
-  async onMessage(conn: Connection<ConnState>, raw: WSMessage) {
-    const token = conn.state?.token;
-    if (!token || typeof raw !== "string") return;
+  async messageAsync(conn: Connection, raw: string) {
+    const {token} = conn;
+    if (!this.clients.has(conn)) return;
+    if(this.league) {
+      let audience:string[]|undefined;
+      const now=Date.now();
+      const due=[...this.league.matches.values()].some(match=>match.deadline<=now || Object.values(match.offline).some(at=>at<=now));
+      if(due) advanceLeague(this.league,now);
+      try {
+        const message=JSON.parse(raw);
+        leagueMessage(this.league,token,message,now);
+        if(message.type==="act" || message.type==="react") audience=findDuel(this.league,token)?.ids;
+        if(message.type==="follow") audience=[token];
+      } catch {
+        this.send(conn,{type:"error",message:"Действие недоступно. Проверьте очередь хода."});
+        if(due) await this.saveLeagueAsync(this.league);
+        return;
+      }
+      await this.saveLeagueAsync(this.league,due?undefined:audience);
+      return;
+    }
     let msg: ClientMessage;
     try {
       msg = JSON.parse(raw);
@@ -118,26 +218,29 @@ export class PokerRoom extends Server<Env> {
     }
     try {
       this.handle(token, msg);
-      await this.commit();
     } catch (e) {
       this.send(conn, { type: "error", message: (e as Error).message });
+      return;
     }
+    await this.commitAsync();
   }
-
-  // ---------- actions ----------
 
   private handle(token: string, msg: ClientMessage) {
     const me = this.seatByToken(token);
     const isHost = !!me && me.seatId === this.room.hostSeatId;
     const hostOnly = () => {
-      if (!isHost) throw new Error("Only the host can do that");
+      if (!isHost) throw new Error("Это может сделать только ведущий");
     };
 
     switch (msg.type) {
+      case "react":
+        if(!me) throw new Error("Сначала займите место");
+        react(this.room.game,me.seatId,this.room.reactions??={},msg.hand,msg.face);
+        break;
       case "sit": {
-        if (me) throw new Error("You already have a seat");
+        if (me) throw new Error("Вы уже за столом");
         const name = msg.name.trim().slice(0, 16);
-        if (!name) throw new Error("Pick a name");
+        if (!name) throw new Error("Введите имя");
         const idx = this.freeSeat(msg.seatIndex);
         const seat: SeatRecord = {
           seatId: newId(),
@@ -182,7 +285,7 @@ export class PokerRoom extends Server<Env> {
           shuffle<Personality>(["rock", "tag", "lag", "station", "maniac"]).find((p) => !taken.has(p)) ?? "tag";
         this.room.seats[idx] = {
           seatId: newId(),
-          name: BOT_NAMES.find((n) => !used.has(n)) ?? `Bot ${idx + 1}`,
+          name: rivals[personality].name + (used.has(rivals[personality].name)?" · Бот":""),
           isBot: true,
           personality,
           connected: true,
@@ -207,17 +310,21 @@ export class PokerRoom extends Server<Env> {
         break;
       }
       case "coach":
-        // Coaching runs in the host's browser; the server only records it so everyone sees the badge
-        hostOnly();
-        me!.coached = msg.on;
+        if (!me) throw new Error("Сначала займите место");
+        if (typeof msg.on !== "boolean") throw new Error("Неверная настройка");
+        me.coached = msg.on;
         break;
       case "act": {
-        if (!me) throw new Error("Take a seat first");
+        if (!me) throw new Error("Сначала займите место");
         const g = this.room.game;
-        if (!g || g.handOver) throw new Error("No hand in progress");
-        if (g.players[g.toAct]?.id !== me.seatId) throw new Error("It's not your turn");
+        if (!g || g.handOver) throw new Error("Дождитесь следующей раздачи");
+        if (g.players[g.toAct]?.id !== me.seatId) throw new Error("Сейчас ход соперника");
+        if (msg.hand !== g.handNumber || msg.step !== g.history.length) throw new Error("Устаревший ход");
+        const action = msg.action;
+        if (!action || !["fold","check","call","allin","raise","bet"].includes(action.type) ||
+          (["bet","raise"].includes(action.type) && !Number.isSafeInteger(action.amount))) throw new Error("Неверный ход");
+        this.apply(action);
         me.timeouts = 0;
-        this.apply(msg.action);
         break;
       }
     }
@@ -237,6 +344,7 @@ export class PokerRoom extends Server<Env> {
   }
 
   private endHand() {
+    this.increment("room_hand");
     const g = this.room.game!;
     for (const p of g.players) {
       const seat = this.seatById(p.id);
@@ -248,10 +356,11 @@ export class PokerRoom extends Server<Env> {
   }
 
   private dealHand() {
+    this.room.reactions={};
     const eligible = this.room.seats
       .map((s, i) => ({ s, i }))
       .filter(({ s }) => s && !s.away && !s.leaving && (s.isBot || s.connected)) as { s: SeatRecord; i: number }[];
-    if (eligible.length < 2) {
+    if (eligible.length < 2 || !eligible.some(({s}) => !s.isBot)) {
       this.room.game = this.room.game?.handOver ? this.room.game : null;
       this.room.nextHandAt = null;
       return;
@@ -288,7 +397,8 @@ export class PokerRoom extends Server<Env> {
       const key = `${g.handNumber}:${g.history.length}`;
       if (seat.isBot) {
         r.turnDeadline = null;
-        if (r.turnKey !== key) r.turnKey = key;
+        if (r.turnKey === key && this.deadline !== null) return this.deadline;
+        r.turnKey = key;
         return now + BOT_DELAY_MS;
       }
       if (r.turnKey !== key) {
@@ -302,12 +412,14 @@ export class PokerRoom extends Server<Env> {
     if (!r.started) return null;
     if (r.nextHandAt === null) {
       const ready = r.seats.filter((s) => s && !s.away && (s.isBot || s.connected)).length >= 2;
-      if (ready) r.nextHandAt = now + (g ? NEXT_HAND_DELAY_MS : 1000);
+      if (ready && r.seats.some(seat => seat && !seat.isBot && seat.connected && !seat.away)) r.nextHandAt = now + (g ? NEXT_HAND_DELAY_MS : 1000);
     }
     return r.nextHandAt;
   }
 
-  async onAlarm() {
+
+  private async alarmAsync() {
+    if(this.league) return this.saveLeagueAsync(this.league);
     const r = this.room;
     const now = Date.now();
     const g = r.game;
@@ -319,6 +431,7 @@ export class PokerRoom extends Server<Env> {
       } else if (r.turnDeadline !== null && now >= r.turnDeadline - 50) {
         // Timed out: check if possible, otherwise fold. Two timeouts in a row sits them out.
         if (!seat.away && !seat.leaving) {
+          this.increment("room_timeout");
           seat.timeouts++;
           if (seat.timeouts >= 2) seat.away = true;
         }
@@ -327,22 +440,42 @@ export class PokerRoom extends Server<Env> {
     } else if (r.started && r.nextHandAt !== null && now >= r.nextHandAt - 50) {
       this.dealHand();
     }
-    await this.commit();
+    await this.commitAsync();
   }
 
   // ---------- persistence + broadcast ----------
 
-  private async commit() {
+  private async saveLeagueAsync(state:LeagueState,audience?:string[]) {
+    const due=[...state.matches.values()].some(match=>match.deadline<=Date.now());
+    const deadline=advanceLeague(state,Date.now());
+    const next = Number.isFinite(deadline) ? deadline : null;
+    await this.database.saveAsync(this.name, snapshot(state), next);
+    this.flushCounters();
+    this.schedule(next);
+    const connections = [...this.clients];
+    const online=new Set(connections.map(conn=>conn.token)).size;
+    const month=new Date().toISOString().slice(0,7);
+    if(!this.ranking || this.ranking.revision!==state.revision || this.ranking.month!==month){
+      this.ranking=boards(state,month);
+      audience=undefined;
+    }
+    for(const conn of connections) {
+      const token=conn.token;
+      if(token && (due || !audience || audience.includes(token))) this.send(conn,leagueView(state,token,online,this.ranking));
+    }
+  }
+
+  private async commitAsync() {
     const at = this.scheduleNext();
-    await this.ctx.storage.put("room", this.room);
-    if (at !== null) await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 10));
-    else await this.ctx.storage.deleteAlarm();
+    await this.database.saveAsync(this.name, this.room, at);
+    this.flushCounters();
+    this.schedule(at);
     this.broadcastState();
   }
 
   private broadcastState() {
-    for (const conn of this.getConnections<ConnState>()) {
-      const token = conn.state?.token;
+    for (const conn of this.clients) {
+      const token = conn.token;
       this.send(conn, { type: "state", view: this.viewFor(token ? this.room.tokens[token] ?? null : null) });
     }
   }
@@ -351,6 +484,7 @@ export class PokerRoom extends Server<Env> {
     const r = this.room;
     return {
       code: this.name,
+      reactions:r.reactions,
       // Strip private bookkeeping (stack is shown via the game state)
       seats: r.seats.map((s) =>
         s
@@ -376,8 +510,10 @@ export class PokerRoom extends Server<Env> {
     };
   }
 
-  private send(conn: Connection, msg: ServerMessage) {
-    conn.send(JSON.stringify(msg));
+  private send(conn: Connection, msg: ServerMessage | ReturnType<typeof leagueView>) {
+    if (conn.socket.readyState !== WebSocket.OPEN) return;
+    if (conn.socket.bufferedAmount > 512 * 1024) return conn.socket.terminate();
+    conn.socket.send(JSON.stringify(msg));
   }
 
   // ---------- helpers ----------
@@ -394,9 +530,9 @@ export class PokerRoom extends Server<Env> {
     return !!g && !g.handOver && g.players.some((p) => p.id === seatId && !p.folded);
   }
   private freeSeat(preferred?: number) {
-    if (preferred !== undefined && preferred >= 0 && preferred < MAX_SEATS && !this.room.seats[preferred]) return preferred;
+    if (preferred !== undefined && Number.isInteger(preferred) && preferred >= 0 && preferred < MAX_SEATS && !this.room.seats[preferred]) return preferred;
     const idx = this.room.seats.findIndex((s) => !s);
-    if (idx < 0) throw new Error("The table is full");
+    if (idx < 0) throw new Error("Все места заняты");
     return idx;
   }
   private removeSeat(seatId: string) {
@@ -410,14 +546,3 @@ export class PokerRoom extends Server<Env> {
     }
   }
 }
-
-const worker = {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    return (
-      (await routePartykitRequest(request, env as never, { cors: true })) ??
-      new Response("Jev Poker room server", { status: 200 })
-    );
-  },
-};
-
-export default worker;

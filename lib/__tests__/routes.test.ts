@@ -6,8 +6,8 @@ vi.mock("@/lib/jev/client", () => ({
   jevClient: () => (hasKey ? { systemOne, defaultModel: "jev-test" } : null),
 }));
 
-const { POST: decide } = await import("@/app/api/decide/route");
-const { POST: read } = await import("@/app/api/read-opponent/route");
+const { POST: decide } = await import("@/server/src/api/decide");
+const { POST: read } = await import("@/server/src/api/readOpponent");
 
 const decideBody = {
   hero: { cards: "As Ah", handClass: "AA", position: "BB", stack: 198 },

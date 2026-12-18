@@ -5,7 +5,7 @@ import { useGame } from "@/store/game";
 /** Lets the owner unlock Jev on this browser with the owner passcode (or lock it again). */
 export function JevUnlock() {
   const jev = useGame((s) => s.jev);
-  const checkJev = useGame((s) => s.checkJev);
+  const checkJevAsync = useGame((s) => s.checkJevAsync);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function JevUnlock() {
           if (!r.ok) throw new Error((await r.json()).error ?? "Failed");
           setCode("");
           setOpen(false);
-          await checkJev();
+          await checkJevAsync();
         } catch (err) {
           setError((err as Error).message);
         } finally {

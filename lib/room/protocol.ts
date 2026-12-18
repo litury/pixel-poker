@@ -1,11 +1,9 @@
-import type { GameState, PlayerAction } from "../game/engine";
+import type { GameState, PlayerAction } from "../game";
 import type { Personality } from "../game/bots";
 
 export const MAX_SEATS = 6;
 export const START_STACK = 200;
 export const TURN_SECONDS = 30;
-/** Party name as routed by partyserver: the kebab-cased Durable Object binding `PokerRoom`. */
-export const PARTY = "poker-room";
 /** Placeholder for a card the viewer isn't allowed to see. */
 export const HIDDEN_CARD = -1;
 
@@ -25,6 +23,7 @@ export interface RoomSeat {
 }
 
 export interface RoomView {
+  reactions?:Record<string,number>;
   code: string;
   /** Fixed-size array of seat slots; null = empty. */
   seats: (RoomSeat | null)[];
@@ -41,17 +40,24 @@ export interface RoomView {
 }
 
 export type ClientMessage =
+  | {type:"react";hand:number;face:number}
   | { type: "sit"; name: string; seatIndex?: number }
   | { type: "leave" }
   | { type: "back" }
   | { type: "start" }
-  | { type: "act"; action: PlayerAction }
+  | { type: "act"; action: PlayerAction; hand: number; step: number }
   | { type: "addBot"; seatIndex?: number }
   | { type: "removeBot"; seatId: string }
   | { type: "kick"; seatId: string }
   | { type: "coach"; on: boolean };
 
 export type ServerMessage = { type: "state"; view: RoomView } | { type: "error"; message: string };
+
+export function react(game:GameState|null,id:string,used:Record<string,number>,hand:number,face:number){
+  if(!game?.handOver || game.handNumber!==hand || !game.players.some(player=>player.id===id) ||
+    !Number.isInteger(face) || face<0 || face>2 || Object.hasOwn(used,id)) throw new Error("Реакция недоступна");
+  used[id]=face;
+}
 
 /**
  * The game state as one viewer is allowed to see it: no deck, and other players' hole cards

@@ -1,0 +1,55 @@
+"use client";
+import {useState} from "react";
+import {savedName,saveName} from "@/lib/room/identity";
+import {type ClientMessage} from "@/lib/room/protocol";
+import {useGame} from "@/store/game";
+import {count} from "@/lib/analytics";
+import {invitation} from "@/components/platform";
+import {Disclosure,Icon} from "@/components/arcade";
+
+export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
+  const [picked,pick]=useState("");
+  const room=useGame(state=>state.room);
+  const [name,rename]=useState(savedName);
+  const [copy,setCopy]=useState("Пригласить");
+  if(!room) return null;
+  const me=room.seats.find(seat=>seat?.seatId===room.mySeatId);
+  const host=me && me.seatId===room.hostSeatId;
+  const players=room.seats.filter(Boolean).length;
+  return <section className="room-panel">
+    <div className="room-code">{room.code} · {players}/6
+      <button className="small-link" onClick={async()=>{
+        try {await navigator.clipboard.writeText(invitation(room.code,location.origin));count("invite_copy");setCopy("Ссылка скопирована");}
+        catch {setCopy("Код: "+room.code)}
+      }}><Icon name="copy"/>{copy}</button>
+    </div>
+    {!me && players<6 && <form className="inline-form" onSubmit={event=>{
+      event.preventDefault();
+      if(!name.trim()) return;
+      saveName(name.trim());
+      const seatIndex=picked!=="" && !room.seats[Number(picked)]?Number(picked):undefined;
+      send({type:"sit",name:name.trim(),seatIndex});
+    }}>
+      <input id="name-input" placeholder="Имя" aria-label="Ваше имя" value={name} onChange={event=>rename(event.target.value)} maxLength={16}/>
+      <select aria-label="Место за столом" value={picked && !room.seats[Number(picked)]?picked:""} onChange={event=>pick(event.target.value)}>
+        <option value="">Любое</option>
+        {room.seats.map((seat,index)=>!seat && <option key={index} value={index}>№ {index+1}</option>)}
+      </select>
+      <button className="key gold" disabled={!name.trim()}>Сесть</button>
+    </form>}
+    {!me && players===6 && <span>Мест нет · Режим наблюдателя</span>}
+    {host && <div className="inline-form">
+      {players<6 && <button className="key" onClick={()=>send({type:"addBot"})}>+ Бот</button>}
+      {!room.started && <button className="key gold" disabled={players<2} onClick={()=>send({type:"start"})}>Начать</button>}
+    </div>}
+    {me && !host && !room.started && <span>Ждём старта от ведущего</span>}
+    {me?.away && <button className="key mint" onClick={()=>send({type:"back"})}>Вернуться</button>}
+    {me && <Disclosure initial={room.started} label="Участники и выход" icon="friends">
+      {room.seats.map(seat=>seat && <div key={seat.seatId} className="sizes">
+        <span>{seat.name} <small>{seat.isBot?"Бот":seat.seatId===room.hostSeatId?"Ведущий":""}{seat.coached?" Тренер":""}</small></span>
+        {host && seat!==me && <button className="small-link" disabled={seat.leaving} onClick={()=>send({type:seat.isBot?"removeBot":"kick",seatId:seat.seatId})}>{seat.leaving?"Выходит":"Убрать"}</button>}
+      </div>)}
+      <button className="small-link" disabled={me.leaving} onClick={()=>send({type:"leave"})}>{me.leaving?"Выход после раздачи":"Освободить место"}</button>
+    </Disclosure>}
+  </section>;
+}

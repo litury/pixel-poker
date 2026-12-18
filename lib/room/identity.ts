@@ -1,8 +1,5 @@
 "use client";
 
-/** Where the room server lives. Local dev: wrangler on :8787. Production: your workers.dev host. */
-export const PARTY_HOST = process.env.NEXT_PUBLIC_PARTY_HOST || "localhost:8787";
-
 const TOKEN_KEY = "jev-poker-token";
 const NAME_KEY = "jev-poker-name";
 

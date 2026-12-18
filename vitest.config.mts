@@ -3,5 +3,5 @@ import path from "node:path";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname) } },
-  test: { environment: "node" },
+  test: { environment: "node", include: ["lib/**/*.test.ts", "components/**/*.test.ts", "server/src/**/*.test.ts"] },
 });

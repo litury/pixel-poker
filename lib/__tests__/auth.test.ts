@@ -4,9 +4,9 @@ const systemOne = vi.fn();
 vi.mock("@/lib/jev/client", () => ({ jevClient: () => ({ systemOne, defaultModel: "jev-test" }) }));
 
 const { isOwner, makeOwnerToken, OWNER_COOKIE } = await import("@/lib/jev/auth");
-const { POST: unlock } = await import("@/app/api/unlock/route");
-const { POST: decide } = await import("@/app/api/decide/route");
-const { GET: status } = await import("@/app/api/status/route");
+const { POST: unlock } = await import("@/server/src/api/unlock");
+const { POST: decide } = await import("@/server/src/api/decide");
+const { GET: status } = await import("@/server/src/api/status");
 
 const PASS = "correct horse battery staple";
 const withCookie = (cookie?: string, body?: unknown) =>

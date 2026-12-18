@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { isOwner } from "@/lib/jev/auth";
 import { jevClient } from "@/lib/jev/client";
 import {
@@ -12,9 +11,9 @@ import {
 import type { ReadRequest, ReadResponse } from "@/lib/jev/types";
 
 export async function POST(req: Request) {
-  if (!isOwner(req)) return NextResponse.json({ error: "locked" }, { status: 401 });
+  if (!isOwner(req)) return Response.json({ error: "locked" }, { status: 401 });
   const client = jevClient();
-  if (!client) return NextResponse.json({ error: "no-key" }, { status: 503 });
+  if (!client) return Response.json({ error: "no-key" }, { status: 503 });
   const body = (await req.json()) as ReadRequest;
   const t0 = Date.now();
   try {
@@ -30,8 +29,8 @@ export async function POST(req: Request) {
       source: "jev",
       latencyMs: Date.now() - t0,
     };
-    return NextResponse.json(out);
+    return Response.json(out);
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+    return Response.json({ error: (e as Error).message }, { status: 502 });
   }
 }
