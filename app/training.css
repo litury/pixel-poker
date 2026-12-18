@@ -1,0 +1,75 @@
+.game-shell:has(.move-feed) {gap:6px}
+.game-shell:has(.move-feed) .stage {min-height:320px}
+.menu-popup .tempo-options .segments {display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.tempo-options .segments>span {display:none}
+.tempo-options .segments button[aria-pressed=true] {background:var(--gold);border-radius:5px}
+.move-feed {width:min(100%,950px);display:flex;position:relative;align-items:center;gap:6px;flex:none;z-index:5;height:36px}
+.tempo,.recent,.preselect {border:1px solid #736497;background:#14152deb;color:#fff4dc;border-radius:7px;box-shadow:0 2px #100f27}
+.tempo {min-width:44px;height:100%;font-size:18px;color:var(--gold)}
+.recent {flex:1;display:flex;align-items:center;justify-content:center;gap:16px;font-size:14px;min-width:0;height:100%;padding:0 12px}
+.recent span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent span:last-of-type {color:var(--gold)}
+.recent b,.move-log b {color:var(--aqua);font-weight:400}
+.recent i {margin-left:auto;flex:none;width:15px;height:9px;background:var(--gold);clip-path:polygon(0 66%,20% 66%,20% 33%,40% 33%,40% 0,60% 0,60% 33%,80% 33%,80% 66%,100% 66%,100% 100%,60% 100%,60% 66%,40% 66%,40% 100%,0 100%);transition:rotate .2s}
+.recent[aria-expanded=true] i {rotate:180deg}
+.move-log {position:absolute;left:0;bottom:calc(100% + 6px);width:min(100%,380px);padding:12px;background:#141530f7;border:2px solid #706899;border-radius:10px;font-size:14px;animation:soft-land .17s}
+.move-log>div {max-height:30dvh;overflow:auto;overscroll-behavior:contain}
+.move-log small {display:block;margin:6px 0;color:var(--gold)}
+.move-log p {display:flex;justify-content:space-between;gap:8px}
+.move-log b {white-space:nowrap}
+.preselect {min-height:42px;padding:4px 10px;font-size:14px;white-space:nowrap}
+.preselect[aria-pressed=true] {border-color:var(--aqua);color:var(--aqua);background:#133637}
+.actions[data-hint=fold]>.red,.actions[data-hint=call]>.mint,.actions[data-hint=check]>.mint,.actions[data-hint^=raise]>.gold,.actions[data-hint=all_in]>.gold {outline:2px solid #f8ffed;outline-offset:2px}
+.coach .switch {min-width:44px;display:grid;place-items:center}
+.coach .lever {position:relative;width:35px;height:21px;border-radius:4px;background:#1aad90;box-shadow:0 2px #090920}
+.coach .lever::before {left:16px}
+.turn-meter {position:absolute;inset:auto 5px 0;height:4px;background:#0b0c21;color:var(--gold);pointer-events:none;z-index:2}
+.turn-meter.soon {color:#ffad43}
+.turn-meter.last {color:#ff826e}
+.turn-meter i {display:block;position:relative;height:100%;background:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 8px);transition:width .15s linear}
+.turn-meter i:not([hidden])::after {content:"";position:absolute;right:-5px;bottom:-3px;width:11px;height:11px;background:url(/pixel/ember.webp) center/contain;image-rendering:pixelated;animation:tick-flare .65s steps(3) infinite alternate}
+.turn-meter b {position:absolute;right:-9px;bottom:-8px;background:#28162d;color:#ffaf98;font:11px/1 "Russo One";padding:2px 4px;border:1px solid currentColor;border-radius:4px}
+@keyframes tick-flare {to{scale:.68;opacity:.72}}
+.stage .street {letter-spacing:.3px}
+.stage .street strong {color:var(--aqua)}
+.actions .waiting {font-size:14px}
+.coach-copy {min-width:0}
+.coach-copy span {overflow-wrap:anywhere}
+@media (max-width:760px),(max-aspect-ratio:4/5) {
+  .move-feed {max-width:510px;height:34px}
+  .recent {gap:9px;font-size:12px;padding:0 8px}
+  .recent span:nth-last-of-type(3) {display:none}
+  .game-shell:has(.move-feed) .stage {min-height:min(350px,calc(100dvh - 258px))}
+  .game-shell:has(.move-feed) {gap:5px}
+  .game-shell .coach .switch {padding:0}
+  .game-shell .coach .radio-prompt {font-size:clamp(11px,3.2vw,14px)}
+  .game-shell .coach-copy {line-height:1.16}
+  .actions .waiting {font-size:12px}
+  .game-shell .actions .next-hand:not(:only-child) {font-size:12px}
+}
+@media (max-width:360px) {
+  .game-shell .coach .radio {display:none}
+  .game-shell .street {font-size:9px;letter-spacing:0}
+  .game-shell .seat:not(.mine) .pocket {--card:16px}
+  .game-shell .mine .pocket {--card:36px}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .game-shell:has(.move-feed) .stage .community {top:44%;gap:2px}
+  .game-shell:has(.move-feed) .stage .mine .pocket {--card:clamp(23px,7.3dvh,39px)!important}
+  .game-shell:has(.move-feed) .stage .seat0 {top:81%}
+  .game-shell:has(.move-feed) .stage .street {margin-top:0;font-size:9px}
+  .game-shell:has(.move-feed) {grid-template-rows:44px minmax(0,1fr) 32px}
+  .game-shell:has(.move-feed) .stage {min-height:0;grid-column:1;grid-row:2}
+  .game-shell:has(.move-feed) .console {grid-column:2;grid-row:2/4}
+  .move-feed {grid-column:1;grid-row:3;height:32px}
+  .recent {font-size:11px;gap:6px}
+  .game-shell .coach .lever {height:16px;width:33px}
+  .game-shell .coach .lever::before {width:12px;height:12px}
+  .game-shell .coach .switch {padding:0;min-height:23px}
+}
+@media (orientation:landscape) and (max-height:350px) {
+  .game-shell:has(.move-feed) .stage .street {position:absolute;top:15%;right:calc(100% + 8px);white-space:normal;width:62px}
+  .game-shell:has(.move-feed) .stage .community {top:49%}
+  .game-shell:has(.move-feed) .stage .board {--card:24px}
+  .game-shell:has(.move-feed) .stage .seat3 {top:12%}
+}
