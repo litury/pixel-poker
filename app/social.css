@@ -1,0 +1,36 @@
+.duel-review {display:grid;justify-items:center;gap:8px;--card:clamp(30px,10vw,50px)}
+.duel-review .steps {display:flex;align-items:center;gap:20px}
+.duel-review .steps button {padding:12px;background:#282947;border-radius:6px;color:var(--gold)}
+.daily {text-align:center;--card:clamp(38px,12vw,65px)}
+.daily .board,.daily-actions {display:flex;justify-content:center;gap:8px}
+.daily-actions .key {flex:1}
+.daily>strong {color:var(--gold)}
+.league .pc strong {color:inherit}
+.person,.rivalry,.form-strip,.person button,.rivalry button {display:flex;align-items:center;gap:8px}
+.person,.rivalry {justify-content:space-between;padding:6px 8px;background:#14142f;border-radius:7px;margin:5px 0}
+.person button,.rivalry button {min-height:44px;color:var(--gold);font-size:14px;text-align:left;overflow-wrap:anywhere}
+.person button:first-child,.rivalry button:first-child {color:var(--paper);min-width:0}
+.person small {display:block;color:var(--aqua)}
+.person .avatar,.rivalry .avatar {width:32px}
+.player-card,.challenge {display:grid;justify-items:center;gap:12px;text-align:center;overflow-wrap:anywhere}
+.player-card>.avatar {width:82px}
+.player-card .key,.challenge .key {width:100%}
+.player-card .small-link[aria-pressed=true] {color:var(--gold)}
+.form-strip span {font-size:12px;padding:5px;background:var(--gold);color:var(--night);border-radius:4px}
+.form-strip [data-score="1"] {background:var(--aqua)}
+.form-strip [data-score="0"] {background:#ff9482}
+.coach-voice {position:relative;order:-1;min-width:32px;min-height:44px;display:grid;place-items:center}
+.coach-voice .pixel-icon {position:absolute;bottom:0;right:-3px;background:#14142f;color:#c1bde5;width:15px;height:15px;padding:1px}
+.coach-voice[aria-pressed=true] .pixel-icon {color:var(--aqua)}
+.table-emote {position:absolute;bottom:95%;left:-6px;padding:5px 8px;z-index:5;font-size:12px;background:#ffdd82;color:#14132b;border:2px solid #14132b;border-radius:6px;animation:emote-pop 1.65s steps(9) forwards}
+.table-emote[data-face="1"] {background:#9dfde1}
+.table-emote[data-face="2"] {background:#ffb1cf}
+.table-emote::before {content:"";position:absolute;bottom:60%;left:0;width:38px;aspect-ratio:1;image-rendering:pixelated;background:url(/pixel/reaction.webp) 0 0/800% 100%;animation:emote-strip .78s steps(8) both}
+@keyframes emote-strip {to{background-position-x:114.285714%;opacity:0}}
+@keyframes emote-pop {from{scale:.5;opacity:0}15%,80%{scale:1;opacity:1}to{translate:0 -8px;opacity:0}}
+.emote-keys {display:flex;gap:3px}
+.emote-keys button {border-radius:4px;padding:6px;background:#201e42;color:var(--gold);font-size:12px}
+@media (max-height:560px) and (orientation:landscape) {
+  .coached .coach .coach-voice {position:absolute;bottom:0;right:4px;min-height:22px;z-index:1}
+  .coach-voice .pixel-icon {position:static}
+}
