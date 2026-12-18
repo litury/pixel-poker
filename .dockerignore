@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.ts
+!postcss.config.mjs
+!app/**
+!components/**
+!lib/**
+!public/**
+!store/**
+!server/src/**
+!server/sql/**
+**/*.test.ts
+**/__tests__/**

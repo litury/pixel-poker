@@ -1,0 +1,16 @@
+services:
+  api:
+    image: pixel-poker-stage:api
+    mem_limit: 224m
+    cpus: 0.6
+  web:
+    image: pixel-poker-stage:web
+    mem_limit: 256m
+    cpus: 0.6
+  db:
+    mem_limit: 224m
+    cpus: 0.5
+    command: ["postgres","-c","shared_buffers=32MB","-c","max_connections=30"]
+  proxy:
+    mem_limit: 48m
+    cpus: 0.25
