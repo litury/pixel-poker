@@ -1,8 +1,10 @@
 import { cardToString } from "../poker/cards";
-import { ActionEvent, GameState, positionName } from "../game/engine";
+import { ActionEvent, GameState, positionName } from "../game";
 import { actionMenu, ActionId, ActionOption, spotFacts, SpotFacts } from "../poker/spot";
 import { callingRange, handClass, narrowRange, preflopWidth, Range, topPercentRange } from "../poker/ranges";
-import { equityVsRanges } from "../poker/equity";
+import { equityVsRanges,seeded } from "../poker/equity";
+import {preflop} from "./preflop";
+import {drawInfo} from "./draws";
 import { estimateEvs, EvEstimate, evSoftmax, bestByEv, foldProbability } from "../poker/ev";
 import type { ActionLine, DecideRequest, DecideResponse, ReadResponse, SessionStats } from "../jev/types";
 
@@ -104,6 +106,8 @@ export function shrinkStyle<T extends { aggression: number; looseness: number }>
 }
 
 export interface Analysis {
+  strategy?:ReturnType<typeof preflop>;
+  draw:ReturnType<typeof drawInfo>;
   facts: SpotFacts;
   menu: ActionOption[];
   equity: number;
@@ -120,15 +124,41 @@ export function analyse(s: GameState, heroSeat: number, reads: Record<string, Re
   const opps = s.players.map((p, i) => ({ p, i })).filter(({ p, i }) => i !== heroSeat && !p.folded && !p.sittingOut);
   const ranges: Record<string, Range> = {};
   for (const { p, i } of opps) ranges[p.id] = opponentRange(s, i, reads[p.id], dead);
-  const { equity } = equityVsRanges(hero.hole, s.board, Object.values(ranges), 3000);
-  // For each bet size, opponents continue with only the strongest part of their range
-  const equityIfCalled = (o: ActionOption) => {
-    const callers = opps.map(({ p }) =>
-      callingRange(ranges[p.id], s.board, 1 - foldProbability(o.potFraction ?? 1, reads[p.id]))
-    );
-    return Math.min(equity, equityVsRanges(hero.hole, s.board, callers, 2000).equity);
-  };
-  const evs = estimateEvs(menu, facts.pot, equity, equityIfCalled, opps.map(({ p }) => reads[p.id]));
+  const random=seeded(dead.reduce((seed,card)=>seed*53+card,1));
+  const { equity } = equityVsRanges(hero.hole, s.board, Object.values(ranges), 9000,random);
+  const strategy=s.street==="preflop"?preflop(s,heroSeat,facts,menu,equity):undefined;
+  const evs=estimateEvs(menu,facts.pot,equity,equity,opps.map(({p})=>reads[p.id]));
+  if(!strategy) for(const option of menu){
+    if(!option.id.startsWith("raise") && option.id!=="all_in") continue;
+    const target=hero.committed+option.cost;
+    const responses=opps.map(({p})=>{
+      const cost=Math.min(p.stack,Math.max(0,target-p.committed));
+      const fraction=cost/Math.max(1,facts.pot+facts.toCall);
+      const fold=p.allIn || !cost?0:Math.min(.9,foldProbability(fraction,reads[p.id])*.8);
+      return {fold,cost,covered:cost+p.committed,range:fold?callingRange(ranges[p.id],s.board,1-fold):ranges[p.id]};
+    });
+    let ev=0;
+    let called=0;
+    let folded=0;
+    for(let mask=0;mask<2**responses.length;mask++){
+      const chance=responses.reduce((weight,response,index)=>weight*((mask & (1<<index))?1-response.fold:response.fold),1);
+      if(!chance) continue;
+      if(!mask){
+        folded=chance;
+        ev+=chance*facts.pot;
+        continue;
+      }
+      const callers=responses.filter((_,index)=>mask & (1<<index));
+      const risk=Math.max(0,Math.min(option.cost,Math.max(...callers.map(entry=>entry.covered))-hero.committed));
+      const total=facts.pot+risk+callers.reduce((sum,entry)=>sum+entry.cost,0);
+      const sample=equityVsRanges(hero.hole,s.board,callers.map(entry=>entry.range),Math.ceil(5000*chance)+75,random);
+      const share=sample.iterations?sample.equity:equity;
+      ev+=chance*(share*total-risk);
+      called+=chance*share;
+    }
+    const estimate=evs.find(entry=>entry.id===option.id)!;
+    Object.assign(estimate,{ev,foldEquity:folded,equityIfCalled:called/Math.max(.00001,1-folded)});
+  }
   const lines = actionLines(s);
 
   const request: DecideRequest = {
@@ -159,12 +189,16 @@ export function analyse(s: GameState, heroSeat: number, reads: Record<string, Re
       return { id: o.id, label: o.label, cost: o.cost, evChips: e.ev, foldEquity: e.foldEquity, equityIfCalled: e.equityIfCalled };
     }),
   };
-  return { facts, menu, equity, evs, ranges, request };
+  return { facts, menu, equity, evs, ranges, request,strategy,draw:drawInfo(hero.hole,s.board) };
 }
 
 export function mathDecision(a: Analysis): DecideResponse {
+  if(a.strategy) return a.strategy.decision;
   const probs = evSoftmax(a.evs, a.facts.pot);
-  const best = bestByEv(a.evs);
+  const top = bestByEv(a.evs);
+  const check=a.evs.find(entry=>entry.id==="check");
+  const best=check && top.ev-check.ev<=Math.max(.15,a.facts.pot*.04)?check:top;
+  if(best!==top) [probs[best.id],probs[top.id]]=[probs[top.id],probs[best.id]];
   return {
     source: "math",
     choice: best.id,
@@ -191,6 +225,8 @@ export function closestOption(menu: ActionOption[], raiseTo: number, maxTo: numb
   if (raiseTo >= maxTo) return "all_in";
   const raises = menu.filter((o) => o.action.amount !== undefined);
   if (!raises.length) return "all_in";
+  const largest=Math.max(...raises.map(option=>option.action.amount!));
+  if(raiseTo>largest && maxTo-raiseTo<raiseTo-largest) return "all_in";
   return raises.reduce((a, b) =>
     Math.abs((b.action.amount ?? 0) - raiseTo) < Math.abs((a.action.amount ?? 0) - raiseTo) ? b : a
   ).id;

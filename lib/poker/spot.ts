@@ -1,5 +1,5 @@
 import { Card, rankOf, suitOf } from "./cards";
-import { GameState, legalActions, PlayerAction, pot, positionName } from "../game/engine";
+import { GameState, legalActions, PlayerAction, pot, positionName } from "../game";
 
 export type ActionId = "fold" | "check" | "call" | "raise_small" | "raise_medium" | "raise_big" | "all_in";
 

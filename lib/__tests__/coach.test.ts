@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cards, fullDeck } from "../poker/cards";
 import { equityVsRanges, seeded } from "../poker/equity";
 import { allCombos, classPercentile, HAND_CLASSES, narrowRange, NEUTRAL_READ, Range, topPercentRange } from "../poker/ranges";
-import { applyAction, newHand } from "../game/engine";
+import { applyAction, newHand } from "../game";
 import { botDecision, PROFILES } from "../game/bots";
 import { actionMenu } from "../poker/spot";
 import { analyse, grade, heuristicRead, mathDecision, shrinkStyle } from "../coach/analysis";
