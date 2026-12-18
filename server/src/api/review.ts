@@ -1,0 +1,39 @@
+import {isOwner} from "@/lib/jev/auth";
+
+const actions=["fold","check","call","raise_small","raise_medium","raise_big","all_in"];
+const streets=["preflop","flop","turn","river"];
+let nextReview=0;
+
+export async function POST(request:Request){
+  if(!isOwner(request)) return new Response(null,{status:401});
+  const key=process.env.POKER_REVIEW_KEY;
+  if(!key) return new Response(null,{status:503});
+  if(request.headers.get("content-type")!=="application/json") return new Response(null,{status:415});
+  const data=await request.json().catch(()=>null);
+  if(!Array.isArray(data) || !data.length || data.length>12) return new Response(null,{status:400});
+  const decisions=[];
+  for(const entry of data){
+    if(!entry || !streets.includes(entry.street) || !actions.includes(entry.chosen) ||
+      !actions.includes(entry.coachChoice) || ![entry.equity,entry.potOdds??0].every(value=>Number.isFinite(value)&&value>=0&&value<=1))
+      return new Response(null,{status:400});
+    const {street,chosen,coachChoice,equity,potOdds}=entry;
+    decisions.push({street,chosen,coachChoice,equity,potOdds});
+  }
+  if(nextReview>Date.now()) return new Response(null,{status:429});
+  nextReview=Date.now()+15000;
+  try {
+    const response=await fetch("https://openrouter.ai/api/v1/chat/completions",{
+      method:"POST",signal:AbortSignal.timeout(15000),
+      headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+      body:JSON.stringify({model:"deepseek/deepseek-v4-flash",max_tokens:450,
+        messages:[{role:"system",content:"Ты тренер по учебному холдему. По последним решениям дай один пример и одно упражнение на русском, до 3 коротких предложений без разметки. chosen — ход ученика, coachChoice — оценка тренера, equity и potOdds — доли. Не выдумывай карты и результаты. Не обещай выигрыш."},
+          {role:"user",content:JSON.stringify(decisions)}]})
+    });
+    if(!response.ok) throw new Error();
+    const text=(await response.json()).choices?.[0]?.message?.content;
+    if(typeof text!=="string" || !text.trim()) throw new Error();
+    return Response.json({text:text.trim().slice(0,800)});
+  } catch {
+    return new Response(null,{status:502});
+  }
+}
