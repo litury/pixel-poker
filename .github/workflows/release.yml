@@ -1,0 +1,60 @@
+name: Pixel Poker
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pixel-poker-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: poker_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run test:server
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/poker_test
+      - run: npm run build
+      - run: docker compose -f compose.production.yml config --quiet
+        env:
+          POSTGRES_PASSWORD: ci
+          POKER_HOST: poker.example.org
+  deploy:
+    needs: check
+    if: github.repository == 'litury/pixel-poker' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger Dokploy
+        env:
+          WEBHOOK: ${{ secrets.DOKPLOY_WEBHOOK }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          payload=$(jq -nc --arg sha "$GITHUB_SHA" '{ref:"refs/heads/main",after:$sha,head_commit:{id:$sha,message:"Verified main"},commits:[]}')
+          status=$(curl --silent --show-error --max-time 60 -o /dev/null -w '%{http_code}' \
+            -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' --data "$payload" "$WEBHOOK")
+          [[ "$status" == 2* ]]
