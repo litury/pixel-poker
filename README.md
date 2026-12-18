@@ -1,68 +1,48 @@
-# Jev Poker Tutor
+# Pixel Poker
 
-Play No-Limit Texas Hold'em against bots or with friends in a private room, while **TypeSafe AI's Jev** watches every action, reads your opponents in real time, and recommends your best move with a full probability distribution over your options.
+Texas Hold’em with practice chips, solo training, private tables and ranked heads-up matches.
+Based on [Jev Poker Tutor](https://github.com/Kundhan73/jev-poker-tutor) by Kundhan73.
+The local coach works without API keys. Optional Jev calls run on the server.
+Ranked matches do not provide live advice.
 
-Jev is a "System One" model. Instead of generating text it returns typed, calibrated decisions, which is a natural fit for poker. A local math engine computes equity, pot odds and EV and hands those facts to Jev. **Jev makes the call.**
+## Run locally
 
-## How it works
+Use Node.js 22 and PostgreSQL 16. Run `npm ci`, set `DATABASE_URL` in
+`.env.local` for a dedicated database, then start `npm run dev:api` and
+`npm run dev` in separate terminals. Open http://127.0.0.1:3000.
+For Docker, voice credits and artwork see [LOCAL.md](LOCAL.md) and [ART.md](ART.md).
 
-```
- bot acts ──► /api/read-opponent ──► Jev: aggression (score), looseness (score),
-                                          hand strength (score), bluffing? (noul)
-                                                   │
-                                                   ▼
- your turn ─► math engine ──────────────► opponent ranges narrowed by Jev's reads
-              (Monte Carlo equity,               │
-               pot odds, SPR, texture,           ▼
-               EV per action)          /api/decide ──► Jev: action (choice)
-                                                   │    + probability for every option
-                                                   ▼
-                                  Coach panel · Quiz grading · Hand review
-```
+## Delivery
 
-- **Coach mode:** Jev's recommendation is highlighted before you act.
-- **Quiz mode:** you act first, then your move is graded against Jev's distribution (Best / Good / Questionable / Mistake).
-- **Opponent HUD:** live aggression, looseness, hand-strength and bluff reads for every bot, plus a 13×13 heatmap of each opponent's estimated range.
-- **Bots:** Rock, TAG, LAG, Calling Station and Maniac, shuffled across seats. Press "Reveal bot styles" to check Jev's reads against the truth.
-- **Math-only mode:** without an API key, an EV model makes the decisions, so the app always runs.
+GitHub Actions checks lint, types, unit tests, PostgreSQL integration tests,
+the Next.js build and Compose. A successful main run requests a Dokploy
+deployment via the repository secret `DOKPLOY_WEBHOOK`. The job confirms
+the request, not the rollout. Check the deployment log and HTTPS `/health`.
 
-## Multiplayer rooms
+Use a Git source on main with `compose.production.yml`, a private random
+hex `POSTGRES_PASSWORD` and `POKER_HOST` (hostname only). Do not register a
+second push webhook. Keep the database volume and password across releases.
+The external Traefik network must be attachable; match the trusted proxy
+subnet in `deploy/traefik.conf` to that network before deploying.
+See [staging](deploy/STAGING.md) for private test environments.
 
-Create a room from the lobby and send the link (or 5-letter code) to up to five friends. Empty seats can be filled with bots.
+## Modules
 
-- **The room server is the dealer.** Each room is a Cloudflare Durable Object (`party/server.ts`) running the same game engine. It shuffles, deals, validates every action, runs bots and turn timers, and saves the room so it survives restarts.
-- **Hidden cards stay hidden.** Each player's browser receives only its own hole cards. Other players' cards arrive only if they're shown down. The deck never leaves the server.
-- **Jev is host-only, and visible.** Coaching runs in the host's browser, using the host's own cards plus public actions, so it never needs anyone else's cards. Everyone sees a 🤖 Jev badge while it's on. (It's a UI rule, not a lock: anyone who can reach your deployed Next.js app can call its `/api` routes.)
-- **Turn timer:** 30 seconds, then an automatic check or fold. Two timeouts in a row sit a player out until they press "I'm back". Disconnected players get 15 seconds per turn and keep their seat when they reconnect.
-
-## Setup
-
-```bash
-npm install
-cp .env.example .env.local   # add TYPESAFE_API_KEY to enable Jev
-npm run dev                  # http://localhost:3000
-npm run dev:rooms            # room server on http://localhost:8787 (needed for multiplayer)
-npm test                     # engine, equity, bots, coach and API route tests
-```
-
-## Deploying (free tiers)
-
-1. **Room server → Cloudflare:** `npx wrangler login`, then `npm run deploy:rooms`. This prints a host such as `jev-poker-rooms.<you>.workers.dev`.
-2. **Web app → Vercel:** import the repo, then set `TYPESAFE_API_KEY` and `NEXT_PUBLIC_PARTY_HOST=<that workers.dev host>`.
-
-## Project layout
-
-| Path | What it does |
+| Path | Purpose |
 | --- | --- |
 | `lib/poker/` | Cards, 7-card evaluator, ranges, Monte Carlo equity, bet-size menu, EV model |
-| `lib/game/engine.ts` | Pure hold'em state machine: blinds, min-raises, all-ins, side pots, showdown |
+| `lib/game/index.ts` | Hold'em engine entry point shared by the client, trainer, league and room server |
+| `lib/game/contracts.ts` | State, actions and engine interface for replacing the rules implementation |
+| `lib/training/` | Solo progress, rewards and browser storage |
 | `lib/game/bots.ts` | Five bot personalities |
 | `lib/jev/` | Jev question builders, state payloads and the server-side SDK client |
 | `lib/coach/analysis.ts` | Glues the math engine, opponent reads and grading together |
-| `app/api/` | `decide`, `read-opponent` and `status` routes (keep the API key server-side) |
+| `server/src/api/` | HTTP endpoints for coaching, owner access and connection tickets |
 | `store/game.ts` | Zustand store: runs the solo table, applies room updates, and drives the coaching loop |
-| `party/server.ts` | Cloudflare Durable Object room server: seating, dealing, card privacy, timers, persistence |
+| `server/src/rooms/` | Game server: seating, dealing, card privacy, timers, recovery |
+| `server/src/database/`, `server/sql/` | PostgreSQL repository and migrations |
 | `lib/room/` | Shared room protocol, card redaction, and per-browser player identity |
-| `components/` | Table, action bar, coach panel, math breakdown, HUD, range grid, hand review |
+| `components/table/` | Table, action bar, coach panel and hand review |
+| `components/cards/`, `components/arcade/`, `components/platform/` | Card artwork, controls and host SDK integration |
 
 Play-money practice only. Don't use real-time assistance tools on real-money poker sites.
