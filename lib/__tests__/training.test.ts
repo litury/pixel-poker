@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {useGame} from "../../store/game";
+import {archiveHand,readArchive} from "../training/archive";
 import {applyAction,newHand} from "../game";
 import { emptyPractice, newProfile, readPractice, readProfile, recordTrainingHand, saveProfile, trainingTip } from "../training";
 
@@ -14,6 +15,16 @@ afterEach(() => {
 });
 
 it("после пропуска десятой раздачи показывает итог до начала новой серии",()=>{
+  const entries=new Map<string,string>();
+  vi.stubGlobal("localStorage",{
+    getItem:(key:string)=>entries.get(key)??null,
+    setItem:(key:string,value:string)=>entries.set(key,value),
+  });
+  const online=new Map<string,string>();
+  vi.stubGlobal("sessionStorage",{
+    getItem:(key:string)=>online.get(key)??null,
+    setItem:(key:string,value:string)=>online.set(key,value),
+  });
   const initial=useGame.getState();
   const seats=initial.seats.map(seat=>({...seat,stack:200}));
   const game=applyAction(newHand(seats,3,{handNumber:10}),{type:"fold"});
@@ -24,9 +35,27 @@ it("после пропуска десятой раздачи показывае
     expect(useGame.getState().game?.handOver).toBe(true);
     expect(useGame.getState().practice).toMatchObject({hands:10,net:17,best:17,completed:1});
     expect(useGame.getState().history).toHaveLength(1);
+    const [record]=useGame.getState().history;
+    expect(readArchive("solo")).toHaveLength(1);
+    for(let hand=11;hand<=60;hand++) archiveHand("solo",{...record,hand});
+    expect(readArchive("solo")).toHaveLength(50);
+    expect(readArchive("solo")[0].hand).toBe(11);
+    expect(readArchive("room")).toEqual([]);
+    archiveHand("room",record);
+    expect(readArchive("room")).toHaveLength(1);
+    expect(readArchive("solo")).toHaveLength(50);
   } finally {
     useGame.setState(initial);
   }
+});
+
+it("автоход не меняет серию и не приносит награды",()=>{
+  const setItem=vi.fn();
+  vi.stubGlobal("localStorage",{getItem:()=>null,setItem});
+  const practice={...emptyPractice,hands:9};
+  const result=recordTrainingHand(practice,{net:200,category:4,decisions:[{street:"flop",grade:"Best",automatic:true}]});
+  expect(result).toEqual({practice,reward:""});
+  expect(setItem).not.toHaveBeenCalled();
 });
 
 it("сохраняет серию и награду за один и тот же результат", () => {

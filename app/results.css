@@ -1,0 +1,74 @@
+.league section.frame.menu-loading {min-height:360px;align-content:start}
+.menu-loading [role=status] {color:var(--gold);font-size:20px}
+.menu-loading>div {display:grid;grid-template-columns:1fr 1fr;gap:12px;animation:show-placeholder .12s .45s backwards}
+.menu-loading i {height:60px;border-radius:6px;background:#1a1b3c;box-shadow:inset 0 3px #10102b}
+.menu-loading i:nth-child(n+3) {grid-column:1/-1;height:46px}
+@keyframes show-placeholder {from {opacity:0}}
+.lab.league.results-page {display:grid;place-items:center}
+.results-page section.frame.duel-result {width:min(100%,440px);padding:12px 18px 20px;margin:0;gap:14px;min-width:0}
+.duel-result .duel-nav {border-bottom:1px solid #ffffff24;padding-bottom:5px}
+.duel-result .duel-nav .small-link {gap:5px;text-decoration:none;font-size:14px}
+.duel-result .duel-nav>span {font-size:12px;text-align:center}
+.result-summary,.result-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.result-head {text-align:center;position:relative}
+.league .result-head h1 {font-size:clamp(28px,8vw,38px);text-transform:uppercase;text-shadow:0 4px #0e0e24;line-height:1.12}
+.result-head p,.result-actions small,.result-rating small {font:14px/1.35 system-ui,sans-serif;color:#d7d9ee}
+.result-head p {margin-top:5px}
+.result-art {width:108px;height:108px;margin:-31px auto -28px;background:center right/1200% 100% no-repeat;image-rendering:pixelated;filter:drop-shadow(0 3px #11112c);pointer-events:none}
+[data-effect=victory] .result-art {background-image:url(/pixel/victory.webp)}
+[data-effect=promotion] .result-art {background-image:url(/pixel/promotion.webp)}
+[data-effect=tie] .result-art {background-image:url(/pixel/tie.webp)}
+[data-effect=loss] .result-art {display:grid;place-items:center}
+[data-effect=loss] .result-art svg {width:34px;height:34px}
+[data-effect=loss] .result-head h1,[data-effect=loss] .result-rating b {color:#ffaaa0}
+.result-seats {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;font-size:14px}
+.result-seats>span,.result-seats button {display:flex;align-items:center;gap:6px;min-height:44px;min-width:0}
+.result-seats button {justify-content:flex-end}
+.result-seats button:disabled {opacity:1;filter:none}
+.result-seats button span:first-child {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result-seats .avatar {width:36px}
+.result-rating {background:#13152f;border-radius:8px;padding:12px 14px;display:grid;gap:6px;font-variant-numeric:tabular-nums;box-shadow:inset 0 3px #0b0c23}
+.result-rating>div {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.result-rating strong {font-size:26px;line-height:1.2}
+.result-rating b {color:var(--aqua);font-weight:400}
+.elo-track {background:#38395b;height:9px;border-radius:2px;overflow:hidden}
+.elo-track i {width:100%;height:100%;background:repeating-linear-gradient(90deg,var(--aqua) 0 8px,#51c4ad 8px 10px);transform-origin:left}
+.result-actions {text-align:center;gap:15px;align-content:center}
+.result-actions>.key {font-size:clamp(14px,4vw,18px)}
+.result-actions .paired-actions .key {text-transform:none}
+.result-actions small {font-size:13px}
+.result-actions [role=alert] {color:#ffb6ad;font-size:14px}
+@media (min-width:760px),(orientation:landscape) and (min-width:560px) {
+  .results-page section.frame.duel-result {width:min(100%,800px);grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px;padding:12px 24px 24px}
+  .duel-result .duel-nav {grid-column:1/-1}
+  .result-summary {padding-right:18px;border-right:1px solid #ffffff24}
+}
+@media (max-width:380px),(max-height:620px) {
+  .lab.league.results-page {padding-block:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom))}
+  .duel-result .duel-nav {padding-bottom:0}
+  .results-page section.frame.duel-result {padding:6px 12px 14px;gap:10px}
+  .result-summary {gap:6px}
+  .result-art {width:78px;height:78px;margin:-22px auto -19px}
+  .result-rating {padding:9px 10px;gap:4px}
+  .result-actions {gap:12px}
+  .result-seats .avatar {width:30px}
+  .result-seats,.duel-result .duel-nav .small-link {font-size:13px}
+  .duel-result .duel-nav>span {font-size:11px}
+}
+@media (max-height:440px) and (orientation:landscape) {
+  .result-art {position:absolute;width:60px;height:60px;margin:0;top:-9px;left:-9px}
+  .league .result-head h1 {font-size:22px}
+  .result-rating strong {font-size:20px}
+  .result-summary {padding-right:10px}
+  .result-head p {font-size:12px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .results-page::after {content:"";position:fixed;inset:0;pointer-events:none;background:#07081e;animation:result-shade .18s ease-out forwards}
+  html:not([data-motion=off]) .results-page {animation:result-in .16s ease-out}
+  html:not([data-motion=off]) .result-art {animation:result-frames .62s steps(11) both}
+  html:not([data-motion=off]) .elo-track i {animation:elo-fill .42s .08s ease-out backwards}
+}
+@keyframes result-in {from {opacity:.45}}
+@keyframes result-shade {from {opacity:.4} to {opacity:0}}
+@keyframes result-frames {from {background-position:0 50%} to {background-position:100% 50%}}
+@keyframes elo-fill {from {transform:scaleX(var(--from))}}

@@ -13,7 +13,23 @@
 .person small {display:block;color:var(--aqua)}
 .person .avatar,.rivalry .avatar {width:32px}
 .player-card,.challenge {display:grid;justify-items:center;gap:12px;text-align:center;overflow-wrap:anywhere}
-.player-card>.avatar {width:82px}
+.player-summary {display:flex;align-items:center;gap:14px;text-align:left;width:100%}
+.player-summary .avatar {width:clamp(54px,16vw,72px)}
+.player-summary>div {display:grid;gap:4px;font-size:14px}
+.player-summary small {color:#ced6eb}
+.player-summary .division {justify-content:flex-start}
+.duel-review .replay-caption {width:100%;flex-wrap:wrap}
+.paired-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;width:100%;gap:8px;container-type:inline-size}
+.paired-actions>:is(.key,.small-link,.history-link) {min-height:44px;min-width:0;width:100%;display:flex;justify-content:center;align-items:center;gap:5px;text-align:center;font-size:clamp(12px,4.6cqw,15px);line-height:1.2;padding:4px;letter-spacing:0;text-decoration:none}
+.paired-actions .pixel-icon {flex:none}
+.paired-actions .block-player {color:#ffb6ad}
+.paired-actions .history-link {background:#191a38;border:1px solid #736497;border-radius:7px}
+.paired-actions .history-link svg {color:var(--gold)}
+.paired-actions .small-link {border-radius:6px;background:#0d10294d}
+.lobby-menu .lobby-secondary {display:grid;grid-template-columns:1fr 1.2fr;color:var(--aqua)}
+.lobby-menu .lobby-secondary>* {min-width:0;padding:4px 2px;background:#121530bf;border-radius:8px;line-height:1.15}
+.lobby-menu .lobby-tools {border-top:1px solid #ffffff36;justify-content:space-between}
+.lobby-menu .lobby-tools>* {flex:1;flex-direction:column;gap:4px;min-height:54px;font-size:clamp(12px,3.5vw,14px)}
 .player-card .key,.challenge .key {width:100%}
 .player-card .small-link[aria-pressed=true] {color:var(--gold)}
 .form-strip span {font-size:12px;padding:5px;background:var(--gold);color:var(--night);border-radius:4px}
@@ -22,6 +38,25 @@
 .coach-voice {position:relative;order:-1;min-width:32px;min-height:44px;display:grid;place-items:center}
 .coach-voice .pixel-icon {position:absolute;bottom:0;right:-3px;background:#14142f;color:#c1bde5;width:15px;height:15px;padding:1px}
 .coach-voice[aria-pressed=true] .pixel-icon {color:var(--aqua)}
+.coach-switches {display:grid;flex:none;align-self:center}
+.game-shell .coach-switches .switch {position:static;min-height:34px;padding:0;gap:2px;font:11px/1 "Russo One"}
+.coach-switches .switch[aria-pressed=false] .lever {background:#585677}
+.coach-switches .switch[aria-pressed=false] .lever::before {transform:translateX(-14px)}
+@media (orientation:portrait) and (max-width:760px) {
+  .game-shell:has(.move-feed) .stage .seat0 {top:min(82%,calc(100% - 88px))}
+}
+@media (orientation:portrait) and (max-width:760px) and (max-height:680px) {
+  .game-shell:has(.move-feed) .stage .seat0 {top:auto;bottom:3px;transform:translateX(-50%);gap:3px}
+  .game-shell:has(.move-feed) .stage .community {top:43%;gap:3px}
+}
+@media (min-width:761px) and (min-height:561px) and (max-height:800px) {
+  .game-shell:has(.move-feed) .stage .seat0 {top:81%}
+  .game-shell:has(.move-feed) .stage .community {top:45%;gap:5px}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .coach-switches {display:flex;align-items:center;margin-right:28px}
+  .game-shell .coach-switches .switch {min-height:30px}
+}
 .table-emote {position:absolute;bottom:95%;left:-6px;padding:5px 8px;z-index:5;font-size:12px;background:#ffdd82;color:#14132b;border:2px solid #14132b;border-radius:6px;animation:emote-pop 1.65s steps(9) forwards}
 .table-emote[data-face="1"] {background:#9dfde1}
 .table-emote[data-face="2"] {background:#ffb1cf}

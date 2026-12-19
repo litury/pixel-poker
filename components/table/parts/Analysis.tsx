@@ -5,6 +5,7 @@ import {PlayingCard} from "@/components/cards";
 import { actionTitle } from "./ActionBar";
 import {Results,streets} from "./PokerTable";
 import {Alternatives,Exercise,Playback} from "./ReviewTools";
+import {readArchive,type HandRecord} from "@/lib/training/archive";
 
 const grades={Best:"Точно",Good:"Хорошо",Questionable:"Спорно",Mistake:"Проверить"};
 const signed=(value:number)=>value>0?"+"+value:String(value);
@@ -52,9 +53,16 @@ function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(rec
   </>;
 }
 
-export default function Analysis({close}:{close:()=>void}) {
-  const history=useGame(state=>state.history);
-  const solo=useGame(state=>state.kind==="solo");
+export function Archive({close}:{close:()=>void}){
+  const [records]=useState(()=>[readArchive("solo"),readArchive("room")]);
+  const [selected,choose]=useState(()=>!records[0].length && records[1].length?1:0);
+  return <Analysis key={selected} close={close} archive={{records:records[selected],index:selected,choose}}/>;
+}
+
+export default function Analysis({close,archive}:{close:()=>void;archive?:{records:HandRecord[];index:number;choose:(index:number)=>void}}) {
+  const current=useGame(state=>state.history);
+  const history=archive?.records??current;
+  const solo=useGame(state=>state.kind==="solo") && !archive;
   const [tab,select]=useState(0);
   const [hand,inspect]=useState<typeof history[number]>();
   const [quiz,start]=useState<DecisionRecord[]>();
@@ -82,6 +90,7 @@ export default function Analysis({close}:{close:()=>void}) {
       scroll.current=event.currentTarget.closest("dialog")?.scrollTop??0;
       source.current=button.dataset.hand??button.textContent??"";
     }}>
+      {!detail && archive && <Segments label="Режим" labels={["С ботами","Онлайн"]} index={archive.index} select={archive.choose}/>}
       {!detail && solo && <Segments label="История" labels={["Раздачи","Тренировка"]} index={tab} select={index=>{scroll.current=0;select(index)}}/>}
       {quiz?<Exercise records={quiz}/>:hand?<div className="history-screen">
         <div className="hand-score"><span>{hand.replay.outcome}</span><strong className={tone(hand.net)}>{signed(hand.net)}</strong><span className="chip"/></div>
@@ -90,21 +99,22 @@ export default function Analysis({close}:{close:()=>void}) {
         {!!hand.decisions.length && <section><h3>Ваши решения</h3>
           {hand.decisions.map((decision,index)=><Disclosure key={index} icon={missed(decision)?"info":"check"}
             label={streets[decision.street as keyof typeof streets]} count={actionTitle(decision.chosenLabel)}>
-            <div className="decision-grade"><strong className={missed(decision)?"loss":"profit"}>{grades[decision.grade]}</strong><span>Эквити ≈{Math.round(decision.equity*100)}%</span></div>
+            <div className="decision-grade"><strong className={missed(decision)?"loss":"profit"}>{decision.automatic?"Автоход":grades[decision.grade]}</strong><span>Эквити ≈{Math.round(decision.equity*100)}%</span></div>
             {decision.chosenLabel!==decision.coachLabel && <p>Совет: {actionTitle(decision.coachLabel)}</p>}
             {decision.reason && <p>{decision.reason}</p>}
             <Alternatives record={decision}/>
           </Disclosure>)}
         </section>}
-      </div>:tab?<div className="history-screen" key="training"><TrainingReview decisions={history.flatMap(record=>record.decisions)} start={start}/></div>:
+      </div>:tab?<div className="history-screen" key="training"><TrainingReview decisions={history.flatMap(record=>record.decisions.filter(decision=>!decision.automatic))} start={start}/></div>:
       <div className="history-screen" key="hands">
         <div className="rank-strip">
           <div>Раздачи<strong>{history.length}</strong></div>
           <div>Победы<strong>{history.filter(record=>record.replay.outcome==="Победа").length}</strong></div>
           <div>Итог<strong className={tone(net)}>{signed(net)}</strong></div>
         </div>
-        {!history.length && <p className="history-empty">Завершите первую раздачу.</p>}
-        <div>{history.slice().reverse().map(record=><button className="history-row" data-hand={record.hand} key={record.hand} onClick={()=>inspect(record)}>
+        {!history.length && <p className="history-empty">Здесь появятся завершённые раздачи.</p>}
+        {archive?<small>{archive.index?"До 50 раздач в этой вкладке":"До 50 раздач в этом браузере"}</small>:history.length===50 && <small>Статистика за последние 50 раздач</small>}
+        <div>{history.slice().reverse().map((record,index)=><button className="history-row" data-hand={history.length-index} key={history.length-index} onClick={()=>inspect(record)}>
           <small>№{record.hand}</small>
           <span>{record.replay.hole.map(card=><PlayingCard key={card} card={card}/>)}</span>
           <span>{record.replay.outcome}</span>

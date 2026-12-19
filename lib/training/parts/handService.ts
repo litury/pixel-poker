@@ -6,10 +6,11 @@ import { readProfile, savePractice, saveProfile } from "./storage";
 interface TrainingHand {
   net: number;
   category: number;
-  decisions: { street: string; grade: Grade }[];
+  decisions: { street: string; grade: Grade; automatic?:boolean }[];
 }
 
 export function recordTrainingHand(_previous: Practice, _hand: TrainingHand) {
+  if(_hand.decisions.some(decision=>decision.automatic)) return {practice:_previous,reward:""};
   const practice = updatePractice(_previous, _hand.net);
   const seriesWon = practice.hands === SERIES_LENGTH && practice.net > 0;
   const before = readProfile();

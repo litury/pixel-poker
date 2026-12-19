@@ -50,7 +50,7 @@ const defaults = { sound:true, motion:true, colors:false, crt:false, haptics:tru
 type Setting = Exclude<keyof typeof defaults,"mix">;
 const labels = {sound:"Звук", motion:"Анимации", colors:"Четыре цвета мастей", crt:"Эффект ЭЛТ", haptics:"Вибрация", analytics:"Статистика возвращений"};
 const symbols:Record<Setting,IconName>={sound:"sound",motion:"motion",colors:"cards",crt:"display",haptics:"vibration",analytics:"signal"};
-const Context = createContext({options: defaults, toggle: (key: Setting) => {void key;},adjust:(mix:Partial<Mix>)=>{void mix;}});
+const Context = createContext({options: defaults, toggle: (key: Setting) => {void key;},adjust:(mix:Partial<Mix>,enableSound?:boolean)=>{void mix;void enableSound;}});
 export const useArcade = () => useContext(Context);
 export function Arcade({children}:{children:ReactNode}) {
   const {en}=useText();
@@ -65,11 +65,11 @@ export function Arcade({children}:{children:ReactNode}) {
       try {
         const saved = JSON.parse(localStorage.getItem("pixel-settings") || "null");
         if (saved){
-          const mix={...initialMix,mode:saved.voice?"all":"off",...saved.mix};
+          const mix={...initialMix,mode:saved.voice===false?"off":initialMix.mode,...saved.mix};
           for(const channel of ["music","effects","speech"] as const){
             if(!Number.isFinite(mix[channel]) || mix[channel]<0 || mix[channel]>100) mix[channel]=initialMix[channel];
           }
-          if(!["off","important","all"].includes(mix.mode)) mix.mode="off";
+          if(!["off","important","all"].includes(mix.mode)) mix.mode=initialMix.mode;
           delete saved.voice;
           setOptions({...defaults,...saved,mix});
         }
@@ -125,9 +125,9 @@ export function Arcade({children}:{children:ReactNode}) {
       else disableMetrics();
     }
   }
-  function adjust(change:Partial<Mix>){
+  function adjust(change:Partial<Mix>,enableSound=false){
     if(options.mix.mode==="off" && change.mode && change.mode!=="off") count("voice_on");
-    save({...options,mix:{...options.mix,...change}});
+    save({...options,sound:enableSound || options.sound,mix:{...options.mix,...change}});
   }
   return <Context.Provider value={{options,toggle,adjust}}>{children}</Context.Provider>;
 }
@@ -230,20 +230,19 @@ export function Controls({children}:{children?:React.ReactNode}={}) {
               onChange={event=>adjust({[channel]:Number(event.target.value)})} onPointerUp={()=>{if(channel==="effects")cue("turn")}}/>
             <output>{options.mix[channel]}%</output>
           </label>)}
-          <strong>Подсказки тренера</strong>
+          <strong>Когда говорит тренер</strong>
           <Segments label="Озвучка тренера" labels={["Только текст","Важные моменты","Каждый ход"]} index={modes.indexOf(options.mix.mode)} select={index=>adjust({mode:modes[index]})}/>
           <button type="button" className="key" disabled={!options.sound || !options.mix.speech} onClick={()=>void playVoice("preview-0",true)}><Icon name="play"/>Пример голоса</button>
-          {!options.sound && <small>Общий звук выключен</small>}
+          {!options.sound?<small>Включите «Звук», чтобы услышать тренера.</small>:!options.mix.speech?<small>Увеличьте громкость голоса.</small>:en && <small>Voice tips are available in Russian only.</small>}
         </div>
       </Disclosure>
       <Disclosure label="Приватность" icon="lock">
-        <p>Считаем запуски и игровые события по дням и платформам. В общих счётчиках нет имён, карт и ID игроков.</p>
+        <p>Общие счётчики работают без имён, карт и ID игроков.</p>
         <button className="setting" disabled={navigator.doNotTrack==="1" && !options.analytics} aria-pressed={options.analytics} onClick={()=>toggle("analytics")}>
           {labels.analytics}<span className="lever" aria-hidden/>
         </button>
-        <p>Если включить, свяжем посещения, игровые события и время до первого хода со случайным номером браузера.</p>
-        <p>При отключении номер удалится с устройства. Прежняя статистика останется на сервере.</p>
-        {navigator.doNotTrack==="1" && <p>Do Not Track включён. Браузер не отправляет события.</p>}
+        <p>Случайный ID связывает визиты, игровые события и время до первого хода. Отключение удаляет ID из браузера, но не прошлые данные.</p>
+        {navigator.doNotTrack==="1" && <p>Do Not Track включён. Браузер не отправляет статистику.</p>}
       </Disclosure>
     </Popup>}
   </>;

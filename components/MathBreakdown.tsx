@@ -10,7 +10,7 @@ export function MathBreakdown() {
   const needed = facts.potOdds;
   const stats: [string, string, string?][] = [
     ["Your equity", `${(equity * 100).toFixed(1)}%`, "Chance of winning at showdown vs. estimated ranges"],
-    ["Pot odds", needed === null ? "—" : `${(needed * 100).toFixed(1)}%`, "Equity needed to call profitably"],
+    ["Pot odds", needed === null ? "N/A" : `${(needed * 100).toFixed(1)}%`, "Equity needed to call profitably"],
     ["Pot", `${facts.pot}`],
     ["SPR", facts.spr.toFixed(1), "Stack-to-pot ratio"],
   ];
@@ -51,7 +51,7 @@ export function MathBreakdown() {
                 {e.ev > 0 ? "+" : ""}
                 {e.ev.toFixed(1)}
               </td>
-              <td className="text-right text-muted">{e.foldEquity !== undefined ? `${Math.round(e.foldEquity * 100)}%` : "—"}</td>
+              <td className="text-right text-muted">{e.foldEquity !== undefined ? `${Math.round(e.foldEquity * 100)}%` : "N/A"}</td>
             </tr>
           ))}
         </tbody>

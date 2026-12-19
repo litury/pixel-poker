@@ -28,10 +28,10 @@ export function LinkDevice(){
     finally{wait(false);}
   }
   return <Disclosure label="Связать устройства" icon="lock">
-    <p>Рейтинг и друзья на другом устройстве. Тренировки останутся здесь.</p>
+    <p>Откройте свой рейтинг и список друзей на другом устройстве. Тренировки останутся здесь.</p>
     <button className="key" disabled={busy} onClick={()=>submit("issue")}>Получить код</button>
-    {code && <><p>Код на 5 минут. Даёт доступ к аккаунту. Не отправляйте другим людям.</p><code style={{userSelect:"all"}}>{code}</code></>}
-    <p>На новом устройстве введите код до первого входа в онлайн.</p>
+    {code && <><p>Код действует 5 минут. Никому его не сообщайте: он даёт доступ к аккаунту.</p><code style={{userSelect:"all"}}>{code}</code></>}
+    <p>На новом устройстве введите код до первой игры онлайн.</p>
     <input aria-label="Код привязки" autoComplete="off" placeholder="Одноразовый код" value={input} onChange={event=>edit(event.target.value)} maxLength={20}/>
     <button className="key mint" disabled={busy || input.length!==20} onClick={()=>submit("redeem")}>Подключить</button>
     <p role="status">{status}</p>

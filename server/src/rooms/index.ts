@@ -194,12 +194,13 @@ export class PokerRoom {
     if (!this.clients.has(conn)) return;
     if(this.league) {
       let audience:string[]|undefined;
+      let finalHand:GameState|undefined;
       const now=Date.now();
       const due=[...this.league.matches.values()].some(match=>match.deadline<=now || Object.values(match.offline).some(at=>at<=now));
       if(due) advanceLeague(this.league,now);
       try {
         const message=JSON.parse(raw);
-        leagueMessage(this.league,token,message,now);
+        finalHand=leagueMessage(this.league,token,message,now);
         if(message.type==="act" || message.type==="react") audience=findDuel(this.league,token)?.ids;
         if(message.type==="follow") audience=[token];
       } catch {
@@ -207,7 +208,7 @@ export class PokerRoom {
         if(due) await this.saveLeagueAsync(this.league);
         return;
       }
-      await this.saveLeagueAsync(this.league,due?undefined:audience);
+      await this.saveLeagueAsync(this.league,due?undefined:audience,finalHand);
       return;
     }
     let msg: ClientMessage;
@@ -249,7 +250,7 @@ export class PokerRoom {
           connected: true,
           away: false,
           leaving: false,
-          coached: false,
+          coached: true,
           stack: START_STACK,
           timeouts: 0,
         };
@@ -445,7 +446,7 @@ export class PokerRoom {
 
   // ---------- persistence + broadcast ----------
 
-  private async saveLeagueAsync(state:LeagueState,audience?:string[]) {
+  private async saveLeagueAsync(state:LeagueState,audience?:string[],finalHand?:GameState) {
     const due=[...state.matches.values()].some(match=>match.deadline<=Date.now());
     const deadline=advanceLeague(state,Date.now());
     const next = Number.isFinite(deadline) ? deadline : null;
@@ -461,7 +462,7 @@ export class PokerRoom {
     }
     for(const conn of connections) {
       const token=conn.token;
-      if(token && (due || !audience || audience.includes(token))) this.send(conn,leagueView(state,token,online,this.ranking));
+      if(token && (due || !audience || audience.includes(token))) this.send(conn,leagueView(state,token,online,this.ranking,finalHand));
     }
   }
 

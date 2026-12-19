@@ -6,6 +6,7 @@
 @import "./history.css";
 @import "./living.css";
 @import "./social.css";
+@import "./results.css";
 
 @theme inline {
   --color-cream: #fff3d4;
@@ -57,7 +58,7 @@ input:not([type=range]) { background:#11152d; border:2px solid #676491; padding:
 .league table {width:100%;text-align:left}
 .league td,.league th {border-bottom:1px solid #fff2;padding:8px 3px;overflow-wrap:anywhere;font-size:clamp(12px,3vw,16px)}
 .league td:nth-child(2) {max-width:38vw}
-.league .mine,.verdict.won b {color:var(--aqua)}
+.league .mine {color:var(--aqua)}
 .game-shell::before {background-image:radial-gradient(ellipse at 50% 45%,#11122c18 28%,#0a0c27a1 85%,#090921dc),var(--land)}
 .lobby nav .avatar {width:30px}
 .profile .stats,.skins {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center}
@@ -76,12 +77,6 @@ input:not([type=range]) { background:#11152d; border:2px solid #676491; padding:
 [data-avatar="4"] .portrait {background-position:50% 100%}
 [data-avatar="5"] .portrait {background-position:100% 100%}
 .league summary {cursor:pointer}
-.verdict {text-align:center;overflow-wrap:anywhere}
-.verdict .crown {width:46px;color:var(--gold);filter:drop-shadow(0 4px #a65432)}
-.verdict h1 {font-size:clamp(24px,8vw,42px);text-transform:uppercase;text-shadow:0 4px #090f23}
-.verdict.lost h1,.verdict.lost b {color:#ff998b}
-.verdict b {display:block;font:18px var(--pixel);margin:10px 0}
-.verdict p {font-size:14px;color:var(--paper)}
 @media (max-height:740px) {
   .lobby .logo {width:min(72vw,51svh)}
   .lobby .key {min-height:48px}

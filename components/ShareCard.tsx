@@ -1,7 +1,7 @@
 "use client";
 import {useState} from "react";
 
-export function ShareCard({title,detail,path}:{title:string;detail:string;path:string}){
+export function ShareCard({title,detail,path,label="Поделиться карточкой"}:{title:string;detail:string;path:string;label?:string}){
   const [note,setNote]=useState("");
   async function share(){
     const canvas=document.createElement("canvas");
@@ -41,5 +41,5 @@ export function ShareCard({title,detail,path}:{title:string;detail:string;path:s
     setTimeout(()=>URL.revokeObjectURL(anchor.href),5000);
     setNote("Скачать ещё раз");
   }
-  return <button className="small-link" onClick={share}>{note||"Поделиться карточкой"}</button>;
+  return <button className="small-link" onClick={share}>{note||label}</button>;
 }

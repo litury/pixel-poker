@@ -10,6 +10,16 @@ function pair(){
 }
 
 describe("league",()=>{
+  it("разрешает персональные подсказки только в дружеской дуэли",()=>{
+    const state=pair();
+    const coached=()=>leagueView(state,"Ada",2,boards(state,"2026-01")).table!.seats.flatMap(seat=>seat?[seat.coached]:[]);
+    expect(coached()).toEqual([false,false]);
+    expect(()=>leagueMessage(state,"Ada",{type:"coach",on:true},1)).toThrow();
+    findDuel(state,"Ada")!.friendly=true;
+    expect(coached()).toEqual([true,true]);
+    leagueMessage(state,"Ada",{type:"coach",on:false},2);
+    expect(coached().sort()).toEqual([false,true]);
+  });
   it("отмена поиска не сдаёт уже начавшуюся дуэль",()=>{
     const state=pair();
     leagueMessage(state,"Ada",{type:"cancelQueue"},1);
@@ -63,7 +73,14 @@ describe("league",()=>{
       const {game,ids}=findDuel(state,"Ada")!;
       const actor=ids[game.toAct];
       const fold=()=>leagueMessage(state,actor,{type:"act",hand,step:2,action:{type:"fold"}},hand*5000);
-      fold();
+      const finalHand=fold();
+      if(hand===ROUNDS){
+        const view=leagueView(state,"Ada",2,boards(state),finalHand);
+        expect(view.finalHand?.deck).toEqual([]);
+        expect(view.finalHand?.players.find(player=>player.id!==view.me?.id)?.hole).toEqual([-1,-1]);
+        expect(leagueView(state,"Guest",3,boards(state),finalHand).finalHand).toBeUndefined();
+        expect(leagueView(state,"Ada",2).finalHand).toBeUndefined();
+      }else expect(finalHand).toBeUndefined();
       expect(fold).toThrow();
       advanceLeague(state,hand*5000+4500);
     }

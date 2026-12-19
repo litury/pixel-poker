@@ -318,8 +318,8 @@ export function PokerTable() {
       const label = player?.folded?"Сброс":player?.allIn?"Олл-ин":last ? verbs[last.type] : "";
       return <div key={place} className={["seat","seat"+place,active?"turn":"",mine?"mine":"",winner?"winner":"",player?.folded?"folded":"",player?.allIn && !over?"committed-all":""].join(" ")}>
         {player && game ? <>
-          {mine && player.folded ? <FoldedPocket key={hand} cards={player.hole} online={!!room} net={net}/> :
-          <div key={hand} className="pocket">{player.hole.map((card,order)=>
+          {mine && player.folded ? <FoldedPocket key={"fold-"+hand} cards={player.hole} online={!!room} net={net}/> :
+          <div key={"pocket-"+hand} className="pocket">{player.hole.map((card,order)=>
             <PlayingCard key={hand+"-"+order+"-"+visible} card={visible?card:undefined} delay={!mine && visible && over?place*40+order*35:0} highlight={visible && highlighted.includes(card)}/>)}
           </div>}
           {animate && player.id===actorId && action==="check" && !over && <i key={actionKey} className="knock" aria-hidden/>}
@@ -329,13 +329,13 @@ export function PokerTable() {
               <span className="table-emote" key={"reaction"+hand} data-face={room.reactions[player.id]}>{["Класс!","Ого!","GG"][room.reactions[player.id]]}</span>:
               animate && over && winner && <i key={"smile"+hand} className="pixel-fx fx-reaction" aria-hidden/>}
             {active && (room?.turnDeadline || (!room && timer && mine)) && <TurnMeter key={actionKey} deadline={room?.turnDeadline} paused={!room && (manualPause || suspended)}/>}
-            <Avatar key={hand} slot={room?portraits?.[slot]??slot:mine?avatar:portrait===avatar?0:portrait}/>
+            <Avatar key={"avatar-"+hand} slot={room?portraits?.[slot]??slot:mine?avatar:portrait===avatar?0:portrait}/>
             <span className="identity"><span className="player-name">{mine?t("Вы"):player.name}</span>
             <span className="stack" aria-label={"Фишки: "+player.stack}><span className="chip"/>{blinds?(player.stack/game.bb).toLocaleString("ru-RU",{maximumFractionDigits:1})+" ББ":<Counter key={hand+":"+paid+":"+animate} amount={player.stack} paid={animate?paid??0:0} delay={cashAt}/>}</span></span>
             {game.button===index && <small className="dealer" title="Дилер" aria-label="Дилер"/>}
             <span className="role">{seat?.away?"ПАУЗА":seat && !seat.connected && !seat.isBot?"ОФЛАЙН":room && !player.isHuman?"БОТ":seat?.coached?"СОВЕТ":""}</span>
           </button>
-          <span key={label+player.committed} className="move">
+          <span key={"move-"+label+":"+player.committed} className="move">
             {winner?<><Crown/> {split?t("Доля"):t("Банк")} {paid}</>:over?null:active?mine?t("Ваш ход"):t("Ход"):player.folded?null:last?.type==="sb" || last?.type==="bb"?<span className="blind" title={last.type==="sb"?"Малый блайнд":"Большой блайнд"}>{t(label)}</span>:t(label)}
             {!over && !player.folded && player.committed>0 && <span className="stake" aria-label={"На столе "+player.committed}><ChipStack amount={player.committed}/>{player.committed}</span>}
           </span>

@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
 import {beginTraining,count,firstAction,track} from "@/lib/analytics";
+import {archiveHand,type HandRecord} from "@/lib/training/archive";
 import { emptyPractice, readPractice, readProfile, recordTrainingHand, SERIES_LENGTH, type Practice } from "@/lib/training";
 import { applyAction, GameState, newHand, PlayerAction, positionName, pot, payout } from "@/lib/game";
 import { botDecision, Personality, PROFILES, rivals } from "@/lib/game/bots";
@@ -46,6 +47,7 @@ export interface Advice {
 }
 
 export interface DecisionRecord {
+  automatic?:boolean;
   position:string;
   pot:number;
   reason?:string;
@@ -82,7 +84,7 @@ interface Store {
   advice: Advice | null;
   advicePending: boolean;
   decisions: DecisionRecord[];
-  history: { hand: number; decisions: DecisionRecord[]; net: number; replay:Replay }[];
+  history: HandRecord[];
   selectedOpponent: string | null;
   botDelayMs: number;
   manualPause:boolean;
@@ -107,7 +109,7 @@ interface Store {
   startHand(): void;
   skipFoldedHand(): void;
   skipped?:{hand:number;summary:string};
-  humanAct(action: PlayerAction, optionId?: ActionId): void;
+  humanAct(action: PlayerAction, optionId?: ActionId, automatic?:boolean): void;
   setMode(m: "coach" | "quiz"): void;
   toggleReveal(): void;
   selectOpponent(id: string | null): void;
@@ -328,6 +330,7 @@ export const useGame = create<Store>((set, get) => {
       track("hand_end");
       if(record.net>0) count("solo_win");
     }
+    archiveHand(get().kind,record);
     set({ stats: next, advice: null, advicePending: false, history: [...get().history, record].slice(-50) });
   };
 
@@ -457,7 +460,7 @@ export const useGame = create<Store>((set, get) => {
       }
     },
 
-    humanAct(action, optionId) {
+    humanAct(action, optionId, automatic=false) {
       if(get().kind==="solo" && (get().manualPause || paused)) return;
       const { game, advice } = get();
       if (!game || game.handOver || game.players[game.toAct]?.id !== get().heroId) return;
@@ -475,6 +478,7 @@ export const useGame = create<Store>((set, get) => {
         const hero = game.players[game.toAct];
         const last = game.history.filter((h) => h.street === game.street && h.playerId !== hero.id).at(-1);
         const rec: DecisionRecord = {
+          automatic,
           position:advice.facts.position,
           pot:advice.facts.pot,
           reason:advice.strategy?.reason,
@@ -501,7 +505,7 @@ export const useGame = create<Store>((set, get) => {
         set({ advice: null });
         return;
       }
-      firstAction();
+      if(!automatic) firstAction();
       set({ game: applyAction(game, action), advice: null });
       tick();
     },

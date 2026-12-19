@@ -14,6 +14,21 @@ function players(){
   return {state,first:state.users.get("Ada")!.id,second:state.users.get("Ben")!.id};
 }
 
+it("offers rematches only when the last opponent can receive them",()=>{
+  const {state,second}=players();
+  const ready=()=>leagueView(state,"Ada",2).social?.rematchReady;
+  const now=Date.now();
+  expect(ready()).toBe(true);
+  presence(state,"Ben",false,now);
+  expect(ready()).toBe(false);
+  presence(state,"Ben",true,now);
+  leagueMessage(state,"Ben",{type:"social",action:"privacy",id:second},now);
+  expect(ready()).toBe(false);
+  leagueMessage(state,"Ben",{type:"social",action:"privacy",id:second},now);
+  leagueMessage(state,"Ben",{type:"queue",name:"Ben"},now);
+  expect(ready()).toBe(false);
+});
+
 it("keeps friends mutual and excludes unranked rematches from Elo",()=>{
   const {state,first,second}=players();
   const now=Date.now();
@@ -31,11 +46,16 @@ it("keeps friends mutual and excludes unranked rematches from Elo",()=>{
   const view=leagueView(restored,"Ada",0);
   expect(view.me).toMatchObject({rating:984,games:1,points:0});
   expect(view.result?.delta).toBe(0);
-  expect(view.social?.recent[0]).toMatchObject({wins:1,losses:1});
+  expect(view.social?.recent[0]).toMatchObject({wins:1,meeting:{wins:1,losses:1}});
   expect(view.social?.contacts[0].id).toBe(second);
   expect(view.social?.available).toEqual([]);
   expect(JSON.stringify(view.result?.review)).not.toContain("Ada");
   expect(parseReview(encodeURIComponent(JSON.stringify(view.result?.review)))).toEqual(view.result?.review);
+});
+
+it("keeps the opponent's ranked wins separate from my wins against them",()=>{
+  const {state}=players();
+  expect(leagueView(state,"Ada",2).social?.recent[0]).toMatchObject({wins:1,meeting:{wins:0,losses:1}});
 });
 
 it("expires invitations, prevents bypassing a block and hides social lists",()=>{

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { makeRoomCode } from "@/lib/room/protocol";
 import { Controls, Icon, Popup } from "@/components/arcade";
 import {Guide} from "./Guide";
+import {HistoryButton} from "@/components/HistoryButton";
 
 export default function Lobby() {
   const router = useRouter();
@@ -21,9 +22,11 @@ export default function Lobby() {
       <div className="lobby-menu">
         <Link href="/solo" className="key gold"><Icon name="play"/>{t("Играть с AI-тренером")}</Link>
         <Link href="/league" className="key mint"><Icon name="duel"/>{t("Дуэль онлайн")}</Link>
-        <Link href="/daily" className="small-link"><Icon name="sun"/>{t("Раздача дня")}</Link>
-        <button className="small-link" onClick={()=>setMode("friends")}><Icon name="friends"/> {t("Стол с друзьями")}</button>
-        <div className="menu-links"><Link href="/ranking"><Icon name="trophy"/>{t("Рейтинг")}</Link><button onClick={()=>setMode("rules")}><Icon name="book"/>{t("Как играть?")}</button></div>
+        <div className="menu-links lobby-secondary">
+          <Link href="/daily"><Icon name="sun"/>{t("Раздача дня")}</Link>
+          <button onClick={()=>setMode("friends")}><Icon name="friends"/>{t("Стол с друзьями")}</button>
+        </div>
+        <div className="menu-links lobby-tools"><Link href="/ranking"><Icon name="trophy"/>{t("Рейтинг")}</Link><HistoryButton/><button onClick={()=>setMode("rules")}><Icon name="book"/>{t("Как играть?")}</button></div>
       </div>
     </section>
     {mode && <Popup menu title={mode==="friends"?t("Стол с друзьями"):t("Как играть?")} close={()=>setMode(null)}>

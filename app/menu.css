@@ -23,6 +23,12 @@
 .guide h3,.training-score b {color:var(--gold)}
 .guide p,.guide dd,.fold-content p {font:15px/1.45 system-ui,sans-serif}
 .guide small,.guide dd,.fold-content p {color:#ced6eb}
+.guide p,.guide dd,.fold-content p,.league .daily p,.league .duel-review p,.profile .frame>p {text-wrap:pretty;overflow-wrap:anywhere}
+.league .daily p,.league .duel-review p,.profile .frame>p {font:16px/1.45 system-ui,sans-serif;color:var(--paper)}
+.league .daily p b,.fold-content p b {color:var(--gold)}
+.league .daily small {color:#ced6eb;font:14px/1.4 system-ui,sans-serif}
+.fold-content code,.room-panel .sizes span,.menu-popup header h2,.duel-intro {overflow-wrap:anywhere}
+.fold-content code {font:600 16px/1.5 monospace;color:var(--gold)}
 .guide dl>div {display:grid;grid-template-columns:78px 1fr;padding:9px 0;text-align:left;border-bottom:1px solid #ffffff21}
 .guide dt {color:var(--aqua)}
 .hand-picker {display:flex;align-items:center;justify-content:space-between}
@@ -107,12 +113,11 @@
   .menu-popup .popup-body header {padding-block:5px}
 }
 @media (prefers-reduced-motion:no-preference) {
-  html:not([data-motion=off]) :is(.attract,.lab.league>.frame,.menu-enter) {animation:menu-enter .2s ease-out}
+  html:not([data-motion=off]) :is(.attract,.menu-enter) {animation:menu-enter .2s ease-out}
   html:not([data-motion=off]) .menu-popup[open] {animation:window-in .18s ease-out}
   html:not([data-motion=off]) .menu-popup[open].leaving {animation:window-out .14s ease-in forwards}
   html:not([data-motion=off]) .skins button[aria-pressed=true] .avatar {animation:portrait-pick .18s ease-out}
   html:not([data-motion=off]) .fold-trigger[aria-expanded=true]+.fold-track .unlocked svg {animation:portrait-pick .35s ease-out}
-  html:not([data-motion=off]) .verdict b {animation:portrait-pick .3s ease-out}
   html:not([data-motion=off]) .searching svg {animation:match-search 1.1s ease-in-out infinite alternate}
   html:not([data-motion=off]) .duel-intro {animation:duel-banner 1.25s ease-out}
 }

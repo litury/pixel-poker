@@ -24,13 +24,15 @@ export function DuelReview({review}:{review:Review}){
   }
   return <div className="duel-review">
     <div className="board">{review.board.slice(0,end?5:[0,3,4,5][street]).map(card=><PlayingCard card={card} key={card}/>)}</div>
-    <strong>Игрок {seat+1} · {labels[action]} {added||""} · Банк {pot}</strong>
+    <div className="replay-caption"><strong>Игрок {seat+1}: {labels[action]} {added?("+"+added):""}</strong><span>Банк {pot}</span></div>
     <div className="steps"><button disabled={!step} onClick={()=>go(step-1)} aria-label="Назад"><Icon name="back"/></button>
       {step+1} / {review.moves.length}
       <button disabled={end} onClick={()=>go(step+1)} aria-label="Вперёд"><Icon name="arrow"/></button></div>
     <p>{tips[street]}</p>
-    <button className="small-link" disabled={!options.sound || !options.mix.speech} onClick={()=>playVoice(clip(streets[street]),true)}><Icon name="voice"/>Совет голосом</button>
-    <button className="small-link" onClick={share}>Поделиться разбором</button>
+    <div className="paired-actions">
+      <button className="small-link" disabled={!options.sound || !options.mix.speech} onClick={()=>playVoice(clip(streets[street]),true)}><Icon name="voice"/>Озвучить</button>
+      <button className="small-link" onClick={share}>Поделиться</button>
+    </div>
     <small role="status">{notice||"Без имён и карманных карт"}</small>
   </div>;
 }

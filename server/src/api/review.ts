@@ -26,7 +26,7 @@ export async function POST(request:Request){
       method:"POST",signal:AbortSignal.timeout(15000),
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
       body:JSON.stringify({model:"deepseek/deepseek-v4-flash",max_tokens:450,
-        messages:[{role:"system",content:"Ты тренер по учебному холдему. По последним решениям дай один пример и одно упражнение на русском, до 3 коротких предложений без разметки. chosen — ход ученика, coachChoice — оценка тренера, equity и potOdds — доли. Не выдумывай карты и результаты. Не обещай выигрыш."},
+        messages:[{role:"system",content:"Ты тренер по учебному холдему. По последним решениям дай один пример и одно упражнение на русском. До трёх коротких предложений без разметки и тире. chosen: ход ученика, coachChoice: совет тренера, equity и potOdds: доли. Не выдумывай карты и результаты. Не обещай выигрыш."},
           {role:"user",content:JSON.stringify(decisions)}]})
     });
     if(!response.ok) throw new Error();

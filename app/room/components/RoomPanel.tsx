@@ -37,16 +37,16 @@ export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
       </select>
       <button className="key gold" disabled={!name.trim()}>Сесть</button>
     </form>}
-    {!me && players===6 && <span>Мест нет · Режим наблюдателя</span>}
+    {!me && players===6 && <span>Все места заняты. Можно наблюдать за игрой.</span>}
     {host && <div className="inline-form">
       {players<6 && <button className="key" onClick={()=>send({type:"addBot"})}>+ Бот</button>}
       {!room.started && <button className="key gold" disabled={players<2} onClick={()=>send({type:"start"})}>Начать</button>}
     </div>}
-    {me && !host && !room.started && <span>Ждём старта от ведущего</span>}
+    {me && !host && !room.started && <span>Ждём, пока ведущий начнёт игру</span>}
     {me?.away && <button className="key mint" onClick={()=>send({type:"back"})}>Вернуться</button>}
     {me && <Disclosure initial={room.started} label="Участники и выход" icon="friends">
       {room.seats.map(seat=>seat && <div key={seat.seatId} className="sizes">
-        <span>{seat.name} <small>{seat.isBot?"Бот":seat.seatId===room.hostSeatId?"Ведущий":""}{seat.coached?" Тренер":""}</small></span>
+        <span>{seat.name} <small>{[seat.isBot?"Бот":seat.seatId===room.hostSeatId?"Ведущий":"",seat.coached?"С тренером":""].filter(Boolean).join(" · ")}</small></span>
         {host && seat!==me && <button className="small-link" disabled={seat.leaving} onClick={()=>send({type:seat.isBot?"removeBot":"kick",seatId:seat.seatId})}>{seat.leaving?"Выходит":"Убрать"}</button>}
       </div>)}
       <button className="small-link" disabled={me.leaving} onClick={()=>send({type:"leave"})}>{me.leaving?"Выход после раздачи":"Освободить место"}</button>

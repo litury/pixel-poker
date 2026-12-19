@@ -21,6 +21,7 @@ const smile = await icon(0,58), jewel = await icon(1,28);
 const chip = await icon(2,13), bolt = await icon(3,19);
 
 async function strip(name, frames, draw) {
+  if(process.argv.length>2 && !process.argv.slice(2).includes(name)) return;
   const width = frames * size;
   const pixels = Buffer.alloc(width * size * 4);
   for (let frame = 0; frame < frames; frame++) {
@@ -44,6 +45,33 @@ async function strip(name, frames, draw) {
   const output = await sharp(pixels,{raw:{width,height:size,channels:4}})
     .webp({lossless:true}).toFile("public/pixel/" + name + ".webp");
   console.log(name, output.size);
+}
+
+for(const name of ["victory","promotion","tie"]){
+  await strip(name,12,(time,dot,star)=>{
+    const rise=Math.round(10*Math.sin(time*Math.PI));
+    if(name==="tie"){
+      const gap=9+Math.round(19*(1-time)**3);
+      chip(dot,48-gap,48-rise/2);
+      chip(dot,48+gap,48-rise/2);
+    }else if(name==="promotion"){
+      jewel(dot,48,48-rise,Math.max(3,Math.round(28*Math.abs(Math.cos(time*Math.PI)))));
+    }else{
+      for(let row=0;row<19;row++) for(let column=-16;column<=16;column++){
+        const distance=Math.abs(column);
+        if(row<13 && (distance>13+row/3 || row<Math.min(distance*1.5,4+(15-distance)*.8))) continue;
+        if(row===14 || (row>14 && distance>14)) continue;
+        dot(48+column,38+row-rise,row>16 || row===13?orange:row<7 || row===15?cream:gold);
+      }
+      star(48,48-rise,3,mint);
+    }
+    for(let index=0;index<8;index++){
+      const angle=index*Math.PI/4;
+      const radius=22+time*19;
+      const size=Math.round((index%2?3:5)*Math.sin(time*Math.PI));
+      if(size) star(48+radius*Math.cos(angle),48+radius*Math.sin(angle),size,index%2?mint:gold);
+    }
+  });
 }
 
 await strip("fold",6,(time,dot,star)=>{

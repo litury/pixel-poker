@@ -4,16 +4,15 @@ import Link from "next/link";
 import {useCallback,useEffect,useState,useSyncExternalStore} from "react";
 import {ConnectionIssue,useRoomSocket} from "@/components/roomSocket";
 import {playerToken,saveName,savedName} from "@/lib/room/identity";
+import type {ClientMessage} from "@/lib/room/protocol";
 import {division,LEAGUE,ROUNDS,type LeagueMessage,type LeagueView,type Rank} from "@/lib/room/league";
 import {Players} from "./Players";
-import {ShareCard} from "@/components/ShareCard";
-import {DuelReview} from "@/components/DuelReview";
+import {DuelResultScreen} from "./DuelResultScreen";
+import {MenuLoading} from "@/components/MenuLoading";
 import {readProfile} from "@/lib/training";
 import {useGame} from "@/store/game";
 import {TableScreen} from "@/components/table";
 import {Disclosure,Icon,RankBadge,Segments,useArcade} from "@/components/arcade";
-import {Counter} from "@/components/arcade/Counter";
-import {Crown} from "@/components/cards";
 import {track} from "@/lib/analytics";
 import {cue,setScene} from "@/components/arcade/audio";
 
@@ -22,13 +21,14 @@ const categories=["top","season","friends"] as const;
 const levels=[1030,1120,1250,1400];
 export default function LeaguePage({ranking=false}:{ranking?:boolean}) {
   const token=useSyncExternalStore(subscribe,playerToken,()=>null);
-  return token?<League token={token} ranking={ranking}/>:null;
+  return token?<League token={token} ranking={ranking}/>:<MenuLoading label={ranking?"Рейтинг":"Лига"}/>;
 }
 
 function League({token,ranking}:{token:string;ranking:boolean}) {
   const {options}=useArcade();
   const {t,en}=useText();
   const [change,setChange]=useState(0);
+  const [dismissed,dismiss]=useState(false);
   const [view,update]=useState<LeagueView>();
   const [selected,selectPlayer]=useState<Rank>();
   const [name,rename]=useState(savedName);
@@ -50,12 +50,15 @@ function League({token,ranking}:{token:string;ranking:boolean}) {
         } catch {}
       }
       if(data.table && !view?.table){
+        dismiss(false);
+        useGame.getState().enterRoom(sendMove);
         selectPlayer(undefined);
         setChange(0);
         track("duel");
         cue("match");
       }
       if(data.result && view?.table){
+        if(data.finalHand) useGame.getState().applyRoomView({...view.table,game:data.finalHand,turnDeadline:null});
         if(options.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches) setChange(data.result.delta);
         track("duel_end");
         const promoted=data.me.rating>view.me!.rating && division(data.me.rating)!==division(view.me!.rating);
@@ -72,50 +75,44 @@ function League({token,ranking}:{token:string;ranking:boolean}) {
   },[transmit]);
   const inMatch=!!view?.table;
   useEffect(()=>{setScene(inMatch?"duel":"menu")},[inMatch]);
-  useEffect(()=>{
-    useGame.getState().enterRoom(message=>{
-      const {game}=useGame.getState();
-      if(message.type==="act" && game) send({...message,hand:game.handNumber,step:game.history.length});
-      if(message.type==="react") send(message);
-    });
-  },[send]);
+  function sendMove(message:ClientMessage){
+    if(message.type==="act" || message.type==="react" || message.type==="coach") send(message);
+  }
   if(inMatch) return <>
     <TableScreen league={{friendly:view?.friendly,rating:view!.me!.rating,rounds:ROUNDS,exit:()=>send({type:"leave"})}} connected={online}/>
     {view?.table?.game?.handNumber===1 && <div className="duel-intro" role="status">{view.me?.name}<Icon name="duel"/>{view.table.seats.find(seat=>seat && seat.seatId!==view.table?.mySeatId)?.name}</div>}
     {error && <span className="notice">{error}</span>}
   </>;
-  const result=view?.result;
-  const me=view?.me;
+  if(!view) return <><MenuLoading label={ranking?"Рейтинг":"Лига"}/><ConnectionIssue/></>;
+  const me=view.me;
+  if(!ranking && !dismissed && !view.waiting && view.result && me && view.social){
+    return <DuelResultScreen view={view} send={send} online={online} error={error} change={change} dismiss={()=>{dismiss(true);warn("");}}/>;
+  }
   const rows=view?.[tab]??[];
   const next=me && levels.find(level=>level>me.rating);
   const floor=next?levels[levels.indexOf(next)-1]??1000:1000;
   return <main className="lab league">
-    {(!online || !view) && <ConnectionIssue/>}
+    {!online && <ConnectionIssue/>}
     <section className="frame">
       <div className="duel-nav">
         <Link className="small-link" href="/"><Icon name="back"/>{t("Лобби")}</Link>
         <span role="status" className={online && view?"connected":""}><Icon name="signal"/>{online && view ? t("В сети:")+" "+view.online : t("Подключение…")}</span>
       </div>
-      {ranking?<h1>{t("Рейтинг игроков")}</h1>:result && !view?.waiting ? <div className={"verdict "+(result.score===1?"won":result.score===0?"lost":"")} role="status">
-        {result.score===1 && <Crown/>}
-        <h1>{result.score===1?"Победа":result.score===0?"Поражение":"Ничья"}</h1>
-        <b>{result.friendly?"Без изменения Elo":(result.delta>0?"+":"")+result.delta+" Elo"}</b>
-        <p>{result.reason==="timeout"?(result.score===1?result.opponent+" не успел сделать ход":"Ваше время вышло"):result.reason==="quit"?(result.score===1?result.opponent+" сдался":"Вы сдались"):result.stacks?"Вы  "+result.stacks.join(" : ")+"  "+result.opponent:"Против "+result.opponent}</p>
-      </div> : <div className="duel-heading"><h1>{t("Дуэль 1 на 1")}</h1>
+      {ranking?<h1>{t("Рейтинг игроков")}</h1>:<div className="duel-heading"><h1>{t("Дуэль 1 на 1")}</h1>
         <div className="duel-rules"><span><Icon name="cards"/>{ROUNDS} {en?"hands":"раздач"}</span><span><Icon name="clock"/>{en?"30s per turn":"30 с на ход"}</span><span><Icon name="lock"/>{t("Без подсказок")}</span></div></div>}
       <div className="rank-strip">
-        <div>{t("Ваш рейтинг")}<strong>{view?<Counter key={me?.rating} amount={me?.rating??1000} paid={change} delay={180}/>:"—"} <small>Elo</small></strong></div>
-        <div>{t("Лига")}<b className="division">{view?<><RankBadge rating={me?.rating??1000}/>{t(division(me?.rating??1000))}</>:"—"}</b></div>
+        <div>{t("Ваш рейтинг")}<strong>{me?.rating??1000} <small>Elo</small></strong></div>
+        <div>{t("Лига")}<b className="division"><RankBadge rating={me?.rating??1000}/>{t(division(me?.rating??1000))}</b></div>
         {me?.place && <div>{t("Место")}<b>№ {me.place}</b></div>}
       </div>
       {!!me?.games && next && <div className="rank-progress">
-        <span>{division(next)} через {next-me.rating} Elo</span>
+        <span>{division(next)} · осталось {next-me.rating} Elo</span>
         <progress aria-label={"До лиги "+division(next)} max={next-floor} value={Math.max(0,me.rating-floor)}/>
       </div>}
       {ranking?null:view?.waiting ? <>
         <p role="status" className="searching"><Icon name="duel"/>{!online?"Восстанавливаем связь…":view.online<=1?"Ждём второго игрока…":"Ищем соперника…"}</p>
         <button className="key" disabled={!online} onClick={()=>send({type:"cancelQueue"})}>{t("Отменить поиск")}</button>
-      </> : result && me ? <button className="key gold" disabled={!online} onClick={()=>send({type:"queue",name:me.name})}>{t("Ещё дуэль")}</button> : <form className="join" onSubmit={event=>{
+      </> : <form className="join" onSubmit={event=>{
         event.preventDefault();
         if(!name.trim() || !online || !view) return;
         saveName(name.trim());
@@ -126,14 +123,11 @@ function League({token,ranking}:{token:string;ranking:boolean}) {
       </form>}
       {error && <p role="alert">{error}</p>}
       {view && <Players view={view} send={send} selected={selected} select={selectPlayer}/>}
-      {!ranking && result && !view?.waiting && <>
-        {result.review && <Disclosure label="Последняя раздача" icon="book"><DuelReview review={result.review}/></Disclosure>}
-        <ShareCard title={result.score===1?"Победа":result.score===0?"Дуэль":"Ничья"} detail={result.friendly?"Дружеская встреча":me?.rating+" Elo"} path="/league"/>
-      </>}
       {!ranking && !view?.waiting && <Link className="small-link" href="/ranking"><Icon name="trophy"/>{t("Таблица лидеров")}</Link>}
       {!ranking && <Disclosure label="Как выиграть дуэль?" icon="info">
-        <p>У каждого по 200 фишек. Заберите все или закончите шестую раздачу с бо́льшим стеком. Равные стеки — ничья.</p>
-        <p>Сдача или пропуск хода — поражение. При обрыве связи вернитесь в течение 45 секунд.</p>
+        <p>На старте у каждого 200 фишек. Заберите все фишки соперника или наберите больше к концу шестой раздачи. При равном счёте будет ничья.</p>
+        <p><b>На ход 30 секунд.</b> Если время вышло или вы сдались, вы проиграли дуэль.</p>
+        <p>Пропала связь? Вернитесь за 45 секунд.</p>
       </Disclosure>}
       {ranking && <>
       <Segments labels={[en?"Top 50":"Топ-50",t("Сезон"),t("Избранное")]} label="Рейтинг" index={index} select={select}/>
@@ -156,7 +150,8 @@ function League({token,ranking}:{token:string;ranking:boolean}) {
       </div>
       <Link className="small-link" href="/league"><Icon name="duel"/>{t("К дуэли")}</Link>
       <Disclosure label="Как меняется рейтинг?" icon="info">
-        <p>Старт: 1000 Elo. Сильнее соперник, больше очков за победу. Связать устройства можно в профиле.</p>
+        <p>Вы начинаете с 1000 Elo. Чем сильнее соперник, тем больше очков даёт победа.</p>
+        <p>Тренировки и дружеские дуэли не влияют на рейтинг.</p>
         <dl className="tiers">{[1000,1030,1120,1250,1400].map(points=><div key={points}><dt className="division"><RankBadge rating={points}/>{division(points)}</dt><dd>{points===1000?"до 1030":points} Elo</dd></div>)}</dl>
       </Disclosure>
       </>}

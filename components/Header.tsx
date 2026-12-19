@@ -33,7 +33,7 @@ export function Header() {
             Net <b className={net >= 0 ? "text-good" : "text-bad"}>{net >= 0 ? "+" : ""}{net}</b>
           </span>
           <span>
-            <span title="How often you picked the move Jev rated best. Agreeing with Jev doesn't guarantee winning the hand.">Followed Jev</span> <b className="text-cream">{counted ? Math.round((100 * good) / counted) : "–"}%</b>
+            <span title="How often you picked the move Jev rated best. Agreeing with Jev doesn't guarantee winning the hand.">Followed Jev</span> <b className="text-cream">{counted ? Math.round((100 * good) / counted)+"%" : "No data"}</b>
             <span className="text-muted/70"> ({counted})</span>
           </span>
         </div>

@@ -23,7 +23,7 @@ export function Countdown({deadline}:{deadline:number}) {
   return <b role="timer" className={seconds!=null && seconds<=8?"urgent":"text-brass"}> {seconds??"…"} с</b>;
 }
 
-export function ActionBar() {
+export function ActionBar({auto,takeOver}:{auto:boolean;takeOver:()=>void}) {
   const {t}=useText();
   const {game,heroId,startHand,room,kind,skipFoldedHand,practice,manualPause,togglePause,botDelayMs,nextBot,advice,coachOn,mode}=useGame();
   if(!game) return null;
@@ -35,9 +35,9 @@ export function ActionBar() {
   const hint=(room?coachOn:mode==="coach") && mine && advice?.step===game.history.length?advice.decision.choice:undefined;
   const step=kind==="solo" && !botDelayMs && !mine && !game.handOver;
   const automatic=hero && !hero.folded && !hero.allIn && !hero.sittingOut && !game.handOver && (mine || hero.needsToAct);
-  return <div className={"actions"+(mine?" choosing":"")} data-hint={hint}>
+  return <div className={"actions"+(mine?" choosing":"")} data-hint={hint} onClickCapture={event=>{if(auto && (event.target as Element).closest("button")) takeOver();}}>
     {step && <button className="key mint next-hand" onClick={nextBot}>{acting?.name} ›</button>}
-    {automatic && <Preselect key={[game.handNumber,game.street,game.currentBet,hero.committed,heroId].join(":")} mine={mine} check={game.currentBet===hero.committed}/>}
+    {!auto && automatic && <Preselect key={[game.handNumber,game.street,game.currentBet,hero.committed,heroId].join(":")} mine={mine} check={game.currentBet===hero.committed}/>}
     {game.handOver ? <>
       {room ? <span>{t("Следующая раздача")} {room.nextHandAt && <Countdown deadline={room.nextHandAt}/>}</span>:
         <button className="key gold next-hand" onClick={startHand}>{practice.hands===SERIES_LENGTH?t("Новая серия"):t("Следующая раздача")}</button>}

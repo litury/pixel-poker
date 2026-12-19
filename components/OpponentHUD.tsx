@@ -64,7 +64,7 @@ export function OpponentHUD() {
                 </span>
                 <span className="num flex items-center gap-2 text-[10px] text-muted">
                   {pending[p.id] && <span className="h-1.5 w-1.5 animate-ping rounded-full bg-brass" />}
-                  {r?.source === "jev" ? "JEV" : "EST"} · VPIP {vpip ?? "–"} / PFR {pfr ?? "–"} · {st?.hands ?? 0}h
+                  {r?.source === "jev" ? "JEV" : "EST"} · VPIP {vpip ?? "N/A"} / PFR {pfr ?? "N/A"} · {st?.hands ?? 0}h
                 </span>
               </div>
               {r && (

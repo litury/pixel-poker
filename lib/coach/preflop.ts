@@ -54,19 +54,19 @@ export function preflop(game:GameState,seat:number,facts:SpotFacts,menu:ActionOp
     else if(!has("all_in") && equity>=odds+.02) choice=playable;
     else if(limps && tier<=limit+1 && depth>=30 && (cls.endsWith("s") || cls.length===2)) choice=playable;
     reason=choice==="check"?"Блайнд уже внесён. Смотрим флоп бесплатно.":
-      choice==="fold"?cls.endsWith("s")?"Одной масти мало для входа с этой позиции.":"С этой позиции лучше дождаться сильнее.":
+      choice==="fold"?cls.endsWith("s")?"Карты одной масти, но для этой позиции рука слаба.":"В этой позиции лучше дождаться руки сильнее.":
       choice==="all_in"?"Короткий стек и сильная для этой позиции рука.":
       choice==="call"?(blindDuel?"Остался только ББ. Можно недорого уравнять.":"Цена входа подходит для этой руки."):
-      limps?"Уже были коллы. Увеличим размер рейза.":"Рука подходит для открытия с этой позиции.";
+      limps?"Уже были коллы. Можно повысить ставку сильнее.":"С этой рукой можно первым повысить ставку.";
   }else if(!has("all_in") || facing>12 || raises.length>=3){
     const commit=premium || (tier===0 && (depth<=40 || facing<=15)) || equity>=odds+.035;
     choice=!commit?passive:premium && has("all_in")?(short || facing>=depth*.25?"all_in":aggressive):playable;
-    reason=choice==="fold"?"Слишком высокая цена против сильного диапазона.":choice==="call"?"Силы руки хватает, чтобы принять ставку.":"Сильная пара против крупной ставки.";
+    reason=choice==="fold"?"Для этой руки колл слишком дорог.":choice==="call"?"С этой рукой можно уравнять ставку.":"Сильная пара против крупной ставки.";
   }else{
     const defend=raises.length>1 || facing>5?1:blind && facing<=2.5?5:facing<=3?3:2;
     if(tier===0 || (tier===1 && raises.length===1 && facing<=3 && !short)) choice=short?jam:aggressive;
     else if(tier<=defend && (depth>18 || tier<=1 || odds<.23)) choice=playable;
-    reason=choice==="fold"?"После повышения нужен более узкий диапазон.":
+    reason=choice==="fold"?"После рейза нужна рука сильнее.":
       choice==="call"?"Можно ответить на рейз без нового повышения.":"Сильная рука для повторного повышения.";
   }
   const weights=menu.map(option=>{

@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import {LinkDevice} from "./LinkDevice";
+import {HistoryButton} from "@/components/HistoryButton";
+import {MenuLoading} from "@/components/MenuLoading";
 import {useEffect,useState} from "react";
 import {savedName} from "@/lib/room/identity";
 import {division} from "@/lib/room/league";
@@ -9,6 +11,7 @@ import {Disclosure,Icon,RankBadge} from "@/components/arcade";
 import {avatarCosts,badges,newProfile,readProfile,saveProfile,readPractice,trainingTip} from "@/lib/training";
 
 export default function ProfilePage(){
+  const [ready,setReady]=useState(false);
   const [profile,setProfile]=useState(()=>newProfile());
   const [best,record]=useState<number|null>(null);
   const [name,rename]=useState("");
@@ -24,6 +27,7 @@ export default function ProfilePage(){
         setRating(saved && Number.isSafeInteger(Number(saved))?Number(saved):null);
       } catch {}
       record(readPractice().best);
+      setReady(true);
     }
     const frame=requestAnimationFrame(refresh);
     window.addEventListener("focus",refresh);
@@ -42,6 +46,7 @@ export default function ProfilePage(){
     saveProfile(next);
     document.documentElement.setAttribute("data-avatar",String(next.avatar));
   }
+  if(!ready) return <MenuLoading label="Профиль"/>;
   const focus=trainingTip(profile.reviews);
   return <main className="lab league profile">
     <section className="frame">
@@ -57,15 +62,16 @@ export default function ProfilePage(){
       <div className="training-score">
         {profile.hands?<><small>Итог тренировок · фишки</small>
         <strong>{profile.net>0?"+":""}{profile.net.toLocaleString("ru-RU")}</strong>
-        <span>Раздач: {profile.hands} · В плюс: {profile.wins}</span></>:<><b>Первая тренировка</b><small>Сыграйте раздачу с подсказками тренера</small></>}
+        <span>Раздач: {profile.hands} · Побед: {profile.wins}</span></>:<><b>Первая тренировка</b><small>Сыграйте раздачу с подсказками тренера</small></>}
       </div>
       {focus && <p>Совет тренера: {focus.text}</p>}
-      <Link href="/solo" className="key gold">За стол</Link>
+      <div className="paired-actions"><Link href="/solo" className="key gold">За стол</Link><HistoryButton/></div>
       <div className="profile-list">
       <LinkDevice/>
       <Disclosure label="Статистика" icon="chart">
-        <p>Рекорд за 10 раздач: {best??"—"}</p>
-        <p>Итог — выигрыш минус потери без пополнений. На Elo влияют только дуэли. Тренировки сохраняются в браузере.</p>
+        <p>{best==null?"Завершите серию из 10 раздач, чтобы увидеть рекорд.":<>Рекорд серии: <b>{best>0?"+":""}{best} фишек</b></>}</p>
+        <p>Итог учитывает выигранные и проигранные фишки без пополнений.</p>
+        <p>Тренировки хранятся в этом браузере и не влияют на рейтинг.</p>
         {focus && <p>Возможных ошибок на выбранном этапе: {focus.missed} из {focus.total}.</p>}
       </Disclosure>
       <Disclosure label="Задания дня" icon="sun" count={goals+"/2"}>
@@ -74,7 +80,8 @@ export default function ProfilePage(){
           <div className="flex justify-between">{title}<span>{count>=goal?<Icon name="check"/>:count+"/"+goal}</span></div>
           <progress aria-label={String(title)} max={goal} value={count}/>
         </div>)}
-      <p>По 25 XP за задание. +5 XP за раздачу, ещё 5 за победу. Новый день в 00:00 UTC.</p></Disclosure>
+      <p>За задание +25 XP. За раздачу +5 XP, за победу ещё +5 XP.</p>
+      <small>Новые задания в 00:00 UTC</small></Disclosure>
       <Disclosure label="Достижения" icon="medal" count={profile.earned.length+"/"+badges.length}>
       <div className="badges">{badges.map((title,index)=>{
         const earned=profile.earned.includes(index);

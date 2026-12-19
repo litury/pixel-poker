@@ -45,7 +45,7 @@ export function Alternatives({record}:{record:DecisionRecord}){
     const acceptable=grade(record.probabilities,option.id);
     return <div key={option.id} className={best?"selected-move":""}>
       <dt>{actionTitle(option.label)}</dt>
-      <dd>{option.ev!=null?option.ev.toFixed(1)+" ф.":best?"Совет":["Best","Good"].includes(acceptable)?"Допустимо":"Не советую"}</dd>
+      <dd>{option.ev!=null?option.ev.toLocaleString("ru-RU",{maximumFractionDigits:1,signDisplay:"exceptZero"})+" фиш.":best?"Совет":["Best","Good"].includes(acceptable)?"Допустимо":"Не советую"}</dd>
     </div>;
   })}</dl>;
 }

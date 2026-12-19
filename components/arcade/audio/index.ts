@@ -1,6 +1,6 @@
 import {score,type Scene} from "./music";
 
-export const initialMix={music:32,effects:75,speech:80,mode:"off" as "off"|"important"|"all"};
+export const initialMix={music:32,effects:75,speech:80,mode:"all" as "off"|"important"|"all"};
 export type Mix=typeof initialMix;
 
 const motifs={
