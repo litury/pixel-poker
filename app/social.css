@@ -38,10 +38,6 @@
 .coach-voice {position:relative;order:-1;min-width:32px;min-height:44px;display:grid;place-items:center}
 .coach-voice .pixel-icon {position:absolute;bottom:0;right:-3px;background:#14142f;color:#c1bde5;width:15px;height:15px;padding:1px}
 .coach-voice[aria-pressed=true] .pixel-icon {color:var(--aqua)}
-.coach-switches {display:grid;flex:none;align-self:center}
-.game-shell .coach-switches .switch {position:static;min-height:34px;padding:0;gap:2px;font:11px/1 "Russo One"}
-.coach-switches .switch[aria-pressed=false] .lever {background:#585677}
-.coach-switches .switch[aria-pressed=false] .lever::before {transform:translateX(-14px)}
 @media (orientation:portrait) and (max-width:760px) {
   .game-shell:has(.move-feed) .stage .seat0 {top:min(82%,calc(100% - 88px))}
 }
@@ -52,10 +48,6 @@
 @media (min-width:761px) and (min-height:561px) and (max-height:800px) {
   .game-shell:has(.move-feed) .stage .seat0 {top:81%}
   .game-shell:has(.move-feed) .stage .community {top:45%;gap:5px}
-}
-@media (orientation:landscape) and (max-height:560px) {
-  .coach-switches {display:flex;align-items:center;margin-right:28px}
-  .game-shell .coach-switches .switch {min-height:30px}
 }
 .table-emote {position:absolute;bottom:95%;left:-6px;padding:5px 8px;z-index:5;font-size:12px;background:#ffdd82;color:#14132b;border:2px solid #14132b;border-radius:6px;animation:emote-pop 1.65s steps(9) forwards}
 .table-emote[data-face="1"] {background:#9dfde1}

@@ -7,6 +7,7 @@ import {positions} from "@/lib/coach/preflop";
 import {handClass} from "@/lib/poker/ranges";
 import {RANKS} from "@/lib/poker/cards";
 import {cue} from "@/components/arcade/audio";
+import {useText} from "@/components/locale";
 
 type Settings={blinds:boolean;timer:boolean};
 const defaults:Settings={blinds:false,timer:false};
@@ -28,31 +29,33 @@ export function useTableOptions(){
 }
 
 export function TableSettings({toggle}:{toggle:(key:keyof Settings)=>void}){
+  const {t}=useText();
   const {kind,botDelayMs,setTempo}=useGame();
   const settings=useContext(TableOptions);
   const delays=[1550,900,440,0];
-  return <Disclosure label="За столом" icon="cards" initial>
-    <button className="setting" aria-pressed={settings.blinds} onClick={()=>toggle("blinds")}>Стеки в больших блайндах<span className="lever"/></button>
+  return <Disclosure label={t("За столом")} icon="cards" initial>
+    <button className="setting" aria-pressed={settings.blinds} onClick={()=>toggle("blinds")}>{t("Стеки в больших блайндах")}<span className="lever"/></button>
     {kind==="solo" && <>
-      <button className="setting" aria-pressed={settings.timer} onClick={()=>toggle("timer")}>15 секунд · без автопаса<span className="lever"/></button>
-      <div className="tempo-options"><Segments label="Темп ботов" labels={["Медленно","Обычно","Быстро","По шагам"]} index={delays.indexOf(botDelayMs)} select={index=>setTempo(delays[index])}/></div>
+      <button className="setting" aria-pressed={settings.timer} onClick={()=>toggle("timer")}><span>{t("Таймер тренировки")}<small>{t("15 секунд, без автопаса")}</small></span><span className="lever"/></button>
+      <div className="tempo-options"><Segments label={t("Темп ботов")} labels={["Медленно","Обычно","Быстро","По шагам"].map(t)} index={delays.indexOf(botDelayMs)} select={index=>setTempo(delays[index])}/></div>
     </>}
   </Disclosure>;
 }
 
 const verbs={fold:"пас",call:"колл",check:"чек",raise:"рейз до",bet:"ставка",allin:"олл-ин",sb:"МБ",bb:"ББ"};
 export const stages={preflop:"Префлоп",flop:"Флоп",turn:"Тёрн",river:"Ривер",showdown:"Вскрытие"};
-export function describeMove(event:ActionEvent){
+const englishVerbs={fold:"fold",call:"call",check:"check",raise:"raise to",bet:"bet",allin:"all-in",sb:"SB",bb:"BB"};
+export function describeMove(event:ActionEvent,en=false){
   const amount=event.type==="call"?event.added:event.to;
-  return verbs[event.type]+(event.added?" "+amount:"");
+  return (en?englishVerbs:verbs)[event.type]+(event.added?" "+amount:"");
 }
 
-export function pocketName(hole:number[]){
+export function pocketName(hole:number[],translate:(text:string)=>string){
   const cls=handClass(hole[0],hole[1]);
-  if(cls.length===2) return "Пара "+cls.replaceAll("T","10");
+  if(cls.length===2) return translate("Пара")+" "+cls.replaceAll("T","10");
   const suited=cls.endsWith("s");
-  if(suited && RANKS.indexOf(cls[0])-RANKS.indexOf(cls[1])===1) return "Одномастная связка";
-  return suited?"Одномастные":"Разномастные";
+  if(suited && RANKS.indexOf(cls[0])-RANKS.indexOf(cls[1])===1) return translate("Одномастная связка");
+  return translate(suited?"Одномастные":"Разномастные");
 }
 
 export function TurnMeter({deadline,paused}:{deadline?:number|null;paused:boolean}){
@@ -79,26 +82,30 @@ export function TurnMeter({deadline,paused}:{deadline?:number|null;paused:boolea
 }
 
 export function MoveFeed(){
+  const {en,t,playerName}=useText();
   const {game,heroId,kind,manualPause,togglePause,room,react}=useGame();
   const [open,expand]=useState(false);
   if(!game) return null;
   const seat=game.players.findIndex(player=>player.id===heroId);
   const position=seat>=0?positionName(game,seat):"";
-  const name=(event:ActionEvent)=>event.playerId===heroId?"Вы":game.players.find(player=>player.id===event.playerId)?.name;
+  const name=(event:ActionEvent)=>{
+    const player=game.players.find(entry=>entry.id===event.playerId);
+    return event.playerId===heroId?t("Вы"):player && playerName(player);
+  };
   return <div className="move-feed">
     {room?.mySeatId && game.handOver && room.reactions?.[heroId]===undefined && game.players.some(player=>player.id===heroId) &&
       <div className="emote-keys">{["Класс!","Ого!","GG"].map((label,index)=><button key={label} onClick={()=>react(index)}>{label}</button>)}</div>}
-    {kind==="solo" && <button className="tempo" aria-label={manualPause?"Продолжить":"Пауза"} onClick={togglePause}>{manualPause?"▶":"Ⅱ"}</button>}
-    <button className="recent" aria-expanded={open} aria-label="Ходы раздачи" onClick={()=>expand(!open)}>
-      {game.history.slice(-3).map((event,index)=><span key={index}>{name(event)} <b>{describeMove(event)}</b></span>)}
+    {kind==="solo" && <button className="tempo" aria-label={t(manualPause?"Продолжить":"Пауза")} onClick={togglePause}>{manualPause?"▶":"Ⅱ"}</button>}
+    <button className="recent" aria-expanded={open} aria-label={t("Ходы раздачи")} onClick={()=>expand(!open)}>
+      {game.history.slice(-3).map((event,index)=><span key={index}>{name(event)} <b>{describeMove(event,en)}</b></span>)}
       <i aria-hidden/>
     </button>
     {open && <div className="move-log">
-      <strong>№{game.handNumber} · {position?positions[position]+" ("+position+")":"Наблюдение"}</strong>
+      <strong>№{game.handNumber} · {position?en?position:positions[position]+" ("+position+")":t("Наблюдение")}</strong>
       <div key={game.history.length} ref={node=>{if(node) node.scrollTop=node.scrollHeight;}}>
         {game.history.map((event,index)=><div key={index}>
-          {event.street!==game.history[index-1]?.street && <small>{stages[event.street]}</small>}
-          <p>{name(event)} · {describeMove(event)} <b>Банк {event.potAfter}</b></p>
+          {event.street!==game.history[index-1]?.street && <small>{t(stages[event.street])}</small>}
+          <p>{name(event)} · {describeMove(event,en)} <b>{t("Банк")} {event.potAfter}</b></p>
         </div>)}
       </div>
     </div>}

@@ -1,0 +1,27 @@
+.turn-meter {position:absolute;inset:auto 5px 0;height:4px;background:#0b0c21;color:var(--gold);pointer-events:none;z-index:2}
+.turn-meter.soon {color:#ffad43}
+.turn-meter.last {color:#ff826e}
+.turn-meter i {display:block;position:relative;height:100%;background:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 8px);transition:width .15s linear}
+.turn-meter i:not([hidden])::after {content:"";position:absolute;right:-5px;bottom:-3px;width:11px;height:11px;background:url(/pixel/ember.webp) center/contain;image-rendering:pixelated;animation:tick-flare .65s steps(3) infinite alternate}
+.turn-meter b {position:absolute;right:-20px;bottom:-3px;background:#28162d;color:#ffaf98;font:11px/1 "Russo One";padding:2px 4px;border:1px solid currentColor;border-radius:4px}
+@keyframes tick-flare {to{scale:.68;opacity:.72}}
+.ai-mark {width:18px;height:18px;color:var(--aqua);filter:drop-shadow(0 2px #0f1028)}
+.seat-tag .ai-mark {position:absolute;left:-4px;bottom:-4px;width:clamp(14px,2.1dvh,20px);height:auto}
+.seat-tag:has(.ai-mark) .turn-meter {left:clamp(21px,calc(2.1dvh + 7px),27px)}
+.seat-tag:has(.turn-meter b) .turn-meter {right:21px}
+.seat.mine .seat-tag>.dealer {top:2px;right:1px;transform:translate(48%,0)}
+.ai-mark.ai-bot {color:#c4a4ff}
+.ai-mark.ai-auto {color:var(--gold)}
+.control-info {display:flex;align-items:center;gap:8px;font-size:15px}
+@media(prefers-reduced-motion:no-preference) {
+  .ai-mark.ai-auto {animation:pilot-light 1.6s steps(3) infinite}
+}
+@keyframes pilot-light {50%{filter:drop-shadow(0 0 4px #ffcb5a)}}
+.coach-switches {display:grid;flex:none;align-self:center}
+.game-shell .coach-switches .switch {position:static;min-height:var(--tap);padding:0;gap:1px;font:11px/1 "Russo One"}
+.coach-switches .switch[aria-pressed=false] .lever {background:#585677}
+.coach-switches .switch[aria-pressed=false] .lever::before {transform:translateX(-14px)}
+.game-shell .coach-switches .lever {height:19px}
+@media (orientation:landscape) and (max-height:560px) {
+  .coach-switches {display:flex;align-items:center;margin-right:var(--tap)}
+}

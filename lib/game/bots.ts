@@ -21,7 +21,7 @@ export const botStyles: Record<Personality, string> = {
   maniac: "Ураган · давит ставками даже без комбинации",
 };
 
-export interface BotProfile {
+interface BotProfile {
   personality: Personality;
   label: string;
   blurb: string;

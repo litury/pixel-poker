@@ -1,0 +1,111 @@
+.game-shell .coach-voice {min-width:44px}
+html[data-light="1"] .game-shell::before {filter:hue-rotate(26deg) saturate(.85)}
+html[data-light="1"] .stage .cloth {filter:hue-rotate(45deg)}
+html[data-light="2"] .game-shell::before {filter:hue-rotate(-35deg) saturate(1.2)}
+html[data-light="2"] .stage .cloth {filter:hue-rotate(115deg)}
+.table-lights {display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.table-lights button {display:grid;justify-items:center;gap:6px;border:2px solid #625d84;border-radius:6px;padding:8px 0;font-size:13px}
+.table-lights button[aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
+.table-lights i {width:48px;height:24px;border:2px solid #ecb675;border-radius:18px;background:#07534c}
+.table-lights button:nth-child(2) i {background:#16446c}
+.table-lights button:nth-child(3) i {background:#553c75}
+.game-shell .coach .radio-prompt .coach-copy strong {padding-right:0}
+.lobby .subtitle:has(a) {font:14px "Russo One",sans-serif;text-transform:none;white-space:nowrap;max-width:90vw;padding:0 6px}
+.lobby .subtitle a {display:inline-block;line-height:44px}
+.lobby .subtitle:has(a)::before,.lobby .subtitle:has(a)::after {margin:0 3px}
+.game-shell .finish-series {display:grid;place-items:center;gap:2px;font-size:15px;line-height:1.15}
+.finish-series span,.finish-series small {color:var(--paper);font:14px system-ui,sans-serif}
+.setting>span>small {display:block;color:#cacde4;font:14px system-ui,sans-serif}
+.menu-popup .popup-body:has(.mixer)::after {content:"";position:sticky;bottom:-18px;height:18px;margin-top:-30px;pointer-events:none;background:linear-gradient(transparent,#141530cc)}
+.menu-popup .popup-body:has(.mixer) {padding-bottom:18px}
+.menu-popup .mixer input {min-height:44px}
+.game-shell .finish-series::before {content:"";background:url(/pixel/promotion.webp) right center/1200% 100% no-repeat;width:48px;height:48px;position:absolute;left:2px;image-rendering:pixelated;animation:result-frames .62s steps(11) both}
+.game-shell .finish-series {position:relative;padding:6px 6px 6px 44px;background:#161733f2;border:2px solid #635984;border-radius:10px;min-height:78px}
+.game-shell .series-actions a {background:#161733f2;border:2px solid #635984;border-radius:8px}
+.stage .major-payout {width:min(86%,46dvh,450px);filter:drop-shadow(0 0 6px #ffdb7966)}
+@media (orientation:landscape) and (max-height:560px) {
+  .game-shell .finish-series {font-size:13px;padding:0}
+  .game-shell .finish-series::before {display:none}
+  .game-shell .finish-series span,.game-shell .finish-series small {font-size:12px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .game-shell .finish-series::before,.take-control[data-delay]::after {animation:none;display:none}
+}
+.game-shell .coach-voice .pixel-icon {right:0}
+.coach .radio-prompt {min-height:44px}
+.game-shell .move-feed {height:44px}
+.game-shell .console .take-control {flex-direction:column;gap:1px;font-size:14px;line-height:1.1;position:relative;overflow:hidden}
+.take-control span {font-size:12px;text-transform:none}
+.take-control[data-delay]::after {content:"";position:absolute;bottom:1px;left:0;height:4px;width:100%;background:#21325b;transform-origin:left;animation:decision-time 2350ms linear forwards}
+.take-control[data-delay="next"]::after {animation-duration:2600ms}
+@keyframes decision-time {to{transform:scaleX(0)}}
+.game-shell .coach-voice {align-self:center}
+.game-shell .coach-copy {font-family:system-ui,sans-serif;font-weight:500;line-height:1.16}
+.game-shell .coach-copy strong,.game-shell .coach-copy small {font-family:"Russo One",sans-serif;font-weight:400}
+.game-shell .coach-copy small {font-size:clamp(11px,3vw,13px)}
+.game-shell .coach-copy .coach-line {font-weight:600}
+.game-shell .coach-copy strong {font-size:1.08em}
+.game-shell .coach-copy .intro-tip {font-size:12px;color:var(--aqua)}
+@media (max-width:760px) and (orientation:portrait) {
+  .game-shell:has(.move-feed) .stage {min-height:min(350px,calc(100dvh - 284px))}
+}
+@media (max-height:600px) and (orientation:portrait) {
+  .game-shell:has(.move-feed) {padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(9px,env(safe-area-inset-bottom))}
+}
+.rank-rows tr {position:relative}
+.rank-rows td:nth-child(2) button::after {content:"";position:absolute;inset:0 44px 0 0}
+.rank-rows .follow {position:relative;z-index:1;min-width:44px;min-height:44px}
+.menu-popup header .square {min-width:44px;min-height:44px}
+.game-shell .presets {align-items:center;gap:4px}
+.game-shell .presets button {min-height:40px;padding:0 2px;line-height:1.05}
+.game-shell .wager .presets input {width:22%;height:42px;padding:3px;text-align:center;background:#11152d;font-size:16px}
+.game-shell .wager .presets input[aria-invalid=true] {border-color:#ff847b}
+@media (min-height:561px) and (min-width:761px) and (min-aspect-ratio:4/5) {
+  .game-shell .console.coached {grid-template-rows:96px;gap:12px}
+  .game-shell .radio-prompt {font-size:15px}
+  .game-shell .wager {gap:4px}
+}
+@media (max-width:760px), (max-aspect-ratio:4/5) {
+  .game-shell .console.coached {grid-template-rows:92px 46px;gap:7px}
+  .game-shell .coach .radio-prompt {font-size:clamp(12px,3.55vw,15px)}
+  .game-shell .console.coached:has(.wager) .coach,.game-shell .console.coached:has(.wager) .coach-off {display:none}
+  .game-shell .console.coached:has(.wager) .actions {grid-row:1/-1}
+  .game-shell .console.coached .wager {grid-template-columns:44px 1fr 44px;grid-template-rows:44px 44px 46px;gap:4px}
+  .game-shell .console.coached .wager .presets {display:flex;font-size:12px}
+  .game-shell .wager .presets button {font-size:12px;min-height:44px}
+  .game-shell .wager .cancel {grid-column:1;grid-row:3}
+  .game-shell .wager .submit-bet {grid-column:2/-1;grid-row:3;flex-direction:row;gap:6px;font-size:14px}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .game-shell:has(.move-feed) {grid-template-rows:44px minmax(0,1fr) 44px}
+  .game-shell .console .coach .coach-voice {min-height:44px;right:0}
+  .game-shell .coach .radio-prompt {min-height:0;font-size:12px}
+  .game-shell .console.coached:has(.wager) .coach,.game-shell .console.coached:has(.wager) .coach-off {display:none}
+  .game-shell .console.coached:has(.wager) .actions {height:auto}
+  .game-shell .console.coached .wager {grid-template-columns:44px 1fr 44px;grid-template-rows:auto 44px 44px}
+  .game-shell .console.coached .wager .presets {display:grid;grid-template-columns:1fr 1fr}
+  .game-shell .wager .presets input {grid-column:1/-1;width:100%}
+  .game-shell .console .wager .cancel,.game-shell .console .wager .submit-bet {grid-row:3}
+}
+@media (orientation:landscape) and (max-height:380px) {
+  .game-shell .console.coached .actions:not(:has(.wager)) {height:95px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:44px 44px;gap:6px;width:100%}
+  .game-shell .console.coached .actions:not(:has(.wager))>:last-child {grid-column:1/-1}
+  .game-shell .console.coached .actions:not(:has(.wager))>:only-child {grid-row:1/-1}
+  .game-shell .console.coached .actions.choosing>.key {font-size:12px}
+  .game-shell .console.coached .coach {height:clamp(128px,calc(100dvh - 180px),148px)}
+  .game-shell .coach-copy small {font-size:11px}
+  .game-shell:has(.move-feed) .stage .seat0 {top:77%}
+  .game-shell .coach-copy .intro-tip {display:none}
+  .game-shell .console.coached .actions:not(.choosing) {display:flex;justify-content:center}
+}
+@media (orientation:landscape) and (max-height:350px) {
+  .game-shell:has(.move-feed) .stage .street {top:48%;right:calc(100% + 1px);width:53px;font-size:8px;overflow-wrap:anywhere}
+  .game-shell:has(.move-feed) .stage .community {top:46%}
+  .game-shell:has(.move-feed) .stage .seat0 {top:80%}
+}
+.game-shell .series-actions {display:flex;align-items:center;gap:8px;width:100%}
+.game-shell .series-actions .key {flex:1;min-width:0}
+.game-shell .series-actions a {min-height:44px;display:grid;place-items:center;padding:5px;font-size:13px;color:var(--aqua)}
+@media (orientation:landscape) and (max-height:560px) {
+  .game-shell .series-actions {flex-direction:column;gap:2px}
+}

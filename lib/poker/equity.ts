@@ -2,7 +2,7 @@ import { Card, fullDeck } from "./cards";
 import { evaluate } from "./evaluator";
 import { Range } from "./ranges";
 
-export interface EquityResult {
+interface EquityResult {
   /** Share of the pot won on average, 0..1 (ties counted fractionally). */
   equity: number;
   win: number;

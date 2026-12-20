@@ -1,3 +1,3 @@
 "use client";
-export { Arcade, Controls, Icon, Popup, LivePanel, useArcade, Disclosure, Segments, type IconName } from "./Arcade";
+export { Arcade, Controls, Icon, Popup, LivePanel, useArcade, Disclosure, Segments } from "./Arcade";
 export {RankBadge} from "./RankBadge";

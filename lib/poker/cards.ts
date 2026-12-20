@@ -1,8 +1,8 @@
 export const RANKS = "23456789TJQKA" as const;
 export const SUITS = "shdc" as const;
 
-export type Rank = (typeof RANKS)[number];
-export type Suit = (typeof SUITS)[number];
+type Rank = (typeof RANKS)[number];
+type Suit = (typeof SUITS)[number];
 
 /** Card encoded as 0..51: rankIndex * 4 + suitIndex. rankIndex 0 = deuce, 12 = ace. */
 export type Card = number;
@@ -10,7 +10,7 @@ export type Card = number;
 export const rankOf = (c: Card) => c >> 2;
 export const suitOf = (c: Card) => c & 3;
 
-export function cardFromString(s: string): Card {
+function cardFromString(s: string): Card {
   const r = RANKS.indexOf(s[0].toUpperCase() as Rank);
   const su = SUITS.indexOf(s[1].toLowerCase() as Suit);
   if (r < 0 || su < 0) throw new Error(`Bad card: ${s}`);
@@ -25,7 +25,7 @@ export const cards = (s: string): Card[] =>
 export const fullDeck = (): Card[] => Array.from({ length: 52 }, (_, i) => i);
 
 /** Uniform random int in [0, n). Uses crypto when available. */
-export function randInt(n: number): number {
+function randInt(n: number): number {
   if (typeof crypto !== "undefined" && crypto.getRandomValues) {
     const buf = new Uint32Array(1);
     crypto.getRandomValues(buf);

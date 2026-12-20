@@ -1,12 +1,14 @@
 "use client";
+import {gamePlatform} from "@/lib/platform";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {readProfile} from "@/lib/training";
 import {impact} from "@/components/platform";
 import {createPortal} from "react-dom";
 import {count,disableMetrics,track} from "@/lib/analytics";
-import {configureAudio,cue,endPreview,initialMix,pauseAudio,playVoice,setScene,unlockAudio,type Mix} from "./audio";
+import {configureAudio,cue,endPreview,initialMix,pauseAudio,playVoice,setScene,stopVoice,unlockAudio,type Mix} from "./audio";
 import {usePathname} from "next/navigation";
-import {changeLanguage,useText} from "@/components/locale";
+import {useLanguageChoice,useText} from "@/components/locale";
+import {changeLanguage,choices} from "@/lib/language";
 
 export const LivePanel=createContext<ReactNode>(null);
 
@@ -32,6 +34,7 @@ const icons = {
   display:"M0 1h16v12H9v1h3v2H4v-2h3v-1H0zM2 3v8h12V3z",
   star:"M7 0h2v3h1v2h6v2h-2v2h-2v3h1v3h-2v-1H9v-1H7v1H5v1H3v-3h1V9H2V7H0V5h6V3h1z",
   copy:"M1 0h10v2H3v9H1zM5 4h10v12H5zM7 6v8h6V6z",
+  share:"M7 0h2v1h1v1h1v1h1v1h1v2h-2V5h-1V4H9v7H7V4H6v1H5v1H3V4h1V3h1V2h1V1h1zM1 8h4v2H3v4h10v-4h-2V8h4v8H1z",
   sound: "M1 6h3l5-4v12l-5-4H1z M11 5h2v6h-2z M14 3h2v10h-2z",
   mute: "M1 6h3l5-4v12l-5-4H1z M11 6h2v1h1V6h2v2h-1v1h1v2h-2v-1h-1v1h-2V9h1V8h-1z",
   gear: "M6 0h4v2h2V1h2v2h1v2h-1v1h2v4h-2v2h1v2h-2v1h-2v-1h-1v2H6v-2H4v1H2v-2H1v-2h1v-1H0V6h2V4H1V2h2V1h2v1h1z M6 5v1H5v4h1v1h4v-1h1V6h-1V5z",
@@ -41,7 +44,7 @@ const icons = {
   history: "M2 1h12v14H2zM4 4v1h8V4zM4 7v1h8V7zM4 10v1h5v-1z",
   close: "M2 2h3v2h2v2h2V4h2V2h3v3h-2v2h-2v2h2v2h2v3h-3v-2H9v-2H7v2H5v2H2v-3h2V9h2V7H4V5H2z",
 };
-export type IconName=keyof typeof icons;
+type IconName=keyof typeof icons;
 export function Icon({name}: {name:IconName}) {
   return <svg aria-hidden="true" className={"pixel-icon icon-"+name} width="16" height="16" viewBox="0 0 16 16" fill="currentColor" fillRule="evenodd"><path d={icons[name]} /></svg>;
 }
@@ -54,7 +57,10 @@ const Context = createContext({options: defaults, toggle: (key: Setting) => {voi
 export const useArcade = () => useContext(Context);
 export function Arcade({children}:{children:ReactNode}) {
   const {en}=useText();
-  useEffect(()=>{document.documentElement.lang=en?"en":"ru";},[en]);
+  useEffect(()=>{
+    document.documentElement.lang=en?"en":"ru";
+    return stopVoice;
+  },[en]);
   const [options,setOptions] = useState(defaults);
   const path=usePathname();
   useEffect(()=>{setScene(path==="/solo" || path.startsWith("/room/")?"practice":"menu");},[path]);
@@ -63,6 +69,8 @@ export function Arcade({children}:{children:ReactNode}) {
       const profile=readProfile();
       document.documentElement.dataset.avatar=String(profile.avatar);
       try {
+        const light=Number(localStorage.getItem("pixel-light"));
+        document.documentElement.dataset.light=String([1,2].includes(light) && profile.earned.length>=light?light:0);
         const saved = JSON.parse(localStorage.getItem("pixel-settings") || "null");
         if (saved){
           const mix={...initialMix,mode:saved.voice===false?"off":initialMix.mode,...saved.mix};
@@ -133,6 +141,7 @@ export function Arcade({children}:{children:ReactNode}) {
 }
 
 export function Popup({title,close,children,menu=false,back}:{title:string;close:()=>void;children:ReactNode;menu?:boolean;back?:()=>void}) {
+  const {t}=useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const timer=useContext(LivePanel);
   const live=!!timer;
@@ -163,7 +172,7 @@ export function Popup({title,close,children,menu=false,back}:{title:string;close
     if (event.target === dialog.current) dismiss();
   }}>
     <div className="popup-body">
-      <header>{back && <button className="square panel-back" aria-label="Назад" onClick={back}><Icon name="back"/></button>}<h2>{title}</h2>{timer}<button className="square" aria-label="Закрыть" onClick={dismiss}><Icon name="close"/></button></header>
+      <header>{back && <button className="square panel-back" aria-label={t("Назад")} onClick={back}><Icon name="back"/></button>}<h2>{title}</h2>{timer}<button className="square" aria-label={t("Закрыть")} onClick={dismiss}><Icon name="close"/></button></header>
       {children}
     </div>
   </dialog>;
@@ -186,14 +195,32 @@ export function Disclosure({label,icon,count,children,open:external,onToggle,ini
     if(!opened) return;
     const timeout=setTimeout(()=>{
       const element=box.current;
-      if(!element || element.closest("dialog")) return;
+      if(!element) return;
+      const dialog=element.closest("dialog");
+      if(dialog){
+        const header=dialog.querySelector("header")?.offsetHeight??0;
+        const offset=element.getBoundingClientRect().top-dialog.getBoundingClientRect().top-header;
+        if(offset<0 || offset+header+element.offsetHeight>dialog.clientHeight){
+          dialog.scrollBy({top:offset-6,behavior:motionEnabled()?"smooth":"instant"});
+        }
+        return;
+      }
       const rect=element.getBoundingClientRect();
       if(rect.bottom>innerHeight || rect.top<0) element.scrollIntoView({block:rect.height>innerHeight?"start":"nearest",behavior:motionEnabled()?"smooth":"instant"});
     },motionEnabled()?210:0);
     return ()=>clearTimeout(timeout);
   },[open]);
   return <div ref={box} className="foldout">
-    <button type="button" className="fold-trigger" aria-expanded={open} aria-controls={id} onClick={onToggle??(()=>expand(!expanded))}>
+    <button type="button" className="fold-trigger" aria-expanded={open} aria-controls={id} onClick={()=>{
+      if(!open && matchMedia("(max-width:760px), (max-height:600px)").matches){
+        const group=box.current?.parentElement;
+        if(group?.querySelector(":scope > .tempo-options,:scope > .foldout .mixer")){
+          group.querySelectorAll<HTMLButtonElement>(':scope > .foldout > .fold-trigger[aria-expanded="true"]').forEach(button=>button.click());
+        }
+      }
+      if(onToggle) onToggle();
+      else expand(!expanded);
+    }}>
       <Icon name={icon}/><span>{label}</span>{count && <small>{count}</small>}<Icon name="arrow"/>
     </button>
     <div id={id} className="fold-track" inert={!open}><div><div className="fold-content">{children}</div></div></div>
@@ -210,39 +237,40 @@ export function Segments({labels,index,select,label}:{labels:string[];index:numb
 export function Controls({children}:{children?:React.ReactNode}={}) {
   const {options,toggle,adjust} = useArcade();
   const {t,en}=useText();
+  const language=useLanguageChoice();
   const modes=["off","important","all"] as const;
   const channels={music:"Музыка",effects:"Эффекты",speech:"Голос"};
   const [open,setOpen] = useState(false);
   useEffect(()=>{if(open) return endPreview;},[open]);
   return <>
-    <button className="square" aria-label="Звук" aria-pressed={options.sound} onClick={()=>toggle("sound")}><Icon name={options.sound?"sound":"mute"}/></button>
+    <button className="square" aria-label={t("Звук")} aria-pressed={options.sound} onClick={()=>toggle("sound")}><Icon name={options.sound?"sound":"mute"}/></button>
     <button className="square" aria-label={t("Настройки")} onClick={()=>setOpen(true)}><Icon name="gear"/></button>
     {open && <Popup menu title={t("Настройки")} close={()=>setOpen(false)}>
-      <button className="setting" onClick={changeLanguage}>{en?"Language · English (beta)":"Язык · Русский"}<span>{en?"RU":"EN"}</span></button>
+      <Segments label={t("Язык")} labels={[t("Авто"),"Русский","English"]} index={choices.indexOf(language)} select={index=>changeLanguage(choices[index])}/>
       {children}
-      <div>{(Object.keys(labels) as Setting[]).filter(key=>key!=="analytics" && (key!=="haptics" || "vibrate" in navigator || process.env.NEXT_PUBLIC_GAME_PLATFORM==="telegram")).map(key=><button className="setting" key={key} aria-pressed={options[key]} onClick={()=>toggle(key)}>
-        <Icon name={symbols[key]}/>{labels[key]}<span className="lever" aria-hidden/>
+      <div>{(Object.keys(labels) as Setting[]).filter(key=>key!=="analytics" && (key!=="haptics" || "vibrate" in navigator || gamePlatform()==="telegram")).map(key=><button className="setting" key={key} aria-pressed={options[key]} onClick={()=>toggle(key)}>
+        <Icon name={symbols[key]}/>{t(labels[key])}<span className="lever" aria-hidden/>
       </button>)}</div>
-      <Disclosure label="Музыка и голос тренера" icon="voice">
+      <Disclosure label={t("Музыка и голос тренера")} icon="voice">
         <div className="mixer">
           {(Object.keys(channels) as (keyof typeof channels)[]).map(channel=><label key={channel}>
-            {channels[channel]}<input type="range" min="0" max="100" step="5" aria-label={channels[channel]} value={options.mix[channel]}
+            {t(channels[channel])}<input type="range" min="0" max="100" step="5" aria-label={t(channels[channel])} value={options.mix[channel]}
               onChange={event=>adjust({[channel]:Number(event.target.value)})} onPointerUp={()=>{if(channel==="effects")cue("turn")}}/>
             <output>{options.mix[channel]}%</output>
           </label>)}
-          <strong>Когда говорит тренер</strong>
-          <Segments label="Озвучка тренера" labels={["Только текст","Важные моменты","Каждый ход"]} index={modes.indexOf(options.mix.mode)} select={index=>adjust({mode:modes[index]})}/>
-          <button type="button" className="key" disabled={!options.sound || !options.mix.speech} onClick={()=>void playVoice("preview-0",true)}><Icon name="play"/>Пример голоса</button>
-          {!options.sound?<small>Включите «Звук», чтобы услышать тренера.</small>:!options.mix.speech?<small>Увеличьте громкость голоса.</small>:en && <small>Voice tips are available in Russian only.</small>}
+          <strong>{t("Когда говорит тренер")}</strong>
+          <Segments label={t("Озвучка тренера")} labels={["Только текст","Важные моменты","Каждый ход"].map(t)} index={modes.indexOf(options.mix.mode)} select={index=>adjust({mode:modes[index]})}/>
+          <button type="button" className="key" disabled={!options.sound || !options.mix.speech} onClick={()=>void playVoice("preview-0",true)}><Icon name="play"/>{t("Пример голоса")}</button>
+          {!options.sound?<small>{t("Включите «Звук», чтобы услышать тренера.")}</small>:!options.mix.speech?<small>{t("Увеличьте громкость голоса.")}</small>:null}
         </div>
       </Disclosure>
-      <Disclosure label="Приватность" icon="lock">
-        <p>Общие счётчики работают без имён, карт и ID игроков.</p>
+      <Disclosure label={t("Приватность")} icon="lock">
+        <p>{en?"Aggregate counts exclude names, cards and player IDs.":"Общие счётчики работают без имён, карт и ID игроков."}</p>
         <button className="setting" disabled={navigator.doNotTrack==="1" && !options.analytics} aria-pressed={options.analytics} onClick={()=>toggle("analytics")}>
-          {labels.analytics}<span className="lever" aria-hidden/>
+          {t(labels.analytics)}<span className="lever" aria-hidden/>
         </button>
-        <p>Случайный ID связывает визиты, игровые события и время до первого хода. Отключение удаляет ID из браузера, но не прошлые данные.</p>
-        {navigator.doNotTrack==="1" && <p>Do Not Track включён. Браузер не отправляет статистику.</p>}
+        <p>{en?"A random ID links visits, game events and time to first move. Turning this off removes the browser ID, not past data.":"Случайный ID связывает визиты, игровые события и время до первого хода. Отключение удаляет ID из браузера, но не прошлые данные."}</p>
+        {navigator.doNotTrack==="1" && <p>{en?"Do Not Track is on. Return tracking is disabled.":"Do Not Track включён. Браузер не отправляет статистику."}</p>}
       </Disclosure>
     </Popup>}
   </>;

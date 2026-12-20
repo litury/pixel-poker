@@ -5,7 +5,13 @@ import { allCombos, classPercentile, HAND_CLASSES, narrowRange, NEUTRAL_READ, Ra
 import { applyAction, newHand } from "../game";
 import { botDecision, PROFILES } from "../game/bots";
 import { actionMenu } from "../poker/spot";
-import { analyse, grade, heuristicRead, mathDecision, shrinkStyle } from "../coach/analysis";
+import { analyse, decisionGrade, grade, heuristicRead, mathDecision, shrinkStyle } from "../coach/analysis";
+
+it("сравнивает EV при наличии оценок и сохраняет оценку префлопа без EV",()=>{
+  const probabilities={raise_small:.95,raise_big:.05};
+  expect(decisionGrade([{id:"raise_small",ev:32.4},{id:"raise_big",ev:30.8}],49,probabilities,"raise_small","raise_big")).toBe("Good");
+  expect(decisionGrade([],49,probabilities,"raise_small","raise_big")).toBe("Mistake");
+});
 import { estimateEvs } from "../poker/ev";
 import { bluffShare, callingRange, preflopWidth } from "../poker/ranges";
 import { foldProbability } from "../poker/ev";

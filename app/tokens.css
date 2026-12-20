@@ -1,0 +1,24 @@
+@theme inline {
+  --color-cream: #fff3d4;
+  --color-muted: #b7bfdb;
+  --color-good: #6affc5;
+  --color-bad: #ff847b;
+  --color-warn: #ffb44c;
+  --color-brass: #ffda7d;
+  --color-ink: #171532;
+}
+:root {
+  --tap:44px;
+  --control:48px;
+  --panel-radius:9px;
+  --press-time:90ms;
+  --shadow-edge:#0e0e24;
+  --night:#11122c;
+  --paper:#fff3d4;
+  --aqua:#77f9d1;
+  --gold:#ffe18a;
+  --pixel:"Press Start 2P",monospace;
+  --land:url(/pixel/lake.webp);
+  color-scheme:dark;
+}
+@media (max-aspect-ratio: 4/5) { :root { --land:url(/pixel/portrait.webp) } }

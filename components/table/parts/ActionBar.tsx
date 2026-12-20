@@ -1,7 +1,10 @@
 "use client";
 import {useText} from "@/components/locale";
+import Link from "next/link";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
-import {legalActions,type GameState} from "@/lib/game";
+import {legalActions,pot,type GameState} from "@/lib/game";
+import {useArcade} from "@/components/arcade";
+import {impact} from "@/components/platform";
 import {actionMenu} from "@/lib/poker/spot";
 import {useGame} from "@/store/game";
 import {SERIES_LENGTH} from "@/lib/training";
@@ -23,28 +26,44 @@ export function Countdown({deadline}:{deadline:number}) {
   return <b role="timer" className={seconds!=null && seconds<=8?"urgent":"text-brass"}> {seconds??"…"} с</b>;
 }
 
+function TakeOver({action,stop,delay}:{action:string;stop:()=>void;delay?:string}){
+  return <button className="key mint next-hand take-control" data-delay={delay} onClick={stop}>
+    <span>{action}</span>Взять управление
+  </button>;
+}
+
 export function ActionBar({auto,takeOver}:{auto:boolean;takeOver:()=>void}) {
-  const {t}=useText();
+  const {t,en,playerName}=useText();
   const {game,heroId,startHand,room,kind,skipFoldedHand,practice,manualPause,togglePause,botDelayMs,nextBot,advice,coachOn,mode}=useGame();
   if(!game) return null;
   if(manualPause) return <div className="actions"><button className="key gold next-hand" onClick={togglePause}>{t("Продолжить игру")}</button></div>;
   const acting = game.players[game.toAct];
+  const actor=acting && playerName(acting);
   const hero=game.players.find(player=>player.id===heroId);
   const seated = !room || !!room.mySeatId;
   const mine=!game.handOver && acting?.id===heroId && seated;
   const hint=(room?coachOn:mode==="coach") && mine && advice?.step===game.history.length?advice.decision.choice:undefined;
+  if(auto){
+    const choice=advice?.menu.find(option=>option.id===hint);
+    const action=game.handOver?t("Следующая раздача"):mine?choice?en?choice.label:actionTitle(choice.label):t("Считаю шансы…"):t("Ходит")+" "+actor;
+    const delay=game.handOver && !room?"next":choice?"decision":undefined;
+    return <div className="actions"><TakeOver key={game.handNumber+":"+game.history.length+":"+delay} delay={delay} action={t("Авто")+" · "+action} stop={takeOver}/></div>;
+  }
   const step=kind==="solo" && !botDelayMs && !mine && !game.handOver;
   const automatic=hero && !hero.folded && !hero.allIn && !hero.sittingOut && !game.handOver && (mine || hero.needsToAct);
-  return <div className={"actions"+(mine?" choosing":"")} data-hint={hint} onClickCapture={event=>{if(auto && (event.target as Element).closest("button")) takeOver();}}>
-    {step && <button className="key mint next-hand" onClick={nextBot}>{acting?.name} ›</button>}
+  return <div className={"actions"+(mine?" choosing":"")} data-hint={hint}>
+    {step && <button className="key mint next-hand" onClick={nextBot}>{actor} ›</button>}
     {!auto && automatic && <Preselect key={[game.handNumber,game.street,game.currentBet,hero.committed,heroId].join(":")} mine={mine} check={game.currentBet===hero.committed}/>}
     {game.handOver ? <>
       {room ? <span>{t("Следующая раздача")} {room.nextHandAt && <Countdown deadline={room.nextHandAt}/>}</span>:
-        <button className="key gold next-hand" onClick={startHand}>{practice.hands===SERIES_LENGTH?t("Новая серия"):t("Следующая раздача")}</button>}
+        practice.hands===SERIES_LENGTH?<div className="series-actions">
+          <button className="key gold next-hand" onClick={startHand}>{t("Новая серия")}</button>
+          <Link href="/league#friends">К друзьям ›</Link>
+        </div>:<button className="key gold next-hand" onClick={startHand}>{t("Следующая раздача")}</button>}
     </> : kind==="solo" && game.players.find(player=>player.id===heroId)?.folded ?
       <button className="key next-hand" onClick={skipFoldedHand}>{t("Пропустить ходы ботов")}</button> : mine ?
       <Decision key={game.handNumber+":"+game.history.length} game={game}/> : step?null:
-      <span className="waiting">{seated?t("Ходит")+" ":"Наблюдение · Ходит "}{acting?.name}</span>}
+      <span className="waiting">{!seated && t("Наблюдение")+" · "}{t("Ходит")} {actor}</span>}
   </div>;
 }
 
@@ -77,6 +96,8 @@ function Decision({game}:{game:GameState}) {
   const [raise,openRaise]=useState(false);
   const [confirm,ask]=useState(false);
   const [amount,change]=useState(legal.minRaiseTo);
+  const {options}=useArcade();
+  const [draft,edit]=useState<string>();
   const protectedUntil=useRef(0);
   const raiseButton=useRef<HTMLButtonElement>(null);
   const amountInput=useRef<HTMLInputElement>(null);
@@ -88,6 +109,7 @@ function Decision({game}:{game:GameState}) {
     else if(returning.current) raiseButton.current?.focus();
   },[raise,confirm]);
   function closeRaise(){
+    edit(undefined);
     returning.current=true;
     openRaise(false);
   }
@@ -105,10 +127,18 @@ function Decision({game}:{game:GameState}) {
   }
   const callAll=legal.canCall && legal.callAmount===game.players[game.toAct].stack;
   const call=()=>humanAct({type:"call"},"call");
-  const presets=[...new Set([legal.minRaiseTo,...menu.flatMap(option=>option.action.amount??[]),legal.maxRaiseTo])];
+  const afterCall=pot(game)+legal.callAmount;
+  const presets=[legal.minRaiseTo,game.currentBet+Math.round(afterCall/2),game.currentBet+afterCall,legal.maxRaiseTo];
+  const labels=["Мин","½ банка","Банк","Макс"];
+  const valid=draft===undefined || (/^\d+$/.test(draft) && Number(draft)>=legal.minRaiseTo && Number(draft)<=legal.maxRaiseTo);
+  function choose(value:number){
+    edit(undefined);
+    if(value!==amount && presets.includes(value) && options.haptics) impact(false);
+    change(value);
+  }
   const allIn=amount===legal.maxRaiseTo;
   function submit(event:MouseEvent){
-    if(event.timeStamp<protectedUntil.current) return;
+    if(!valid || event.timeStamp<protectedUntil.current) return;
     if(allIn) confirmAll(event);
     else humanAct({type:legal.isBet?"bet":"raise",amount});
   }
@@ -123,19 +153,25 @@ function Decision({game}:{game:GameState}) {
   if(raise) return <>
     <div className="wager" role="group" aria-label="Размер ставки" onKeyDown={event=>{if(event.key==="Escape") closeRaise()}}>
       <div className="presets">
-        {presets.map(value=><button key={value} aria-pressed={amount===value} onClick={()=>change(value)}>
-          {value===legal.maxRaiseTo?t("Макс"):value}
+        {presets.map((value,index)=><button key={index} disabled={value<legal.minRaiseTo || value>legal.maxRaiseTo} aria-pressed={valid && amount===value} onClick={()=>choose(value)}>
+          {labels[index]}
         </button>)}
+        <input type="text" inputMode="numeric" aria-label="Точная ставка" aria-invalid={!valid} value={draft??String(amount)}
+          onFocus={event=>event.target.select()} onChange={event=>{
+            const value=event.target.value;
+            edit(value);
+            if(/^\d+$/.test(value) && Number(value)>=legal.minRaiseTo && Number(value)<=legal.maxRaiseTo) change(Number(value));
+          }} onBlur={()=>{if(valid) edit(undefined)}}/>
       </div>
       <button ref={cancel} className="square cancel" aria-label="Отменить ставку" onClick={closeRaise}>×</button>
-      <button className="square" aria-label="Уменьшить" disabled={amount<=legal.minRaiseTo} onClick={()=>change(amount-1)}>−</button>
+      <button className="square" aria-label="Уменьшить" disabled={amount<=legal.minRaiseTo} onClick={()=>choose(amount-1)}>−</button>
       <input ref={amountInput} type="range" min={legal.minRaiseTo} max={legal.maxRaiseTo} value={amount} aria-label="Сумма"
         disabled={legal.minRaiseTo===legal.maxRaiseTo}
         style={{backgroundSize:100*(amount-legal.minRaiseTo)/Math.max(1,legal.maxRaiseTo-legal.minRaiseTo)+"% 7px,100% 11px"}}
-        onChange={event=>change(Number(event.target.value))}/>
-      <button className="square" aria-label="Увеличить" disabled={amount>=legal.maxRaiseTo} onClick={()=>change(amount+1)}>+</button>
-      <button className="key gold submit-bet" onClick={submit}>
-        {allIn?t("Олл-ин"):legal.isBet?t("Ставка"):t("Рейз до")} <b><ChipStack amount={amount}/>{amount}</b>
+        onChange={event=>choose(Number(event.target.value))}/>
+      <button className="square" aria-label="Увеличить" disabled={amount>=legal.maxRaiseTo} onClick={()=>choose(amount+1)}>+</button>
+      <button className="key gold submit-bet" disabled={!valid} onClick={submit}>
+        {!valid?legal.minRaiseTo+"…"+legal.maxRaiseTo:<>{allIn?t("Олл-ин"):legal.isBet?t("Ставка"):t("Рейз до")} <b><ChipStack amount={amount}/>{amount}</b></>}
       </button>
     </div>
   </>;

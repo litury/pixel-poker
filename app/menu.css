@@ -3,7 +3,7 @@
 }
 .menu-links {justify-content:space-evenly;gap:6px}
 .menu-links>* {min-height:44px;font-size:clamp(13px,3.8vw,16px);text-shadow:1px 2px 2px #09091c}
-.menu-links svg,.duel-nav a svg,.league .small-link svg,.duel-rules svg {color:var(--gold)}
+.menu-links>:is(a,button)>svg,.duel-nav a svg,.league .small-link svg,.duel-rules svg {color:var(--gold)}
 .menu-links>*:hover,.duel-nav a:hover,.connected svg {color:var(--aqua)}
 .league a.small-link,.room-code button.small-link {text-decoration:none}
 .lobby-menu .key svg {width:20px;height:20px}
@@ -89,7 +89,8 @@
 .duel-rules {display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:15px}
 .duel-rules span {display:grid;justify-items:center;gap:5px;text-align:center;font-size:clamp(12px,3.3vw,14px)}
 .searching {min-height:48px;color:var(--aqua)}
-.duel-intro {position:fixed;top:25%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;padding:14px 20px;max-width:94vw;background:#181b39;border:2px solid #efcc7e;border-radius:8px;color:var(--gold);overflow-wrap:anywhere;visibility:hidden}
+.duel-intro {position:fixed;top:25%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;padding:10px 14px;width:max-content;max-width:94vw;background:#181b39;border:2px solid #efcc7e;border-radius:8px;color:var(--gold);visibility:hidden}
+.duel-intro span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-height:700px) {
   .menu-popup .guide {gap:7px}
   .guide .example-cards {--card:clamp(32px,6dvh,42px)}

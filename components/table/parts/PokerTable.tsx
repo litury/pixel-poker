@@ -65,8 +65,19 @@ function listenMotion(change:()=>void){
   return ()=>media.removeEventListener("change",change);
 }
 
-export function PokerTable() {
-  const {t,en}=useText();
+const assistance={bot:"Компьютерный соперник",auto:"Автопилот принимает решения",coach:"Тренер подсказывает, игрок решает сам"};
+
+function Assistance({mode}:{mode:keyof typeof assistance}){
+  return <svg className={"ai-mark ai-"+mode} role="img" aria-label={assistance[mode]} viewBox="0 0 16 16">
+    <title>{assistance[mode]}</title>
+    <path fill="#14132d" d="M5 0h6v4h4v3h1v6h-2v3H2v-3H0V7h1V4h4z"/>
+    <path fill="currentColor" d="M7 1h2v4h5v8H2V5h5zM4 13h8v2H4z"/>
+    <path fill="#14132d" d={mode==="auto"?"M6 6h2v1h2v1h2v2h-2v1H8v1H6z":mode==="bot"?"M4 7h3v3H4zm5 0h3v3H9z":"M4 7h8v2H9v2H7V9H4z"}/>
+  </svg>;
+}
+
+export function PokerTable({automatic=false}:{automatic?:boolean}) {
+  const {t,en,playerName}=useText();
   const {timer,blinds}=useContext(TableOptions);
   const {manualPause,suspended,coachOn,advice}=useGame();
   const {game,room,heroId,stats,seats,avatar,practice,reward,decisions,mode,clockSkew,skipped} = useGame();
@@ -100,7 +111,8 @@ export function PokerTable() {
   const combination=combinationOf(cards);
   const rare=victory && stage==="showdown" && combination.level>=6;
   const mainWinner = game?.players.find(player=>player.id===game.results?.[0]?.winners[0]);
-  const outcome=hero?.folded?(split?"Делёж":mainWinner?.name??"Пас"):shared?"Делёж":victory?"Победа":net<0?"Поражение":"Без потерь";
+  const outcome=hero?.folded && !split && mainWinner?playerName(mainWinner):
+    t(hero?.folded?(split?"Делёж":"Пас"):shared?"Делёж":victory?"Победа":net<0?"Поражение":"Без потерь");
   const actorId=event?.playerId;
   const action=event?.type;
   const added=event?.added??0;
@@ -214,12 +226,13 @@ export function PokerTable() {
     if(game && results.length) foley("collect",pot(game),collectAt/1000);
     if(!room){
       if(practice.hands===SERIES_LENGTH && practice.best!==lastBest.current) cue("record",.74);
+      else if(practice.hands===SERIES_LENGTH && !decisions.some(move=>move.automatic)) cue("series",.74);
       else if(reward) cue("reward",.74);
       lastBest.current=practice.best;
     }
-  },[actionKey,action,added,boardSize,hand,myTurn,options.haptics,over,victory,rare,net,shared,hero,practice,room,reward,game,level,raised,results.length]);
+  },[actionKey,action,added,boardSize,hand,myTurn,options.haptics,over,victory,rare,net,shared,hero,practice,room,reward,game,level,raised,results.length,decisions]);
   useEffect(()=>{
-    if(en || !over || room || mode!=="coach" || options.mix.mode==="off" || !options.sound || !decisions.length) return;
+    if(!over || room || mode!=="coach" || options.mix.mode==="off" || !options.sound || !decisions.length) return;
     const focus=trainingTip(readProfile().reviews);
     const street=focus?.street;
     const last=decisions.at(-1);
@@ -249,7 +262,8 @@ export function PokerTable() {
       const offsetY=source.top+source.height/2-centerY;
       const side=offsetX<0?-1:1;
       const launch=over?side*Math.min(boundary.width*.36,bank.offsetWidth/2+22):0;
-      const total=Math.min(over?7:5,1+Math.floor(Math.log2(amount)));
+      const major=over && amount>=50;
+      const total=major?10:Math.min(over?7:5,1+Math.floor(Math.log2(amount)));
       for(let index=0;index<total;index++){
         const chip=document.createElement("span");
         chip.className="chip flying";
@@ -259,7 +273,7 @@ export function PokerTable() {
         chips.push(chip);
         const trail=chip.animate([
           {transform:"translate("+offsetX+"px,"+offsetY+"px) scale(.7)",opacity:0},
-          {transform:"translate("+((over && Math.abs(offsetX)<15?launch:offsetX*.54)+Math.sin(index*2)*9)+"px,"+(offsetY*.54-25-index*3)+"px) rotate(120deg) scale(1.1)",opacity:1},
+          {transform:"translate("+((over && Math.abs(offsetX)<15?launch:offsetX*.54)+Math.sin(index*2)*(major?24:9))+"px,"+(offsetY*.54-25-index*3)+"px) rotate(120deg) scale(1.1)",opacity:1},
           {transform:"translate("+launch+"px,0) rotate(240deg)",opacity:.95}
         ],{duration:over?cashAt-collectAt:225,delay:over?collectAt+index*26:index*17,direction:over?"reverse":"normal",easing:"ease-in-out"});
         flights.push(trail);
@@ -276,6 +290,14 @@ export function PokerTable() {
   const highlighted = game && stage==="showdown" && mainWinner && mainWinner.hole.every(card=>card>=0)
     ? bestFive([...mainWinner.hole,...game.board]) : [];
   const opponent = game?.players.find(player=>player.id===detail);
+  function control(id:string,human:boolean){
+    if(!human) return "bot";
+    const seat=room?.seats.find(entry=>entry?.seatId===id);
+    if(seat?.auto || (!room && id===heroId && automatic)) return "auto";
+    if(seat?.coached || (!room && id===heroId && teaching)) return "coach";
+    return null;
+  }
+  const detailMode=opponent && control(opponent.id,opponent.isHuman);
   const style=room?room.seats.find(seat=>seat?.seatId===detail)?.personality:seats.find(seat=>seat.id===detail)?.personality;
   const winningHand=highlighted.length ? combinationOf(highlighted).name : stage==="showdown"?"Вскрытие":"Без вскрытия";
   const reserved=new Set(room?.seats.flatMap(seat=>seat?.personality?[rivals[seat.personality].portrait]:[]));
@@ -298,8 +320,8 @@ export function PokerTable() {
             <PlayingCard key={hand+"-"+index} card={card} delay={index<3 || over?index*55:0} highlight={highlighted.includes(card)}/>;
         })}</div>
         {!room && skipped && skipped.hand===hand && !over && stage==="preflop" && <SkipNote key={hand} summary={skipped.summary}/>}
-        <div key={hand+":"+stage+":"+over} className="street">{over ? winningHand :
-          <>{stage && t(streets[stage])}{combination.name ? <> · <strong>{draw?.label??combination.name}</strong></>:teaching && hole.length===2 && <> · {pocketName(hole)}</>}</>}</div>
+        <div key={hand+":"+stage+":"+over} className="street">{over ? t(winningHand) :
+          <>{stage && t(streets[stage])}{combination.name ? <> · <strong>{t(draw?.label??combination.name)}</strong></>:teaching && hole.length===2 && <> · {pocketName(hole,t)}</>}</>}</div>
       </> : <div className="text-center">{room?"Стол "+room.code:"Подключение…"}<br/><small>{room?.mySeatId?"Вы за столом":room?"Введите имя":""}</small></div>}
     </div>
     {Array.from({length:6},(_,place)=>{
@@ -310,6 +332,7 @@ export function PokerTable() {
       const personality=room?seat?.personality:seats[index]?.personality;
       const portrait=personality?rivals[personality].portrait:0;
       const mine = player?.id===heroId;
+      const mode=player && control(player.id,player.isHuman);
       const active = player && !over && game?.toAct===index;
       const visible = mine || (stage==="showdown" && !player?.folded);
       const winner = player && winners.includes(player.id);
@@ -330,10 +353,11 @@ export function PokerTable() {
               animate && over && winner && <i key={"smile"+hand} className="pixel-fx fx-reaction" aria-hidden/>}
             {active && (room?.turnDeadline || (!room && timer && mine)) && <TurnMeter key={actionKey} deadline={room?.turnDeadline} paused={!room && (manualPause || suspended)}/>}
             <Avatar key={"avatar-"+hand} slot={room?portraits?.[slot]??slot:mine?avatar:portrait===avatar?0:portrait}/>
-            <span className="identity"><span className="player-name">{mine?t("Вы"):player.name}</span>
+            <span className="identity"><span className="player-name">{mine?t("Вы"):playerName(player)}</span>
             <span className="stack" aria-label={"Фишки: "+player.stack}><span className="chip"/>{blinds?(player.stack/game.bb).toLocaleString("ru-RU",{maximumFractionDigits:1})+" ББ":<Counter key={hand+":"+paid+":"+animate} amount={player.stack} paid={animate?paid??0:0} delay={cashAt}/>}</span></span>
             {game.button===index && <small className="dealer" title="Дилер" aria-label="Дилер"/>}
-            <span className="role">{seat?.away?"ПАУЗА":seat && !seat.connected && !seat.isBot?"ОФЛАЙН":room && !player.isHuman?"БОТ":seat?.coached?"СОВЕТ":""}</span>
+            {mode && !seat?.away && seat?.connected!==false && <Assistance mode={mode}/>}
+            <span className="role">{seat?.away?"ПАУЗА":seat && !seat.connected && !seat.isBot?"ОФЛАЙН":""}</span>
           </button>
           <span key={"move-"+label+":"+player.committed} className="move">
             {winner?<><Crown/> {split?t("Доля"):t("Банк")} {paid}</>:over?null:active?mine?t("Ваш ход"):t("Ход"):player.folded?null:last?.type==="sb" || last?.type==="bb"?<span className="blind" title={last.type==="sb"?"Малый блайнд":"Большой блайнд"}>{t(label)}</span>:t(label)}
@@ -343,8 +367,9 @@ export function PokerTable() {
         : room && !game && !room.mySeatId && <span className="seat-number">№ {slot+1}</span>}
       </div>;
     })}
-    {animate && over && victory && <i key={"prize"+hand} className={"pixel-fx "+(rare?"fx-royal":"fx-payout")} aria-hidden/>}
-    {opponent && <Popup menu title={opponent.name} close={()=>inspect("")}>
+    {animate && over && victory && <i key={"prize"+hand} className={"pixel-fx "+(rare?"fx-royal":net>=50?"fx-payout major-payout":"fx-payout")} aria-hidden/>}
+    {opponent && <Popup menu title={playerName(opponent)} close={()=>inspect("")}>
+      <strong className="control-info">{detailMode?<><Assistance mode={detailMode}/>{assistance[detailMode]}</>:"Играет самостоятельно"}</strong>
       <p className="note">{style?botStyles[style]:opponent.isHuman?"Игрок":"Бот"} · {game && positionName(game,game.players.indexOf(opponent))}</p>
       <div className="rank-strip">
         <div>Стек<strong>{opponent.stack}</strong></div>

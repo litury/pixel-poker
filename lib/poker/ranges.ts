@@ -20,7 +20,7 @@ export function handClass(a: Card, b: Card): string {
 }
 
 /** Chen-formula style preflop strength, used only to order hands from best to worst. */
-export function preflopScore(cls: string): number {
+function preflopScore(cls: string): number {
   const val = (r: string) => {
     const i = RANKS.indexOf(r as never);
     return [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 10][i];
@@ -50,7 +50,6 @@ export const HAND_CLASSES: { cls: string; combos: number }[] = (() => {
   return out.sort((x, y) => preflopScore(y.cls) - preflopScore(x.cls));
 })();
 
-const CLASS_RANK = new Map(HAND_CLASSES.map((h, i) => [h.cls, i]));
 
 /** Percentile (0 = best hand, 1 = worst) of a starting hand among all combos. */
 export const classPercentile = (() => {
@@ -63,7 +62,6 @@ export const classPercentile = (() => {
   return (cls: string) => cum.get(cls) ?? 1;
 })();
 
-export const classRank = (cls: string) => CLASS_RANK.get(cls) ?? 168;
 
 /** All 1326 combos that don't use dead cards. */
 export function allCombos(dead: Card[] = []): Range {
@@ -92,7 +90,7 @@ export function topPercentRange(pct: number, dead: Card[] = [], softness = 0.06)
  * Made-hand strength of each combo on this board, as a percentile in [0,1] (1 = nuts),
  * with a small bonus for strong draws when cards are still to come.
  */
-export function boardStrengths(range: Range, board: Card[]): number[] {
+function boardStrengths(range: Range, board: Card[]): number[] {
   if (board.length < 3) return range.map((c) => 1 - classPercentile(handClass(c.a, c.b)));
   const raw = range.map((c) => evaluate([c.a, c.b, ...board]) + drawBonus(c, board));
   const sorted = [...raw].sort((x, y) => x - y);
@@ -184,22 +182,6 @@ export function callingRange(range: Range, board: Card[], callFraction: number):
   return out;
 }
 
-/** Aggregate weights per 169-class for the heatmap (0..1, normalised to max). */
-export function rangeGrid(range: Range): Map<string, number> {
-  const sum = new Map<string, number>();
-  for (const c of range) {
-    const cls = handClass(c.a, c.b);
-    sum.set(cls, (sum.get(cls) ?? 0) + c.w);
-  }
-  const out = new Map<string, number>();
-  for (const h of HAND_CLASSES) {
-    const v = (sum.get(h.cls) ?? 0) / h.combos;
-    out.set(h.cls, v);
-  }
-  const max = Math.max(1e-9, ...out.values());
-  for (const [k, v] of out) out.set(k, v / max);
-  return out;
-}
 
 /** Preflop range width (fraction of hands) from the opponent's preflop action and looseness. */
 export function preflopWidth(action: "none" | "limp" | "call" | "open" | "3bet" | "4bet+", looseness = 0.5): number {

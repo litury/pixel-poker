@@ -92,7 +92,7 @@ export function actionMenu(s: GameState): ActionOption[] {
   return opts;
 }
 
-export function boardTexture(board: Card[]): BoardTexture | null {
+function boardTexture(board: Card[]): BoardTexture | null {
   if (board.length < 3) return null;
   const ranks = board.map(rankOf).sort((a, b) => b - a);
   const suits = [0, 0, 0, 0];

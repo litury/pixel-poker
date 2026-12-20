@@ -7,26 +7,12 @@
 @import "./living.css";
 @import "./social.css";
 @import "./results.css";
+@import "./comfort.css";
+@import "./practice.css";
+@import "./tokens.css";
+@import "./tableStatus.css";
+@import "./controls.css";
 
-@theme inline {
-  --color-cream: #fff3d4;
-  --color-muted: #b7bfdb;
-  --color-good: #6affc5;
-  --color-bad: #ff847b;
-  --color-warn: #ffb44c;
-  --color-brass: #ffda7d;
-  --color-ink: #171532;
-}
-:root {
-  --night:#11122c;
-  --paper:#fff3d4;
-  --aqua:#77f9d1;
-  --gold:#ffe18a;
-  --pixel:"Press Start 2P",monospace;
-  --land:url(/pixel/lake.webp);
-  color-scheme:dark;
-}
-@media (max-aspect-ratio: 4/5) { :root { --land:url(/pixel/portrait.webp) } }
 body { background:#151632; color:var(--paper); font:16px/1.35 "Russo One",sans-serif; margin:0; }
 button, a, summary { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
 button:disabled { filter:grayscale(.8); opacity:.58; cursor:default }
@@ -79,34 +65,12 @@ input:not([type=range]) { background:#11152d; border:2px solid #676491; padding:
 .league summary {cursor:pointer}
 @media (max-height:740px) {
   .lobby .logo {width:min(72vw,51svh)}
-  .lobby .key {min-height:48px}
   .lobby-menu {gap:12px}
   .subtitle {margin-bottom:20px}
 }
 .small-link { justify-self:center; font-size:16px; padding:10px; text-decoration:underline;text-underline-offset:5px }
 .small-link:hover { color:var(--aqua) }
 .lobby-menu>button.small-link {display:flex;align-items:center;gap:9px;min-height:44px;text-decoration:none;color:var(--aqua)}
-.key,.square,.seat-tag,.frame,.panel {
-  --top:#393962; --bottom:#26294a; --edge:#171731; --shine:#62658d;
-  color:var(--paper); background:linear-gradient(var(--top),var(--bottom));
-  box-shadow:inset 0 3px var(--shine),inset 0 -3px #100f2a40,0 4px var(--edge),0 7px #0e0e24;
-  border:3px solid #0e0e24; border-radius:9px;
-}
-.key,.square { display:inline-flex; gap:12px;align-items:center;justify-content:center; padding:10px 14px;min-height:48px; transition:transform .09s,filter .09s;line-height:1.12 }
-.key { font-size:18px;text-transform:uppercase; letter-spacing:.45px }
-.lobby .key { min-height:58px;font-size:clamp(16px,4vw,20px) }
-.square { min-width:44px;min-height:44px;padding:8px;box-shadow:inset 0 2px var(--shine),0 3px #0e0e24 }
-.gold,.mint,.red { color:#1e1932;text-shadow:0 1px #ffffff69 }
-.gold { --top:#ffe38a;--bottom:#ffb43e;--shine:#fff4b1;--edge:#ae541b }
-.mint { --top:#8dffdb;--bottom:#3dd5bf;--shine:#c0ffeb;--edge:#187481 }
-.red { --top:#ffa68a;--bottom:#fc655d;--shine:#ffd3af;--edge:#a7324c }
-@media (hover:hover) { :is(.key,.square):not(:disabled):hover { filter:brightness(1.13);transform:translateY(-2px) } }
-:is(.key,.square):not(:disabled):active { transform:translateY(5px) scale(.97); transition-duration:35ms;box-shadow:inset 0 4px #0003,0 1px var(--night) }
-.popup { width:min(94vw,440px); max-height:88dvh; margin:auto; overflow:auto; color:var(--paper); --bottom:#191b38; }
-.popup::backdrop { background:#060619ab; backdrop-filter:blur(4px) }
-.popup-body { padding:18px;display:grid; gap:17px }
-.popup-body header { display:flex;align-items:center;justify-content:space-between; gap:10px }
-.popup-body h2 { font-size:22px; color:var(--gold) }
 .join,.rules {display:grid;gap:12px}
 .join {margin-top:12px}
 #code {text-align:center;letter-spacing:6px;font:18px var(--pixel)}

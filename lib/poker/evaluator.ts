@@ -1,6 +1,6 @@
 import { Card, rankOf, suitOf } from "./cards";
 
-export const CATEGORY_NAMES = [
+const CATEGORY_NAMES = [
   "High Card",
   "Pair",
   "Two Pair",
@@ -74,7 +74,7 @@ export function evaluate(hand: Card[]): number {
   return pack(0, topBits(rankMask, 5));
 }
 
-export const categoryOf = (score: number) => score >> 20;
+const categoryOf = (score: number) => score >> 20;
 export const categoryName = (score: number) => CATEGORY_NAMES[categoryOf(score)];
 
 function pack(category: number, kickers: number[]): number {

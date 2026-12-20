@@ -41,7 +41,7 @@ function describe(h: ActionEvent): string {
 }
 
 /** What the player did preflop this hand, for choosing their preflop range width. */
-export function preflopAction(s: GameState, playerId: string): Parameters<typeof preflopWidth>[0] {
+function preflopAction(s: GameState, playerId: string): Parameters<typeof preflopWidth>[0] {
   let raisesBefore = 0;
   let result: Parameters<typeof preflopWidth>[0] = "none";
   for (const h of s.history) {
@@ -84,7 +84,7 @@ export function heuristicRead(stats: SessionStats, s: GameState, playerId: strin
   };
 }
 
-export function opponentRange(s: GameState, seat: number, read: ReadResponse, dead: number[], valueOnly = false): Range {
+function opponentRange(s: GameState, seat: number, read: ReadResponse, dead: number[], valueOnly = false): Range {
   const p = s.players[seat];
   const width = preflopWidth(preflopAction(s, p.id), read.looseness);
   let r = topPercentRange(width, dead);
@@ -112,7 +112,6 @@ export interface Analysis {
   menu: ActionOption[];
   equity: number;
   evs: EvEstimate[];
-  ranges: Record<string, Range>;
   request: DecideRequest;
 }
 
@@ -189,7 +188,7 @@ export function analyse(s: GameState, heroSeat: number, reads: Record<string, Re
       return { id: o.id, label: o.label, cost: o.cost, evChips: e.ev, foldEquity: e.foldEquity, equityIfCalled: e.equityIfCalled };
     }),
   };
-  return { facts, menu, equity, evs, ranges, request,strategy,draw:drawInfo(hero.hole,s.board) };
+  return { facts, menu, equity, evs, request,strategy,draw:drawInfo(hero.hole,s.board) };
 }
 
 export function mathDecision(a: Analysis): DecideResponse {
@@ -208,6 +207,17 @@ export function mathDecision(a: Analysis): DecideResponse {
 }
 
 export type Grade = "Best" | "Good" | "Questionable" | "Mistake";
+
+export function decisionGrade(options:ReadonlyArray<{id:ActionId;ev?:number}>,pot:number,probabilities:Partial<Record<ActionId,number>>,choice:ActionId,chosen:ActionId):Grade {
+  if(choice===chosen) return "Best";
+  const target=options.find(option=>option.id===choice)?.ev;
+  const actual=options.find(option=>option.id===chosen)?.ev;
+  if(target==null || actual==null) return grade(probabilities,chosen);
+  const gap=target-actual;
+  if(gap<=0) return "Best";
+  if(gap<=Math.max(.15,pot*.04)) return "Good";
+  return gap<=Math.max(.5,pot*.12)?"Questionable":"Mistake";
+}
 
 /** Grade a choice relative to the coach's probability for the top action. */
 export function grade(probabilities: Partial<Record<ActionId, number>>, chosen: ActionId): Grade {

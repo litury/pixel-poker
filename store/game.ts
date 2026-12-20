@@ -1,13 +1,14 @@
 "use client";
 import { create } from "zustand";
+import {coachStatus} from "@/lib/coach/status";
 import {beginTraining,count,firstAction,track} from "@/lib/analytics";
 import {archiveHand,type HandRecord} from "@/lib/training/archive";
 import { emptyPractice, readPractice, readProfile, recordTrainingHand, SERIES_LENGTH, type Practice } from "@/lib/training";
 import { applyAction, GameState, newHand, PlayerAction, positionName, pot, payout } from "@/lib/game";
 import { botDecision, Personality, PROFILES, rivals } from "@/lib/game/bots";
 import { shuffle } from "@/lib/poker/cards";
-import {redactGame} from "@/lib/room/protocol";
-import { categoryName, evaluate } from "@/lib/poker/evaluator";
+import {buildReplay,updateStats} from "./handSummary";
+import {evaluate} from "@/lib/poker/evaluator";
 import {calculateAsync,cancelCalculation} from "@/lib/coach/workerClient";
 import type {Analysis} from "@/lib/coach/analysis";
 import type { ActionId, ActionOption, SpotFacts } from "@/lib/poker/spot";
@@ -16,7 +17,7 @@ import {
   actionLines,
   cardsStr,
   closestOption,
-  grade,
+  decisionGrade,
   shrinkStyle,
   Grade,
   heuristicRead,
@@ -24,17 +25,17 @@ import {
 import { emptyStats, type DecideResponse, type ReadRequest, type ReadResponse, type SessionStats } from "@/lib/jev/types";
 import type { ClientMessage, RoomView } from "@/lib/room/protocol";
 
-export const HERO_ID = "hero";
-const START_STACK = 200;
+const HERO_ID = "hero";
+import {START_STACK} from "@/lib/room/protocol";
 
-export interface Seat {
+interface Seat {
   id: string;
   name: string;
   isHuman: boolean;
   personality?: Personality;
 }
 
-export interface Advice {
+interface Advice {
   strategy?:Analysis["strategy"];
   draw:Analysis["draw"];
   step: number;
@@ -43,7 +44,6 @@ export interface Advice {
   equity: number;
   evs: EvEstimate[];
   decision: DecideResponse;
-  grids: Record<string, Record<string, number>>;
 }
 
 export interface DecisionRecord {
@@ -76,23 +76,18 @@ interface Store {
   button: number;
   handNumber: number;
   mode: "coach" | "quiz";
-  revealBots: boolean;
-  jev: { checked: boolean; available: boolean; locked: boolean; model: string | null };
+  jev: { checked: boolean; available: boolean };
   reads: Record<string, ReadResponse>;
-  readPending: Record<string, boolean>;
   stats: Record<string, SessionStats>;
   advice: Advice | null;
-  advicePending: boolean;
   decisions: DecisionRecord[];
   history: HandRecord[];
-  selectedOpponent: string | null;
   botDelayMs: number;
   manualPause:boolean;
   suspended:boolean;
   setTempo(delay:number):void;
   togglePause():void;
   nextBot():void;
-  lastError: string | null;
   /** "solo" = local table vs bots; "room" = multiplayer, game state comes from the room server. */
   kind: "solo" | "room";
   /** Engine player id of the person using this browser. */
@@ -111,13 +106,12 @@ interface Store {
   skipped?:{hand:number;summary:string};
   humanAct(action: PlayerAction, optionId?: ActionId, automatic?:boolean): void;
   setMode(m: "coach" | "quiz"): void;
-  toggleReveal(): void;
-  selectOpponent(id: string | null): void;
   newSession(): void;
   /** Switch the store into multiplayer mode, sending actions with `send`. */
   enterRoom(send: (msg: ClientMessage) => void): void;
   applyRoomView(view: RoomView): void;
   setCoach(on: boolean): void;
+  setAutoPlay(on:boolean):void;
   react(face:number):void;
 }
 
@@ -221,21 +215,19 @@ export const useGame = create<Store>((set, get) => {
       thisHand: actionLines(g),
       lastWasAggressive: !!last && ["bet", "raise", "allin"].includes(last.type),
     };
-    set((s) => ({ readPending: { ...s.readPending, [id]: true } }));
     const promise = fetch("/api/read-opponent", { method: "POST", body: JSON.stringify(body) })
       .then(async (r) => {
         if (!r.ok) throw new Error((await r.json()).error ?? r.statusText);
         return (await r.json()) as ReadResponse;
       })
       .then((read) => {
-        if(pendingReads.get(id)===promise) set((state) => ({ reads: { ...state.reads, [id]: shrinkStyle(read, st.hands) }, lastError: null }));
+        if(pendingReads.get(id)===promise) set((state) => ({ reads: { ...state.reads, [id]: shrinkStyle(read, st.hands) } }));
       })
-      .catch((error: Error) => {
-        if(pendingReads.get(id)===promise) set((state) => ({ reads: { ...state.reads, [id]: fallback }, lastError: error.message }));
+      .catch(() => {
+        if(pendingReads.get(id)===promise) set((state) => ({ reads: { ...state.reads, [id]: fallback } }));
       })
       .finally(() => {
         if(pendingReads.get(id)!==promise) return;
-        set((s) => ({ readPending: { ...s.readPending, [id]: false } }));
         pendingReads.delete(id);
       });
     pendingReads.set(id, promise);
@@ -251,13 +243,12 @@ export const useGame = create<Store>((set, get) => {
       const g = get().game;
       return !g || g.handOver || adviceFor!==key || g.players[0]?.id!==g0.players[0]?.id || `${g.handNumber}:${g.history.length}` !== key;
     };
-    set({ advicePending: true });
     // Wait (briefly) for opponent reads still in flight, so the decision uses the freshest reads
     if(pendingReads.size) await Promise.race([Promise.allSettled([...pendingReads.values()]), new Promise(resolve => setTimeout(resolve, 350))]);
-    if (stale()) return adviceFor === key && set({ advicePending: false });
+    if (stale()) return;
     const g = get().game!;
     const heroSeat = g.players.findIndex((p) => p.id === get().heroId);
-    if (heroSeat < 0) return set({ advicePending: false });
+    if (heroSeat < 0) return;
     const reads: Record<string, ReadResponse> = {};
     for (const p of g.players) if (p.id !== get().heroId) reads[p.id] = get().reads[p.id] ?? baseRead(p.id, g);
 
@@ -272,57 +263,23 @@ export const useGame = create<Store>((set, get) => {
         const r = await fetch("/api/decide", { method: "POST", body: JSON.stringify(a.request), signal:AbortSignal.timeout(1500) });
         if (!r.ok) throw new Error((await r.json()).error ?? r.statusText);
         decision = (await r.json()) as DecideResponse;
-        set({ lastError: null });
-      } catch (e) {
-        set({ lastError: `Jev decision failed, using math engine: ${(e as Error).message}` });
+      } catch {
+        decision=a.decision;
       }
     }
-    if (stale()) return adviceFor === key && set({ advicePending: false });
+    if (stale()) return;
     set({
-      advicePending: false,
-      advice: { step, facts: a.facts, menu: a.menu, equity: a.equity, evs: a.evs, decision, grids:a.grids,strategy:a.strategy,draw:a.draw },
+      advice: { step, facts: a.facts, menu: a.menu, equity: a.equity, evs: a.evs, decision, strategy:a.strategy,draw:a.draw },
     });
   };
 
   const finishHand = () => {
     const { game, stats } = get();
     if (!game) return;
-    const next = { ...stats };
-    for (const p of game.players) {
-      if (p.sittingOut) continue;
-      const s = { ...(next[p.id] ?? emptyStats()), showdowns: [...(next[p.id]?.showdowns ?? [])] };
-      const mine = game.history.filter((h) => h.playerId === p.id);
-      s.hands++;
-      const pre = mine.filter((h) => h.street === "preflop");
-      if (pre.some((h) => ["call", "raise", "bet", "allin"].includes(h.type))) s.vpipHands++;
-      if (pre.some((h) => ["raise", "bet"].includes(h.type) || (h.type === "allin" && h.to > game.bb))) s.pfrHands++;
-      for (const h of mine) {
-        if (h.type === "bet" || h.type === "raise" || h.type === "allin") s.aggressive++;
-        else if (h.type === "call") s.passive++;
-        else if (h.type === "check") s.checks++;
-        else if (h.type === "fold") s.folds++;
-      }
-      if (game.street === "showdown" && !p.folded) {
-        const lastAgg = mine.filter((h) => ["bet", "raise", "allin"].includes(h.type)).at(-1);
-        s.showdowns.push(
-          `${cardsStr(p.hole)} (${categoryName(evaluate([...p.hole, ...game.board]))})${lastAgg ? ` after betting the ${lastAgg.street}` : " after only calling/checking"}`
-        );
-      }
-      next[p.id] = s;
-    }
+    const next=updateStats(game,stats);
     const hero = game.players.find((p) => p.id === get().heroId);
-    if (!hero) return set({ stats: next, advice: null, advicePending: false });
-    const names=Object.fromEntries(game.players.map(player=>[player.id,player===hero?"Вы":player.name]));
-    const replay:Replay={
-      outcome:hero.folded?"Пас":game.results?.some(result=>result.winners.length>1 && result.winners.includes(hero.id))?"Делёж":hero.stack>heroStackAtStart?"Победа":hero.stack<heroStackAtStart?"Потеря":"В ноль",
-      results:game.results,
-      shown:game.street==="showdown"?Object.fromEntries(redactGame(game,null).players.filter(player=>!player.folded && player.hole.every(card=>card>=0)).map(player=>[player.id,player.hole])):{},
-      hole:[...hero.hole],board:[...game.board],moves:game.history.map(event=>({...event})),names,
-      paid:game.players.flatMap(player=>{
-        const amount=(game.results??[]).reduce((sum,result)=>sum+payout(result,player.id),0);
-        return amount?[names[player.id]+" "+amount]:[];
-      }),
-    };
+    if (!hero) return set({ stats: next, advice: null });
+    const replay=buildReplay(game,hero,heroStackAtStart);
     const record = { hand: game.handNumber, decisions: get().decisions, net: hero.stack - heroStackAtStart,replay };
     if (get().kind === "solo") {
       const category = game.street === "showdown" && !hero.folded ? evaluate([...hero.hole, ...game.board]) >> 20 : -1;
@@ -331,7 +288,7 @@ export const useGame = create<Store>((set, get) => {
       if(record.net>0) count("solo_win");
     }
     archiveHand(get().kind,record);
-    set({ stats: next, advice: null, advicePending: false, history: [...get().history, record].slice(-50) });
+    set({ stats: next, advice: null, history: [...get().history, record].slice(-50) });
   };
 
   return {
@@ -343,16 +300,12 @@ export const useGame = create<Store>((set, get) => {
     button: 0,
     handNumber: 0,
     mode: "coach",
-    revealBots: false,
-    jev: { checked: false, available: false, locked: false, model: null },
+    jev: { checked: false, available: false },
     reads: {},
-    readPending: {},
     stats: {},
     advice: null,
-    advicePending: false,
     decisions: [],
     history: [],
-    selectedOpponent: null,
     botDelayMs: 900,
     manualPause:false,
     suspended:false,
@@ -372,7 +325,6 @@ export const useGame = create<Store>((set, get) => {
       if(game && !game.handOver && game.players[game.toAct]?.id!==heroId) tick();
     },
     nextBot(){if(get().botDelayMs===0) botAct();},
-    lastError: null,
     kind: "solo",
     heroId: HERO_ID,
     coachOn: true,
@@ -406,13 +358,8 @@ export const useGame = create<Store>((set, get) => {
     },
 
     async checkJevAsync() {
-      try {
-        const r = await fetch("/api/status");
-        const j = await r.json();
-        set({ jev: { checked: true, available: !!j.jev, locked: !!j.locked, model: j.model } });
-      } catch {
-        set({ jev: { checked: true, available: false, locked: false, model: null } });
-      }
+      const {jev}=await coachStatus();
+      set({jev:{checked:true,available:jev}});
     },
 
     startHand() {
@@ -434,7 +381,7 @@ export const useGame = create<Store>((set, get) => {
       heroStackAtStart = seatInfo.find((s) => s.id === HERO_ID)!.stack;
       const reads: Record<string, ReadResponse> = {};
       for (const p of g.players) if (p.id !== HERO_ID) reads[p.id] = baseRead(p.id, g);
-      set({ game: g, button: g.button, handNumber: handNumber + 1, decisions: [], advice: null, advicePending:false, readPending:{}, reads });
+      set({ game: g, button: g.button, handNumber: handNumber + 1, decisions: [], advice: null, reads });
       tick();
     },
 
@@ -494,14 +441,14 @@ export const useGame = create<Store>((set, get) => {
           coachLabel: advice.menu.find((o) => o.id === advice.decision.choice)?.label ?? advice.decision.choice,
           probabilities: advice.decision.probabilities,
           equity: advice.equity,
-          grade: grade(advice.decision.probabilities, chosen),
+          grade: decisionGrade(advice.strategy?[]:advice.evs,advice.facts.pot,advice.decision.probabilities,advice.decision.choice,chosen),
           source: advice.decision.source,
         };
         set({ decisions: [...get().decisions, rec] });
       }
       if (get().kind === "room") {
         // The room server is authoritative: send the action and wait for the new state
-        sendToRoom?.({ type: "act", action, hand: game.handNumber, step: game.history.length });
+        sendToRoom?.({ type: "act", action, hand: game.handNumber, step: game.history.length, automatic });
         set({ advice: null });
         return;
       }
@@ -511,8 +458,6 @@ export const useGame = create<Store>((set, get) => {
     },
 
     setMode: (m) => set({ mode: m }),
-    toggleReveal: () => set((s) => ({ revealBots: !s.revealBots })),
-    selectOpponent: (id) => set({ selectedOpponent: id }),
     enterRoom(send) {
       cancelCalculation();
       paused=false;
@@ -535,7 +480,6 @@ export const useGame = create<Store>((set, get) => {
         decisions: [],
         advice: null,
         coachOn: false,
-        revealBots: false,
       });
     },
 
@@ -544,7 +488,11 @@ export const useGame = create<Store>((set, get) => {
       const heroId = view.mySeatId ?? "__spectator__";
       const mySeat = view.seats.find((s) => s?.seatId === view.mySeatId);
       const coachOn = !!mySeat?.coached;
-      if (!coachOn) adviceFor = "";
+      if (!coachOn) {
+        adviceFor = "";
+        cancelCalculation();
+        set({advice:null});
+      }
       const seats: Seat[] = view.seats
         .filter((s): s is NonNullable<typeof s> => !!s)
         .map((s) => ({ id: s.seatId, name: s.name, isHuman: !s.isBot, personality: s.personality }));
@@ -557,7 +505,7 @@ export const useGame = create<Store>((set, get) => {
         seenHistory = 0;
         const hero = g.players.find((p) => p.id === heroId);
         heroStackAtStart = hero ? hero.stack + hero.totalCommitted - (g.results??[]).reduce((sum,result)=>sum+payout(result,hero.id),0) : 0;
-        set({ game: g, decisions: [], advice: null, advicePending: false });
+        set({ game: g, decisions: [], advice: null });
         const reads: Record<string, ReadResponse> = {};
         for (const p of g.players) if (p.id !== heroId) reads[p.id] = baseRead(p.id, g);
         set({ reads });
@@ -582,6 +530,7 @@ export const useGame = create<Store>((set, get) => {
       if (!heroTurn && get().advice) set({ advice: null });
     },
 
+    setAutoPlay(on){sendToRoom?.({type:"auto",on});},
     setCoach(on) {
       sendToRoom?.({ type: "coach", on });
     },

@@ -19,17 +19,10 @@
 .move-log b {white-space:nowrap}
 .preselect {min-height:42px;padding:4px 10px;font-size:14px;white-space:nowrap}
 .preselect[aria-pressed=true] {border-color:var(--aqua);color:var(--aqua);background:#133637}
-.actions[data-hint=fold]>.red,.actions[data-hint=call]>.mint,.actions[data-hint=check]>.mint,.actions[data-hint^=raise]>.gold,.actions[data-hint=all_in]>.gold {outline:2px solid #f8ffed;outline-offset:2px}
+.actions[data-hint=fold]>.red,.actions[data-hint=call]>.mint,.actions[data-hint=check]>.mint,.actions[data-hint^=raise]>.gold,.actions[data-hint=all_in]>.gold {border-color:var(--gold);filter:drop-shadow(0 0 3px #ffcd5966)}
 .coach .switch {min-width:44px;display:grid;place-items:center}
 .coach .lever {position:relative;width:35px;height:21px;border-radius:4px;background:#1aad90;box-shadow:0 2px #090920}
 .coach .lever::before {left:16px}
-.turn-meter {position:absolute;inset:auto 5px 0;height:4px;background:#0b0c21;color:var(--gold);pointer-events:none;z-index:2}
-.turn-meter.soon {color:#ffad43}
-.turn-meter.last {color:#ff826e}
-.turn-meter i {display:block;position:relative;height:100%;background:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 8px);transition:width .15s linear}
-.turn-meter i:not([hidden])::after {content:"";position:absolute;right:-5px;bottom:-3px;width:11px;height:11px;background:url(/pixel/ember.webp) center/contain;image-rendering:pixelated;animation:tick-flare .65s steps(3) infinite alternate}
-.turn-meter b {position:absolute;right:-9px;bottom:-8px;background:#28162d;color:#ffaf98;font:11px/1 "Russo One";padding:2px 4px;border:1px solid currentColor;border-radius:4px}
-@keyframes tick-flare {to{scale:.68;opacity:.72}}
 .stage .street {letter-spacing:.3px}
 .stage .street strong {color:var(--aqua)}
 .actions .waiting {font-size:14px}
