@@ -1,6 +1,6 @@
 {
   "name": "pixel-poker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dashboard": "node --env-file-if-exists=.env.local scripts/dashboard.mjs",
@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "eslint",
     "audit:code": "knip",
+    "audit:duplicates": "jscpd app components lib store server/src --format typescript,tsx,css --ignore '**/*.test.ts,**/__tests__/**' --min-lines 10 --min-tokens 100 --threshold 2 --reporters console",
     "test:visual": "bash scripts/visual.sh",
     "test": "vitest run",
     "dev:rooms": "npm run dev:api",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "knip": "5.88.1",
+    "jscpd": "4.0.5",
     "postcss": "^8.5.28",
     "playwright-core": "1.56.1",
     "@types/pg": "^8.15.0",

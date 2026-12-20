@@ -33,6 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run audit:code
+      - run: npm run audit:duplicates
       - run: npx tsc --noEmit
       - run: npm test
       - name: Check fresh PostgreSQL, legacy upgrade and server restart
@@ -40,6 +41,8 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/poker_test
       - run: npm run build
+      - name: Check production web and API in Chrome
+        run: npm run test:visual
       - run: docker compose -f compose.production.yml config --quiet
         env:
           POSTGRES_PASSWORD: ci

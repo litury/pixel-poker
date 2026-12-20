@@ -8,6 +8,10 @@ const base="http://127.0.0.1:"+port;
 const output=".visual";
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??"chrome"});
+const deadline=setTimeout(()=>{
+  console.error("Visual checks timed out");
+  process.exit(1);
+},180000);
 const errors=[];
 async function openPage(viewport,locale="ru-RU"){
   const page=await browser.newPage({viewport,reducedMotion:"reduce",locale});
@@ -138,6 +142,10 @@ async function ranking(viewport){
   await page.getByText("Загрузка…",{exact:true}).waitFor({state:"hidden"});
   assert.equal(await page.getByText("Балансы недоступны").count(),0);
   await capture(page,"weekly");
+  const favorites=page.locator(".rank-filters .follow");
+  await favorites.click();
+  assert.equal(await favorites.getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator(".rank-filters .segments>span").count(),0);
   await page.getByRole("button",{name:"Лига",exact:true}).click();
   await rows.nth(1).waitFor();
   const dialog=page.locator("dialog[open]");
@@ -228,4 +236,6 @@ try{
   assert.deepEqual(errors,[]);
 }finally{
   await browser.close();
+  clearTimeout(deadline);
 }
+process.exit(process.exitCode??0);
