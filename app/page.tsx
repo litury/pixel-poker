@@ -2,8 +2,8 @@
 import {useText} from "@/components/locale";
 import Link from "next/link";
 import { useState,useEffect } from "react";
-import {readProfile,readPractice,SERIES_LENGTH} from "@/lib/training";
-import {savedName} from "@/lib/room/identity";
+import {readPractice,SERIES_LENGTH} from "@/lib/training";
+import {ProgressStrip} from "./ProgressStrip";
 import {useGame} from "@/store/game";
 import { useRouter } from "next/navigation";
 import { makeRoomCode } from "@/lib/room/protocol";
@@ -17,13 +17,10 @@ export default function Lobby() {
   const router = useRouter();
   const {t,en}=useText();
   const resume=useGame(state=>state.kind==="solo" && !!state.game && !state.game.handOver);
-  const [player,setPlayer]=useState({name:"",xp:0,hands:0,rating:""});
+  const [hands,setHands]=useState(0);
   useEffect(()=>{
     const frame=requestAnimationFrame(()=>{
-      const profile=readProfile();
-      let rating="";
-      try{rating=localStorage.getItem("pixel-last-elo")??"";}catch{}
-      setPlayer({name:savedName(),xp:profile.xp,hands:readPractice().hands,rating});
+      setHands(readPractice().hands);
     });
     return ()=>cancelAnimationFrame(frame);
   },[]);
@@ -34,9 +31,9 @@ export default function Lobby() {
     <nav><Link className="square" aria-label={t("Профиль")} href="/profile" prefetch={false}><span className="avatar portrait"/></Link><Controls/></nav>
     <section className="attract">
       <h1 className="logo" aria-label="Pixel Poker"/>
-      <div className="subtitle">{player.xp || player.rating?<Link href="/profile" prefetch={false}>{player.name.slice(0,10) || t("Профиль")} · {player.xp} XP{player.rating?" · "+player.rating+" Elo":""}</Link>:t("Техасский холдем")}</div>
+      <ProgressStrip/>
       <div className="lobby-menu">
-        <Link href="/solo" className="key gold"><Icon name="play"/>{resume?(en?"Continue":"Продолжить")+" · "+player.hands%SERIES_LENGTH+"/"+SERIES_LENGTH:t("Играть с AI-тренером")}</Link>
+        <Link href="/solo" className="key gold"><Icon name="play"/>{resume?(en?"Continue":"Продолжить")+" · "+hands%SERIES_LENGTH+"/"+SERIES_LENGTH:t("Играть с AI-тренером")}</Link>
         <button className="key mint" onClick={()=>setMode("online")}><Icon name="duel"/>{en?"Play online":"Играть онлайн"}</button>
         <div className="menu-links lobby-secondary">
           <Link href="/daily" prefetch={false}><Icon name="sun"/>{t("Раздача дня")}</Link>
@@ -45,12 +42,13 @@ export default function Lobby() {
         <div className="menu-links lobby-tools"><Link href="/ranking" prefetch={false}><Icon name="trophy"/>{t("Рейтинг")}</Link><HistoryButton/><button onClick={()=>setMode("rules")}><Icon name="book"/>{t("Как играть?")}</button></div>
       </div>
     </section>
-    {mode && <Popup menu title={mode==="online"?en?"Play online":"Играть онлайн":mode==="friends"?t("Стол с друзьями"):t("Как играть?")} close={()=>setMode(null)}>
+    {mode && <Popup menu title={mode==="online"?en?"Play online":"Играть онлайн":mode==="friends"?t("Стол с друзьями"):t("Как играть?")} back={mode==="friends"?()=>setMode("online"):undefined} close={()=>setMode(null)}>
       {mode==="online"?<div className="online-options">
-        <Link href="/room/QUICK-PLAY"><Icon name="cards"/><span>{en?"Quick table":"Быстрый стол"}<small>{en?"6 seats · Bots · AI coach":"6 мест · Боты · Тренер"}</small></span><Icon name="arrow"/></Link>
-        <Link href="/duel"><Icon name="duel"/><span>{en?"Coached duel":"Дуэль с тренером"}<small>{en?"1 on 1 · Unranked":"1 на 1 · Без Elo"}</small></span><Icon name="arrow"/></Link>
-        <Link href="/league"><Icon name="trophy"/><span>{en?"Ranked duel":"Рейтинговая дуэль"}<small>{en?"1 on 1 · No hints":"1 на 1 · Без подсказок"}</small></span><Icon name="arrow"/></Link>
-        <button onClick={()=>setMode("friends")}><Icon name="friends"/><span>{t("Стол с друзьями")}<small>{en?"Create or enter code":"Создать или войти по коду"}</small></span><Icon name="arrow"/></button>
+        <Link className="quick-choice" href="/room/QUICK-PLAY"><Icon name="cards"/><span>{en?"Quick table":"Быстрый стол"}<small>{en?"6 seats · Bots fill gaps":"6 мест · Люди и боты"}</small></span><Icon name="play"/></Link>
+        <Link href="/duel"><Icon name="duel"/><span>{t("Дружеская дуэль")}<small>{en?"1v1 · Autoplay optional":"1 на 1 · Автоход доступен"}</small></span><Icon name="arrow"/></Link>
+        <Link className="rated-choice" href="/league"><Icon name="trophy"/><span>{t("Рейтинговая дуэль")}<small>{en?"1v1 · No autoplay":"1 на 1 · Без автохода"}</small></span><Icon name="arrow"/></Link>
+        <button onClick={()=>setMode("friends")}><Icon name="friends"/><span>{t("Стол с друзьями")}<small>{en?"Create or join by code":"Создать или войти по коду"}</small></span><Icon name="arrow"/></button>
+        <div className="online-coach">{en?"AI tips in every mode":"Советы AI во всех режимах"}</div>
       </div>:mode==="friends" ? <>
         <button className="key mint" onClick={()=>router.push("/room/"+makeRoomCode())}>{t("Создать стол")}</button>
         <Link className="small-link" href="/league#friends"><Icon name="friends"/>{en?"Friends and requests":"Друзья и заявки"}</Link>

@@ -39,7 +39,7 @@ export function Guide(){
       {tab===0?<><h3>Ваши карты</h3><Example hand="As Ks"/>
         <h3>Общие карты</h3><Example hand="Qs Js Ts 7d 2c"/>
         <p>Из семи карт играют пять лучших. Вы забираете банк, если ваша комбинация сильнее или все соперники сбросили карты.</p>
-        <small>Здесь у вас роял-флеш. Игра идёт на учебные фишки.</small>
+        <small>Здесь у вас роял-флеш: пять пик от десятки до туза.</small>
       </>:tab===1?<><small>От сильной руки к слабой · {index+1} из {combinations.length}</small>
         <div className="hand-picker">
           <button className="square" aria-label="Сильнее" disabled={!index} onClick={()=>show(index-1)}><Icon name="back"/></button>

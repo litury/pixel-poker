@@ -8,8 +8,11 @@ import {count} from "@/lib/analytics";
 import {invitation} from "@/components/platform";
 import {copyLink} from "@/components/share";
 import {Disclosure,Icon} from "@/components/arcade";
+import {signed} from "@/lib/room/progress";
+import {useText} from "@/components/locale";
 
 export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
+  const {en}=useText();
   const [picked,pick]=useState("");
   const room=useGame(state=>state.room);
   const [name,rename]=useState(savedName);
@@ -25,6 +28,11 @@ export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
         try {await copyLink(invitation(room.code,location.origin));count("invite_copy");setCopy("Ссылка скопирована");}
         catch {setCopy("Код: "+room.code)}
       }}><Icon name="copy"/>{copy}</button>
+    </div>}
+    {room.session && <div className="rank-strip">
+      <div>{en?"Hands":"Раздач"}<strong>{room.session.hands}</strong></div>
+      <div>{en?"Manual":"Вручную"}<strong>{signed(room.session.manual)}</strong></div>
+      <div>{en?"Auto":"Авто"}<strong>{signed(room.session.auto)}</strong></div>
     </div>}
     {room.quick && !me && <Link href="/" className="small-link">В лобби</Link>}
     {!room.quick && !me && players<6 && <form className="inline-form" onSubmit={event=>{
@@ -42,7 +50,7 @@ export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
       <button className="key gold" disabled={!name.trim()}>Сесть</button>
     </form>}
     {!room.quick && !me && players===6 && <span>Все места заняты. Можно наблюдать за игрой.</span>}
-    {host && <button className="setting" aria-pressed={room.allowCoach!==false} onClick={()=>send({type:"allowCoach",on:room.allowCoach===false})}>Разрешить тренера и автоход<span className="lever"/></button>}
+    {host && <button className="setting" aria-pressed={room.allowAuto!==false} onClick={()=>send({type:"allowAuto",on:room.allowAuto===false})}>Разрешить автоход<span className="lever"/></button>}
     {host && <div className="inline-form">
       {players<6 && <button className="key" onClick={()=>send({type:"addBot"})}>+ Бот</button>}
       {!room.started && <button className="key gold" disabled={players<2} onClick={()=>send({type:"start"})}>Начать</button>}
