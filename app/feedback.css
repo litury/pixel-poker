@@ -88,17 +88,15 @@
 @keyframes settle-pocket {from{scale:1.28;translate:0 -8%}}
 @media (prefers-reduced-motion:reduce) {.fold-card {transition:none}}
 .stage .avatar {position:relative}
-.stage .avatar::after {content:"";position:absolute;inset:0;background-image:url(/pixel/expressions.svg);background-size:inherit;background-position:inherit;opacity:0}
-.stage .seat:not(.folded) .avatar::after {animation:blink 7.4s steps(1) var(--blink,0s) infinite}
+.stage .avatar::after {content:"";position:absolute;inset:0;background-image:url(/pixel/face-blink.webp?v=2);background-size:inherit;background-position:inherit;opacity:0}
+.stage:not(.revealed) .seat:not(.folded,.winner,.committed-all) .avatar::after {animation:blink 7.4s steps(1) var(--blink,0s) infinite}
 .seat1 {--blink:-2.3s}
 .seat2 {--blink:-4.6s}
 .seat3 {--blink:-1.1s}
 .seat4 {--blink:-5.5s}
 .seat5 {--blink:-3.5s}
-.stage .seat.winner .avatar::after {animation:celebrate .55s .52s}
 .stage .seat:not(.turn,.winner,.folded) .identity {animation:breathe 5.4s ease-in-out var(--blink,0s) infinite}
 @keyframes blink {0%,98%,100%{opacity:0}98.1%{opacity:1}}
-@keyframes celebrate {10%,85%{opacity:1}}
 @keyframes breathe {50%{translate:0 -1px}}
 .seat.turn .seat-tag::before {content:"";position:absolute;pointer-events:none;border:3px solid #fff9d6;inset:-3px;border-radius:inherit;opacity:0;animation:pass-light .38s steps(12)}
 @keyframes pass-light {from{clip-path:inset(0 100% 0 0);opacity:1}55%{clip-path:inset(0 26% 0 40%);opacity:1}to{clip-path:inset(0 0 0 100%);opacity:0}}
