@@ -43,5 +43,6 @@ next-env.d.ts
 .dev.vars
 .wrangler
 /.art-drafts/
+/.visual/
 proj-str.md
 web-coding-guideline.md

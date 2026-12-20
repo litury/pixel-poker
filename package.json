@@ -9,6 +9,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "audit:code": "knip",
+    "test:visual": "node scripts/visual.mjs",
     "test": "vitest run",
     "dev:rooms": "npm run dev:api",
     "dev:api": "node --env-file-if-exists=.env.local --import tsx --watch server/src/index.ts",
@@ -20,7 +22,6 @@
     "@fontsource/press-start-2p": "^5.3.1",
     "@fontsource/russo-one": "^5.3.1",
     "@typesafe-ai/sdk": "^0.6.0",
-    "framer-motion": "^13.4.4",
     "next": "16.3.6",
     "pg": "^8.23.1",
     "tsx": "^4.20.0",
@@ -30,6 +31,9 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "knip": "5.88.1",
+    "postcss": "^8.5.28",
+    "playwright-core": "1.56.1",
     "@types/pg": "^8.15.0",
     "@types/ws": "^8.18.0",
     "@tailwindcss/postcss": "^4",
