@@ -1,0 +1,28 @@
+.progress-strip {
+  display:flex;align-items:center;justify-content:center;position:relative;
+  margin:-5px 0 clamp(16px,4svh,42px);border:2px solid #736995;border-radius:10px;
+  background:linear-gradient(#303157,#191932);box-shadow:0 4px #0e1028,inset 0 2px #ffffff18;
+  color:var(--gold);font-size:clamp(14px,4vw,17px);font-variant-numeric:tabular-nums;
+}
+.progress-strip>* {display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 clamp(10px,4vw,20px)}
+.progress-strip>:first-child {position:relative;color:var(--paper)}
+.progress-strip>:first-child::after {content:"";position:absolute;height:55%;width:2px;background:#67648a;right:0}
+.progress-strip>:is(a,button):hover {color:var(--aqua)}
+.progress-strip b,.progress-rows dd {font-weight:400}
+.progress-strip button:enabled b,.session-net {display:inline-block;animation:score-in .32s ease-out}
+@keyframes score-in {from {transform:translateY(3px);opacity:.5} to {transform:none;opacity:1}}
+.session-net {font:clamp(12px,1.3vw,18px) "Russo One",sans-serif;white-space:nowrap}
+@media (max-width:380px) {
+  .session-net {font-size:11px}
+  .toolbar .table-title .quick-count {font-size:10px;white-space:nowrap}
+}
+.progress-total {display:grid;justify-items:center;gap:6px;padding:12px;background:#11142e;border-radius:8px;color:#d4d7ed}
+.progress-total strong {display:flex;align-items:center;gap:10px;font:clamp(18px,5vw,25px) var(--pixel);color:var(--gold)}
+.progress-chart {width:100%;max-height:92px;color:var(--aqua)}
+.progress-rows>div {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff20}
+.progress-rows dt {font-size:14px;color:#d6d8ec}
+.progress-rows dd {font-variant-numeric:tabular-nums;color:var(--paper)}
+@media (max-height:520px) and (orientation:landscape) {
+  .progress-strip {margin:0;font-size:13px}
+  .progress-strip>* {padding:0 8px}
+}

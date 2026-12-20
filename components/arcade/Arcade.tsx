@@ -267,6 +267,7 @@ export function Controls({children}:{children?:React.ReactNode}={}) {
       </Disclosure>
       <Disclosure label={t("Приватность")} icon="lock">
         <p>{en?"Aggregate counts exclude names, cards and player IDs.":"Общие счётчики работают без имён, карт и ID игроков."}</p>
+        <p>{en?"Online play stats are saved to your account without cards. Your duel style appears on your public profile after 50 manual hands.":"Статистика онлайн-ходов хранится в аккаунте без карт. После 50 ручных раздач в дуэлях стиль виден в публичном профиле."}</p>
         <button className="setting" disabled={navigator.doNotTrack==="1" && !options.analytics} aria-pressed={options.analytics} onClick={()=>toggle("analytics")}>
           {t(labels.analytics)}<span className="lever" aria-hidden/>
         </button>

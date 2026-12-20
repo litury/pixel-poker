@@ -1,0 +1,43 @@
+.session-trend {padding:8px 12px;background:#131631;border-radius:6px}
+.session-trend>div {display:flex;justify-content:space-between;font-size:14px;color:#cccfe5}
+.session-trend b {color:var(--gold)}
+.session-trend .progress-chart {max-height:58px;margin-top:8px}
+.play-comparison {display:grid;gap:12px;width:100%;min-width:0}
+.play-comparison table {font-variant-numeric:tabular-nums}
+.play-comparison :is(td,th):not(:first-child) {text-align:right;width:20%}
+.play-comparison td:nth-child(2) {color:var(--aqua)}
+.play-style,.public-style {display:flex;align-items:center;gap:8px;font-size:14px}
+.play-style {color:var(--gold)}
+.play-style svg {filter:drop-shadow(0 2px #8e472d)}
+.fold-review {padding:10px 12px;border-left:3px solid var(--aqua);background:#121531;color:var(--aqua)}
+.fold-review p {color:var(--paper);font:14px/1.4 system-ui;margin-top:5px}
+.bank .in-pot {border-left:1px solid #736497;padding-left:7px;font:13px/1.2 "Russo One";color:var(--aqua);white-space:nowrap}
+.move-log small {display:flex;align-items:center;gap:8px;font-size:14px}
+.move-log small::after {content:"";flex:1;height:1px;background:#736497}
+.stage .blind {font-size:1em}
+.game-shell .coach-switches .switch {font-size:12px}
+.game-shell .preselect {min-height:44px}
+@media (min-width:901px) and (min-height:760px) {
+  .stage .board:not(.winning-five) {--card:clamp(48px,min(8.45dvh,6.6vw),86px)}
+  .stage .mine .pocket {--card:clamp(58px,10.1dvh,103px)}
+  .stage .seat-tag {min-width:140px}
+  .stage .seat-tag .avatar {width:44px}
+  .stage .player-name,.stage .stack,.stage .street {font-size:16px}
+  .stage .bank:not(.outcome) b {font-size:18px}
+  .stage .move {font-size:14px;line-height:20px}
+  .game-shell .move-feed {width:min(100%,820px)}
+}
+@media (max-width:900px) and (orientation:portrait) {
+  .stage .stack,.stage .player-name {font-size:13px}
+  .stage .move {font-size:12px;line-height:17px}
+  .game-shell:has(.move-feed) .stage .street {font-size:11px;line-height:1.1}
+  .bank .in-pot {font-size:12px;padding-left:4px}
+}
+@media (max-width:360px) {
+  .stage .bank .chip-pile {display:none}
+  .bank .in-pot>span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .bank .in-pot::before {content:"";display:inline-block;width:10px;height:10px;background:currentColor;clip-path:polygon(30% 0,70% 0,70% 40%,60% 40%,60% 60%,90% 60%,90% 100%,10% 100%,10% 60%,40% 60%,40% 40%,30% 40%)}
+  .stage .player-name,.stage .stack,.stage .move {font-size:12px}
+  .stage .bank:not(.outcome) {padding-inline:4px;gap:3px}
+  .stage .seat-tag .avatar {width:23px}
+}

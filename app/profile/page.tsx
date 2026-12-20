@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import {LinkDevice} from "./LinkDevice";
+import {PlayStats} from "@/components/PlayStats";
+import {usePlayerSummary} from "@/components/usePlayerSummary";
 import {HistoryButton} from "@/components/HistoryButton";
 import {MenuLoading} from "@/components/MenuLoading";
 import {useEffect,useState} from "react";
@@ -8,7 +10,23 @@ import {savedName} from "@/lib/room/identity";
 import {division} from "@/lib/room/league";
 import {cue} from "@/components/arcade/audio";
 import {Disclosure,Icon,RankBadge} from "@/components/arcade";
+import {Avatar} from "@/components/cards";
 import {avatarCosts,badges,newProfile,readProfile,saveProfile,readPractice,trainingTip} from "@/lib/training";
+
+const portraitsBySlot=["Пика","Бубна","Трефа","Черва","Дама червей","Король пик"];
+const levels=["6","7","8","9","10","J","Q","K","A"];
+const thresholds=[0,25,50,75,100,125,160,200,300];
+
+function TrainingLevel({xp}:{xp:number}){
+  const next=thresholds.findIndex(cost=>cost>xp);
+  const current=next<0?levels.length-1:Math.max(0,next-1);
+  return <div className="training-level">
+    <strong>{xp} XP</strong>
+    <div>{levels.map((level,index)=><span key={level} aria-current={index===current?"step":undefined}
+      className={index<=current?"earned":""}>{level}</span>)}</div>
+    <small>{next<0?"Туз · Высший уровень":(thresholds[next]-xp)+" XP до "+levels[next]}</small>
+  </div>;
+}
 
 export default function ProfilePage(){
   const [ready,setReady]=useState(false);
@@ -16,7 +34,8 @@ export default function ProfilePage(){
   const [light,setLight]=useState(0);
   const [best,record]=useState<number|null>(null);
   const [name,rename]=useState("");
-  const [rating,setRating]=useState<number|null>(null);
+  const summary=usePlayerSummary(true);
+  const rating=summary?.games?summary.rating:null;
   const [portraits,showPortraits]=useState(false);
   const goals=Number(profile.today>=5)+Number(profile.todayWins>=2);
   useEffect(()=>{
@@ -24,20 +43,18 @@ export default function ProfilePage(){
       setProfile(readProfile());
       setLight(Number(document.documentElement.dataset.light)||0);
       rename(savedName());
-      try {
-        const saved=localStorage.getItem("pixel-last-elo");
-        setRating(saved && Number.isSafeInteger(Number(saved))?Number(saved):null);
-      } catch {}
       record(readPractice().best);
       setReady(true);
     }
     const frame=requestAnimationFrame(refresh);
     window.addEventListener("focus",refresh);
     window.addEventListener("storage",refresh);
+    window.addEventListener("pixel-training-updated",refresh);
     return ()=>{
       cancelAnimationFrame(frame);
       window.removeEventListener("focus",refresh);
       window.removeEventListener("storage",refresh);
+      window.removeEventListener("pixel-training-updated",refresh);
     };
   },[]);
   function choose(avatar:number){
@@ -58,7 +75,7 @@ export default function ProfilePage(){
           showPortraits(true);
           document.getElementById("portraits")?.scrollIntoView({block:"nearest"});
         }}><span className="avatar portrait"/></button>
-        <div><h1>{name||"Игрок"}</h1><strong>{profile.xp} XP</strong></div>
+        <div><h1>{summary?.name||name||"Игрок"}</h1><TrainingLevel xp={profile.xp}/></div>
       </div>
       {rating!=null && <Link href="/ranking" className="last-rating"><span className="division"><RankBadge rating={rating}/>{division(rating)} · {rating} Elo</span><small>После последней дуэли</small></Link>}
       <div className="training-score">
@@ -69,11 +86,12 @@ export default function ProfilePage(){
       {focus && <p>Совет тренера: {focus.text}</p>}
       <div className="paired-actions"><Link href="/solo" className="key gold">За стол</Link><HistoryButton/></div>
       <div className="profile-list">
+      <PlayStats key={summary?.name}/>
       <LinkDevice/>
       <Disclosure label="Статистика" icon="chart">
         <p>{best==null?"Завершите серию из 10 раздач, чтобы увидеть рекорд.":<>Рекорд серии: <b>{best>0?"+":""}{best} фишек</b></>}</p>
         <p>Итог учитывает выигранные и проигранные фишки без пополнений.</p>
-        <p>Тренировки хранятся в этом браузере и не влияют на рейтинг.</p>
+        <p>Тренировки не влияют на рейтинг. Статистику можно перенести в разделе «Связать устройства».</p>
         {focus && <p>Возможных ошибок на выбранном этапе: {focus.missed} из {focus.total}.</p>}
       </Disclosure>
       <Disclosure label="Задания дня" icon="sun" count={goals+"/2"}>
@@ -93,8 +111,8 @@ export default function ProfilePage(){
       </Disclosure>
       <div id="portraits"><Disclosure label="Персонаж" icon="user" open={portraits} onToggle={()=>showPortraits(!portraits)}>
       <div className="skins portraits">{avatarCosts.map((xp,index)=>
-        <button key={index} aria-label={"Аватар "+(index+1)} aria-pressed={profile.avatar===index} disabled={profile.xp<xp} onClick={()=>choose(index)}>
-          <span className="avatar" style={{backgroundPosition:(index%3)*50+"% "+Math.floor(index/3)*100+"%"}}/>
+        <button key={index} aria-label={portraitsBySlot[index]+(profile.xp<xp?", "+xp+" XP":"")} aria-pressed={profile.avatar===index} disabled={profile.xp<xp} onClick={()=>choose(index)}>
+          <Avatar slot={index}/>
           <small>{profile.xp<xp?<><Icon name="lock"/>{xp} XP</>:profile.avatar===index?<Icon name="check"/>:"Выбрать"}</small>
       </button>)}</div>
       <h3>Освещение стола</h3>
