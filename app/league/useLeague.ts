@@ -15,6 +15,15 @@ export function useLeague(token:string){
   const [played,markPlayed]=useState(false);
   const [view,update]=useState<LeagueView>();
   const [selected,selectPlayer]=useState<Rank>();
+  useEffect(()=>{
+    const resetSelection=()=>selectPlayer(undefined);
+    window.addEventListener("popstate",resetSelection);
+    window.addEventListener("pageshow",resetSelection);
+    return ()=>{
+      window.removeEventListener("popstate",resetSelection);
+      window.removeEventListener("pageshow",resetSelection);
+    };
+  },[]);
   const [online,connect]=useState(false);
   const [error,warn]=useState("");
   const transmit=useRoomSocket({
@@ -24,12 +33,6 @@ export function useLeague(token:string){
       const data=JSON.parse(event.data);
       if(data.type==="error") return warn(data.message);
       if(data.type!=="league") return;
-      if(!view || data.me?.games!==view.me?.games || data.me?.rating!==view.me?.rating){
-        try {
-          if(data.me?.games) localStorage.setItem("pixel-last-elo",String(data.me.rating));
-          else localStorage.removeItem("pixel-last-elo");
-        } catch {}
-      }
       if(data.table && !view?.table){
         markPlayed(true);
         if(location.hash==="#friends") {

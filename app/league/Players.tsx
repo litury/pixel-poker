@@ -1,6 +1,7 @@
 "use client";
 import {Disclosure,Icon,Popup,RankBadge} from "@/components/arcade";
 import {Avatar} from "@/components/cards";
+import {PublicStyle} from "@/components/PlayStats";
 import {division,type LeagueMessage,type LeagueView,type Rank} from "@/lib/room/league";
 import type {SocialAction} from "@/lib/room/social";
 import {useState} from "react";
@@ -16,6 +17,7 @@ function PublicStats({player}:{player:Rank}){
     <b className="division"><RankBadge rating={player.rating}/>{division(player.rating)} · {player.rating} Elo</b>
     <span>Победы: {player.wins}/{player.games} · {Math.round(player.wins*100/Math.max(player.games,1))}%</span>
     </div></div>
+    <PublicStyle key={player.id} id={player.id}/>
     {!!player.form?.length && <div className="form-strip">{player.form.map((score,index)=><span key={index} data-score={score}>{score===1?"П":score===0?"ПР":"Н"}</span>)}</div>}
   </>;
 }

@@ -34,7 +34,7 @@ export function DuelResultScreen({view,send,online,error,change,dismiss}:Props){
   const opponent=social.recent.find(player=>player.id===result.opponentId);
   const friend=social.contacts.some(player=>player.id===result.opponentId);
   const pending=social.pending.some(player=>player.id===result.opponentId);
-  const sent=social.sent.includes(result.opponentId);
+  const sent=!!result.opponentId && social.sent.includes(result.opponentId);
   const promoted=result.delta>0 && division(me.rating)!==division(me.rating-result.delta);
   const {next,floor}=rankProgress(me.rating);
   const fraction=(rating:number)=>next?Math.max(0,Math.min(1,(rating-floor)/(next-floor))):1;
