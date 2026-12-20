@@ -1,10 +1,12 @@
 "use client";
 import {useState} from "react";
+import Link from "next/link";
 import {savedName,saveName} from "@/lib/room/identity";
 import {type ClientMessage} from "@/lib/room/protocol";
 import {useGame} from "@/store/game";
 import {count} from "@/lib/analytics";
 import {invitation} from "@/components/platform";
+import {copyLink} from "@/components/share";
 import {Disclosure,Icon} from "@/components/arcade";
 
 export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
@@ -16,14 +18,16 @@ export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
   const me=room.seats.find(seat=>seat?.seatId===room.mySeatId);
   const host=me && me.seatId===room.hostSeatId;
   const players=room.seats.filter(Boolean).length;
+  const people=room.seats.filter(seat=>seat && !seat.isBot).length;
   return <section className="room-panel">
-    <div className="room-code">{room.code} · {players}/6
+    {room.quick?<div className="room-code">За столом: {people} · Боты: {players-people}</div>:<div className="room-code">{room.code} · {players}/6
       <button className="small-link" onClick={async()=>{
-        try {await navigator.clipboard.writeText(invitation(room.code,location.origin));count("invite_copy");setCopy("Ссылка скопирована");}
+        try {await copyLink(invitation(room.code,location.origin));count("invite_copy");setCopy("Ссылка скопирована");}
         catch {setCopy("Код: "+room.code)}
       }}><Icon name="copy"/>{copy}</button>
-    </div>
-    {!me && players<6 && <form className="inline-form" onSubmit={event=>{
+    </div>}
+    {room.quick && !me && <Link href="/" className="small-link">В лобби</Link>}
+    {!room.quick && !me && players<6 && <form className="inline-form" onSubmit={event=>{
       event.preventDefault();
       if(!name.trim()) return;
       saveName(name.trim());
@@ -37,19 +41,20 @@ export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
       </select>
       <button className="key gold" disabled={!name.trim()}>Сесть</button>
     </form>}
-    {!me && players===6 && <span>Все места заняты. Можно наблюдать за игрой.</span>}
+    {!room.quick && !me && players===6 && <span>Все места заняты. Можно наблюдать за игрой.</span>}
+    {host && <button className="setting" aria-pressed={room.allowCoach!==false} onClick={()=>send({type:"allowCoach",on:room.allowCoach===false})}>Разрешить тренера и автоход<span className="lever"/></button>}
     {host && <div className="inline-form">
       {players<6 && <button className="key" onClick={()=>send({type:"addBot"})}>+ Бот</button>}
       {!room.started && <button className="key gold" disabled={players<2} onClick={()=>send({type:"start"})}>Начать</button>}
     </div>}
-    {me && !host && !room.started && <span>Ждём, пока ведущий начнёт игру</span>}
+    {me && !host && !room.started && !room.quick && <span>Ждём, пока ведущий начнёт игру</span>}
     {me?.away && <button className="key mint" onClick={()=>send({type:"back"})}>Вернуться</button>}
     {me && <Disclosure initial={room.started} label="Участники и выход" icon="friends">
       {room.seats.map(seat=>seat && <div key={seat.seatId} className="sizes">
-        <span>{seat.name} <small>{[seat.isBot?"Бот":seat.seatId===room.hostSeatId?"Ведущий":"",seat.coached?"С тренером":""].filter(Boolean).join(" · ")}</small></span>
+        <span>{seat.name} <small>{[seat.isBot?"Бот":seat.seatId===room.hostSeatId?"Ведущий":"",seat.auto?"Автоход":seat.coached?"С тренером":""].filter(Boolean).join(" · ")}</small></span>
         {host && seat!==me && <button className="small-link" disabled={seat.leaving} onClick={()=>send({type:seat.isBot?"removeBot":"kick",seatId:seat.seatId})}>{seat.leaving?"Выходит":"Убрать"}</button>}
       </div>)}
-      <button className="small-link" disabled={me.leaving} onClick={()=>send({type:"leave"})}>{me.leaving?"Выход после раздачи":"Освободить место"}</button>
+      <button className="small-link" disabled={me.leaving} onClick={()=>send({type:"leave"})}>{me.leaving?"Выход после раздачи":room.quick && room.game && !room.game.handOver?"Выйти после раздачи":"Освободить место"}</button>
     </Disclosure>}
   </section>;
 }

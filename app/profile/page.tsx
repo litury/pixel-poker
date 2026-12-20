@@ -13,6 +13,7 @@ import {avatarCosts,badges,newProfile,readProfile,saveProfile,readPractice,train
 export default function ProfilePage(){
   const [ready,setReady]=useState(false);
   const [profile,setProfile]=useState(()=>newProfile());
+  const [light,setLight]=useState(0);
   const [best,record]=useState<number|null>(null);
   const [name,rename]=useState("");
   const [rating,setRating]=useState<number|null>(null);
@@ -21,6 +22,7 @@ export default function ProfilePage(){
   useEffect(()=>{
     function refresh(){
       setProfile(readProfile());
+      setLight(Number(document.documentElement.dataset.light)||0);
       rename(savedName());
       try {
         const saved=localStorage.getItem("pixel-last-elo");
@@ -94,7 +96,17 @@ export default function ProfilePage(){
         <button key={index} aria-label={"Аватар "+(index+1)} aria-pressed={profile.avatar===index} disabled={profile.xp<xp} onClick={()=>choose(index)}>
           <span className="avatar" style={{backgroundPosition:(index%3)*50+"% "+Math.floor(index/3)*100+"%"}}/>
           <small>{profile.xp<xp?<><Icon name="lock"/>{xp} XP</>:profile.avatar===index?<Icon name="check"/>:"Выбрать"}</small>
-        </button>)}</div>
+      </button>)}</div>
+      <h3>Освещение стола</h3>
+      <div className="table-lights">{["Озеро","Сумерки","Полярная ночь"].map((label,index)=>{
+        const locked=profile.earned.length<index;
+        return <button key={label} disabled={locked} aria-pressed={light===index} onClick={()=>{
+          setLight(index);
+          document.documentElement.dataset.light=String(index);
+          try{localStorage.setItem("pixel-light",String(index));}catch{}
+          cue("avatar");
+        }}><i/>{label}{locked && <small>{index===1?"1 награда":"2 награды"}</small>}</button>;
+      })}</div>
       </Disclosure></div>
       </div>
     </section>

@@ -29,6 +29,7 @@ function BlockButton({block}:{block:()=>void}){
 
 export function Players({view,send,selected,select,compact=false}:Props & {compact?:boolean}){
   const social=view.social;
+  const [opened]=useState(()=>typeof window!=="undefined" && location.hash==="#friends");
   const own=view.me;
   if(!own || !social || view.waiting) return selected?<Popup menu title={selected.name} close={()=>select()}>
     <div className="player-card"><PublicStats player={selected}/><small>Сыграйте в Лиге, чтобы добавить друзей.</small></div>
@@ -60,9 +61,8 @@ export function Players({view,send,selected,select,compact=false}:Props & {compa
       <button onClick={()=>select(recent)}><Avatar slot={recent.avatar??0}/>{recent.meeting && <>Вы {recent.meeting.wins} : {recent.meeting.losses} </>}{recent.name}</button>
       {social.rematchReady && <button onClick={()=>action("challenge",recent.id)}>Реванш без Elo</button>}
     </div>}
-    {!compact && <Disclosure label="Игроки" icon="friends" count={social.pending.length?"+ "+social.pending.length:social.contacts.length?String(social.contacts.length):undefined}>
+    {!compact && <Disclosure label="Друзья" icon="friends" initial={opened || !!social.pending.length} count={social.pending.length?"Заявки: "+social.pending.length:social.contacts.length?"В сети: "+social.available.length:undefined}>
       {social.pending.length>0 && <><h3>Заявки</h3>{social.pending.map(row)}</>}
-      <h3>Друзья</h3>
       {social.contacts.length?social.contacts.map(row):<p>Откройте карточку соперника после дуэли и отправьте заявку.</p>}
       {!!social.recent.length && <><h3>Недавние соперники</h3>{social.recent.map(row)}</>}
       <button className="setting" aria-pressed={social.hidden} onClick={()=>action("privacy",own.id)}>Скрыть онлайн и запретить вызовы<span className="lever"/></button>
@@ -71,7 +71,10 @@ export function Players({view,send,selected,select,compact=false}:Props & {compa
     {selected && <Popup menu title={selected.name} close={()=>select()}>
       <div className="player-card">
         <PublicStats player={selected}/>
+        {friend(selected.id) && <small>{social.available.includes(selected.id)?"В лиге":"Сейчас недоступен"}</small>}
         {meeting && <strong>Личный счёт: {meeting.wins} : {meeting.losses}{meeting.ties>0 && <> · Ничьих: {meeting.ties}</>}</strong>}
+        {social.available.includes(selected.id) && !social.hidden && !social.outgoing && !social.incoming.length &&
+          <button className="key mint" onClick={()=>{action("challenge",selected.id);select()}}>Вызвать без Elo</button>}
         {social.blocked.some(entry=>entry.id===selected.id)?<button className="key" onClick={()=>action("unblock",selected.id)}>Разблокировать</button>:<>
         <button className="key gold" onClick={()=>action(friend(selected.id) || social.sent.includes(selected.id)?"remove":"request",selected.id)}>
           {friend(selected.id)?"Удалить из друзей":pending(selected.id)?"Принять заявку":social.sent.includes(selected.id)?"Отозвать заявку":"Добавить в друзья"}

@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import {useState} from "react";
+import {createPortal} from "react-dom";
 import {Icon} from "@/components/arcade";
 import {useText} from "@/components/locale";
 
@@ -11,6 +12,6 @@ export function HistoryButton(){
   const {t}=useText();
   return <>
     <button className="history-link" onClick={()=>show(true)}><Icon name="history"/>{t("История")}</button>
-    {open && <Archive close={()=>show(false)}/>}
+    {open && createPortal(<Archive close={()=>show(false)}/>,document.body)}
   </>;
 }

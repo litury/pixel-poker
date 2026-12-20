@@ -1,10 +1,10 @@
 "use client";
 import { TableScreen } from "@/components/table";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRoomSocket } from "@/components/roomSocket";
 import { RoomPanel } from "../components";
-import { playerToken } from "@/lib/room/identity";
+import { playerToken,savedName } from "@/lib/room/identity";
 import { type ClientMessage, type ServerMessage } from "@/lib/room/protocol";
 import { useGame } from "@/store/game";
 
@@ -14,7 +14,7 @@ export default function RoomPage() {
   // Read from localStorage on the client only (null during server rendering)
   const token = useSyncExternalStore(noopSubscribe, playerToken, () => null);
   if (!token) return null;
-  return <Room code={roomCode} token={token} />;
+  return <Room key={roomCode} code={roomCode} token={token} />;
 }
 
 const noopSubscribe = () => () => {};
@@ -25,16 +25,23 @@ function Room({ code, token }: { code: string; token: string }) {
   const checkJevAsync = useGame((s) => s.checkJevAsync);
   const room = useGame((s) => s.room);
   const [connected, setConnected] = useState(false);
+  const joining=useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const transmit = useRoomSocket({
     room: code,
     token,
-    onOpen: () => setConnected(true),
+    onOpen: () => {joining.current=code==="QUICK-PLAY";setConnected(true);},
     onClose: () => setConnected(false),
     onMessage: (e) => {
       const msg = JSON.parse(e.data) as ServerMessage;
-      if (msg.type === "state") applyRoomView(msg.view);
+      if (msg.type === "state") {
+        if(joining.current){
+          joining.current=false;
+          if(!msg.view.mySeatId && !msg.view.waitingForSeat) send({type:"sit",name:savedName() || "P"+crypto.randomUUID().slice(0,3).toUpperCase()});
+        }
+        applyRoomView(msg.view);
+      }
       else {
         setError(msg.message);
         setTimeout(() => setError(null), 3500);

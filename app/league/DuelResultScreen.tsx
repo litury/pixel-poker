@@ -8,7 +8,7 @@ import {ConnectionIssue} from "@/components/roomSocket";
 import {DuelReview} from "@/components/DuelReview";
 import {ShareCard} from "@/components/ShareCard";
 import {useText} from "@/components/locale";
-import {division,type LeagueView,type LeagueMessage,type Rank} from "@/lib/room/league";
+import {division,rankProgress,type LeagueView,type LeagueMessage,type Rank} from "@/lib/room/league";
 import {Players} from "./Players";
 
 type Props={
@@ -21,7 +21,7 @@ type Props={
 };
 
 export function DuelResultScreen({view,send,online,error,change,dismiss}:Props){
-  const {t,en}=useText();
+  const {t}=useText();
   const [selected,select]=useState<Rank>();
   const [review,open]=useState(false);
   const {me,result,social}=view;
@@ -36,8 +36,7 @@ export function DuelResultScreen({view,send,online,error,change,dismiss}:Props){
   const pending=social.pending.some(player=>player.id===result.opponentId);
   const sent=social.sent.includes(result.opponentId);
   const promoted=result.delta>0 && division(me.rating)!==division(me.rating-result.delta);
-  const next=[1030,1120,1250,1400].find(level=>level>me.rating);
-  const floor=[1250,1120,1030,1000].find(level=>level<=me.rating)??1000;
+  const {next,floor}=rankProgress(me.rating);
   const fraction=(rating:number)=>next?Math.max(0,Math.min(1,(rating-floor)/(next-floor))):1;
   const invitations=social.incoming.length>0 || !!social.outgoing;
   const effect=promoted?"promotion":won?"victory":tied?"tie":"loss";
@@ -69,7 +68,7 @@ export function DuelResultScreen({view,send,online,error,change,dismiss}:Props){
         </div>
       </div>
       <div className="result-actions">
-        <button className="key gold" disabled={!online} onClick={()=>send({type:"queue",name:me.name})}><Icon name="duel"/>{en?"New opponent":"Новый соперник"}</button>
+        <button className="key gold" disabled={!online} onClick={()=>send({type:"queue",name:me.name,practice:result.friendly})}><Icon name="duel"/>{t("Новый соперник")}</button>
         {opponent && <div className="paired-actions">
           <button className="key" disabled={!online || !social.rematchReady} onClick={()=>send({type:"social",action:"challenge",id:opponent.id})}>
             {social.rematchReady?"Реванш без Elo":"Реванш недоступен"}
@@ -82,7 +81,7 @@ export function DuelResultScreen({view,send,online,error,change,dismiss}:Props){
         <Players view={view} send={send} selected={selected} select={select} compact/>
         <div className="paired-actions">
           <button className="small-link" disabled={!result.review} onClick={()=>open(true)}><Icon name="book"/>Разбор</button>
-          <ShareCard title={title} detail={result.friendly?"Дружеская встреча":me.rating+" Elo"} path="/league" label="Поделиться"/>
+          <ShareCard title={title} detail={result.friendly?"Дуэль с тренером":me.rating+" Elo"} path={result.friendly?"/duel":"/league"}/>
         </div>
         {!invitations && opponent?.meeting && <small>Личные встречи: {opponent.meeting.wins} : {opponent.meeting.losses}{opponent.meeting.ties>0 && " · Ничьих: "+opponent.meeting.ties}</small>}
       </div>
