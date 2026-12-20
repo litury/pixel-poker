@@ -88,6 +88,8 @@
 @keyframes settle-pocket {from{scale:1.28;translate:0 -8%}}
 @media (prefers-reduced-motion:reduce) {.fold-card {transition:none}}
 .stage .avatar {position:relative}
+.stage .avatar.crew {--deal-face:url(/pixel/crew.webp);background-image:var(--deal-face);image-rendering:pixelated}
+.stage .avatar.crew::after {background-image:url(/pixel/crew-blink.webp)}
 .stage .avatar::after {content:"";position:absolute;inset:0;background-image:url(/pixel/face-blink.webp?v=2);background-size:inherit;background-position:inherit;opacity:0}
 .stage:not(.revealed) .seat:not(.folded,.winner,.committed-all) .avatar::after {animation:blink 7.4s steps(1) var(--blink,0s) infinite}
 .seat1 {--blink:-2.3s}

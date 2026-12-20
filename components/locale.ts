@@ -1,6 +1,7 @@
 "use client";
 import {useSyncExternalStore} from "react";
 import {currentLanguage,languageChoice} from "@/lib/language";
+import {rivals} from "@/lib/game/crew";
 
 function subscribe(change:()=>void){
   window.addEventListener("pixel-language",change);
@@ -20,16 +21,15 @@ const dictionary:Record<string,string>={
   "Фулл-хаус":"Full house","Каре":"Four of a kind","Стрит-флеш":"Straight flush","Роял-флеш":"Royal flush",
   "Одномастная связка":"Suited connectors","Одномастные":"Suited","Разномастные":"Offsuit","Без вскрытия":"No showdown",
   "Флеш или стрит":"Flush or straight","Флеш-дро":"Flush draw","Стрит-дро":"Straight draw","Гатшот":"Gutshot",
-  "За столом":"Table","Стеки в больших блайндах":"Stacks in big blinds","Таймер тренировки":"Practice timer",
+  "За столом":"Table","Сброс слева":"Fold on the left","Стеки в больших блайндах":"Stacks in big blinds","Таймер тренировки":"Practice timer",
   "15 секунд, без автопаса":"15 seconds, no auto-fold","Темп ботов":"Bot speed","Медленно":"Slow","Обычно":"Normal","Быстро":"Fast","По шагам":"Step by step",
   "Сдаться":"Resign","В лобби":"Lobby","Стол":"Table","Новый стол":"New table","Соперник":"Opponent","Далее":"Next",
   "Продолжить":"Continue","Пауза":"Pause","Ходы раздачи":"Hand log","Наблюдение":"Watching",
   "Варианты":"Options","Как считаем":"How it works","Для колла":"To call","Бесплатно":"Free","Допустимо":"Playable","Не советую":"Not advised",
   "Локальная модель":"Local model","Сдаться?":"Resign?","Начать заново?":"Start over?",
   "Язык":"Language","Анимации":"Animations","Четыре цвета мастей":"Four-color deck","Эффект ЭЛТ":"CRT effect","Вибрация":"Haptics",
-  "Музыка и голос тренера":"Music and coach voice","Музыка":"Music","Эффекты":"Effects","Голос":"Voice",
-  "Когда говорит тренер":"When to speak","Озвучка тренера":"Coach commentary","Только текст":"Text only",
-  "Важные моменты":"Key moments","Каждый ход":"Every turn","Пример голоса":"Preview voice",
+  "Звук и голос":"Sound and voice","Музыка":"Music","Эффекты":"Effects","Голос":"Voice",
+  "Озвучка тренера":"Coach commentary","Пример голоса":"Preview voice",
   "Голос тренера":"Coach voice","Включить голос":"Enable voice","Выключить голос":"Mute voice","Подсказки":"Hints",
   "Включите «Звук», чтобы услышать тренера.":"Turn on sound to hear the coach.","Увеличьте громкость голоса.":"Turn up the voice volume.",
   "Приватность":"Privacy","Статистика возвращений":"Returning players","Закрыть":"Close",
@@ -42,7 +42,6 @@ const dictionary:Record<string,string>={
   "30 с на ход":"30s per turn",
   "Без Elo":"Unranked",
   "AI-тренер и автоход · Без Elo":"AI coach and autoplay · Unranked",
-  "AI-тренер · Без автохода · За Elo":"AI coach · Manual play · Rated",
   "Ваше имя":"Your name",
   "Топ-50":"Top 50",
   "Не удалось сохранить картинку":"Could not save image",
@@ -50,7 +49,7 @@ const dictionary:Record<string,string>={
   "Поделиться":"Share",
   "Копировать ссылку":"Copy link",
   "Сохранить картинку":"Save image",
-  "Дружеская дуэль":"Casual duel","Рейтинговая дуэль":"Ranked duel",
+  "Рейтинговая дуэль":"Ranked duel",
   "1 на 1":"1 vs 1",
   "Совет":"Tips",
   "Автоход":"Autoplay",
@@ -75,10 +74,12 @@ const dictionary:Record<string,string>={
   "Хороший ход":"Good move","Спорный ход":"Questionable move","Возможная ошибка":"Possible mistake",
   "Звук":"Sound","Настройки":"Settings","Профиль":"Profile","История":"History","Серия":"Series",
 };
-const bots:Record<string,string>={"Скала":"Rock","Умник":"Brain","Искра":"Spark","Клей":"Glue","Вихрь":"Storm"};
+const bots=Object.fromEntries(Object.values(rivals).map(bot=>[bot.name,bot.english]));
 export function useText(){
   const en=useSyncExternalStore(subscribe,currentLanguage,()=>"ru" as const)==="en";
-  function playerName(player:{name:string;isHuman:boolean}){
+  function playerName(player:{name:string;isHuman:boolean;id?:string},room?:import("@/lib/room/protocol").RoomView|null){
+    const display=room?.seats.find(seat=>seat?.seatId===player.id)?.profile?.displayName;
+    if(display) return display;
     if(!en || player.isHuman) return player.name;
     const [name,suffix]=player.name.split(" · ");
     return (bots[name]??name)+(suffix?" · Bot":"");

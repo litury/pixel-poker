@@ -1,5 +1,5 @@
-export function Avatar({slot}:{slot:number}) {
-  return <span aria-hidden className="avatar" style={{backgroundPosition:(slot%3)*50+"% "+Math.floor(slot/3)*100+"%"}} />;
+export function Avatar({slot,crew=false}:{slot:number;crew?:boolean}) {
+  return <span aria-hidden className={crew?"avatar crew":"avatar"} style={{backgroundPosition:(slot%3)*50+"% "+Math.floor(slot/3)*100+"%"}} />;
 }
 
 export function Crown() {

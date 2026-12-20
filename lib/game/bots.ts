@@ -3,28 +3,10 @@ import { actionMenu, ActionOption } from "../poker/spot";
 import { allCombos, classPercentile, handClass, Range } from "../poker/ranges";
 import { equityVsRanges } from "../poker/equity";
 
-export type Personality = "rock" | "tag" | "lag" | "station" | "maniac";
-
-export const rivals: Record<Personality,{name:string;portrait:number;hint:string}> = {
-  rock:{name:"Скала",portrait:1,hint:"Скала редко повышает без сильной руки."},
-  tag:{name:"Умник",portrait:2,hint:"Умник тщательно выбирает руки."},
-  lag:{name:"Искра",portrait:3,hint:"Искра часто повышает ставки."},
-  station:{name:"Клей",portrait:4,hint:"Клей редко сбрасывает карты."},
-  maniac:{name:"Вихрь",portrait:5,hint:"Вихрь часто блефует."},
-};
-
-export const botStyles: Record<Personality, string> = {
-  rock: "Скала · ждёт сильную руку, редко блефует",
-  tag: "Тактик · выбирает руки и ставит уверенно",
-  lag: "Натиск · часто играет и повышает ставки",
-  station: "Упрямец · редко сбрасывает даже слабую пару",
-  maniac: "Ураган · давит ставками даже без комбинации",
-};
+import type {Personality} from "./crew";
+export {rivals, type Personality} from "./crew";
 
 interface BotProfile {
-  personality: Personality;
-  label: string;
-  blurb: string;
   /** Fraction of hands voluntarily played preflop. */
   vpip: number;
   /** Fraction of hands raised preflop. */
@@ -39,9 +21,6 @@ interface BotProfile {
 
 export const PROFILES: Record<Personality, BotProfile> = {
   rock: {
-    personality: "rock",
-    label: "Rock",
-    blurb: "Tight and passive. Only plays premium hands and rarely bluffs.",
     vpip: 0.14,
     pfr: 0.08,
     aggression: 0.3,
@@ -49,9 +28,6 @@ export const PROFILES: Record<Personality, BotProfile> = {
     stickiness: 0.25,
   },
   tag: {
-    personality: "tag",
-    label: "TAG",
-    blurb: "Tight-aggressive. Solid regular: selective, but bets hard with good hands.",
     vpip: 0.22,
     pfr: 0.18,
     aggression: 0.65,
@@ -59,9 +35,6 @@ export const PROFILES: Record<Personality, BotProfile> = {
     stickiness: 0.4,
   },
   lag: {
-    personality: "lag",
-    label: "LAG",
-    blurb: "Loose-aggressive. Plays many hands and applies constant pressure.",
     vpip: 0.38,
     pfr: 0.3,
     aggression: 0.75,
@@ -69,9 +42,6 @@ export const PROFILES: Record<Personality, BotProfile> = {
     stickiness: 0.5,
   },
   station: {
-    personality: "station",
-    label: "Calling Station",
-    blurb: "Loose-passive. Calls far too often and almost never folds a pair.",
     vpip: 0.55,
     pfr: 0.06,
     aggression: 0.12,
@@ -79,9 +49,6 @@ export const PROFILES: Record<Personality, BotProfile> = {
     stickiness: 0.92,
   },
   maniac: {
-    personality: "maniac",
-    label: "Maniac",
-    blurb: "Hyper-aggressive. Bets and raises almost anything.",
     vpip: 0.7,
     pfr: 0.55,
     aggression: 0.9,
