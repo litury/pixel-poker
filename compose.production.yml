@@ -18,6 +18,9 @@ services:
     extends:
       file: docker-compose.yml
       service: web
+    build:
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${POKER_HOST:?Set POKER_HOST}
     mem_limit: 256m
     cpus: 0.6
   proxy:
