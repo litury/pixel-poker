@@ -32,7 +32,7 @@ const dictionary:Record<string,string>={
   "Важные моменты":"Key moments","Каждый ход":"Every turn","Пример голоса":"Preview voice",
   "Голос тренера":"Coach voice","Включить голос":"Enable voice","Выключить голос":"Mute voice","Подсказки":"Hints",
   "Включите «Звук», чтобы услышать тренера.":"Turn on sound to hear the coach.","Увеличьте громкость голоса.":"Turn up the voice volume.",
-  "Приватность":"Privacy","Статистика возвращений":"Returning players","Закрыть":"Close","Стол без подсказок":"Coaching disabled",
+  "Приватность":"Privacy","Статистика возвращений":"Returning players","Закрыть":"Close",
   "Игрок":"Player","Вперёд":"Next","Озвучить":"Play tip","Без имён и карманных карт":"Names and hole cards are hidden",
   "Ссылка не отправлена":"Could not share link","Тренер":"Coach","Подробные расчёты":"Show calculations",
   "До флопа важна позиция.":"Position matters before the flop.","Сравните цену колла с банком.":"Compare the call with the pot.",
@@ -41,7 +41,8 @@ const dictionary:Record<string,string>={
   "раздач":"hands",
   "30 с на ход":"30s per turn",
   "Без Elo":"Unranked",
-  "Оба игрока могут включить советы и автоход.":"Both players can use coaching and autoplay.",
+  "AI-тренер и автоход · Без Elo":"AI coach and autoplay · Unranked",
+  "AI-тренер · Без автохода · За Elo":"AI coach · Manual play · Rated",
   "Ваше имя":"Your name",
   "Топ-50":"Top 50",
   "Не удалось сохранить картинку":"Could not save image",
@@ -49,8 +50,8 @@ const dictionary:Record<string,string>={
   "Поделиться":"Share",
   "Копировать ссылку":"Copy link",
   "Сохранить картинку":"Save image",
-  "Тренер · Лига":"League coach",
-  "Без подсказок. Разбор после матча.":"No live advice. Review after the match.",
+  "Дружеская дуэль":"Casual duel","Рейтинговая дуэль":"Ranked duel",
+  "1 на 1":"1 vs 1",
   "Совет":"Tips",
   "Автоход":"Autoplay",
   "Авто":"Auto",
@@ -65,16 +66,16 @@ const dictionary:Record<string,string>={
   "Префлоп":"Preflop","Флоп":"Flop","Тёрн":"Turn","Ривер":"River","Вскрытие":"Showdown",
   "Делёж":"Split","Победа":"Victory","Поражение":"Defeat","Без потерь":"Even","Ничья":"Draw",
   "Лобби":"Lobby","Рейтинг игроков":"Rankings","Дуэль 1 на 1":"Heads up","Сезон":"Season","Избранное":"Favorites",
-  "Ваш рейтинг":"Rating","Лига":"League","Место":"Place","Без подсказок":"No coaching","Отменить поиск":"Cancel search",
+  "Ваш рейтинг":"Rating","Лига":"League","Место":"Place","Отменить поиск":"Cancel search",
   "Ещё дуэль":"Play again","Найти соперника":"Find opponent","Таблица лидеров":"Leaderboard","К дуэли":"Play a duel",
   "Имя в рейтинге":"Player name","Онлайн":"Online","В сети:":"Online:","Подключение…":"Connecting…",
   "Бронза":"Bronze","Серебро":"Silver","Золото":"Gold","Алмаз":"Diamond","Легенда":"Legend",
-  "Считаю шансы…":"Calculating…","Включить тренера":"Enable coach","Эквити":"Equity","Ауты:":"Outs:",
+  "Считаю шансы…":"Calculating…","Эквити":"Equity","Ауты:":"Outs:",
   "Раздача завершена":"Hand complete","Вы сбросили":"You folded","Верный пас":"Good fold","Точный ход":"Best move",
   "Хороший ход":"Good move","Спорный ход":"Questionable move","Возможная ошибка":"Possible mistake",
   "Звук":"Sound","Настройки":"Settings","Профиль":"Profile","История":"History","Серия":"Series",
 };
-const bots:Record<string,string>={"Шелл":"Shell","Сова":"Owl","Шарк":"Shark","Рик":"Rick","Фокс":"Fox"};
+const bots:Record<string,string>={"Скала":"Rock","Умник":"Brain","Искра":"Spark","Клей":"Glue","Вихрь":"Storm"};
 export function useText(){
   const en=useSyncExternalStore(subscribe,currentLanguage,()=>"ru" as const)==="en";
   function playerName(player:{name:string;isHuman:boolean}){

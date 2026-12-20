@@ -6,11 +6,11 @@ import { equityVsRanges } from "../poker/equity";
 export type Personality = "rock" | "tag" | "lag" | "station" | "maniac";
 
 export const rivals: Record<Personality,{name:string;portrait:number;hint:string}> = {
-  rock:{name:"Шелл",portrait:1,hint:"Шелл редко повышает без сильной руки."},
-  tag:{name:"Сова",portrait:2,hint:"Сова тщательно выбирает руки."},
-  lag:{name:"Шарк",portrait:3,hint:"Шарк часто повышает ставки."},
-  station:{name:"Рик",portrait:4,hint:"Рик не любит сбрасывать карты."},
-  maniac:{name:"Фокс",portrait:5,hint:"Фокс способен блефовать."},
+  rock:{name:"Скала",portrait:1,hint:"Скала редко повышает без сильной руки."},
+  tag:{name:"Умник",portrait:2,hint:"Умник тщательно выбирает руки."},
+  lag:{name:"Искра",portrait:3,hint:"Искра часто повышает ставки."},
+  station:{name:"Клей",portrait:4,hint:"Клей редко сбрасывает карты."},
+  maniac:{name:"Вихрь",portrait:5,hint:"Вихрь часто блефует."},
 };
 
 export const botStyles: Record<Personality, string> = {
