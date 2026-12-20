@@ -1,54 +1,25 @@
+import {roomView,type RoomData,type SeatRecord} from "./roomView";
+import {addBot,freeSeat,sit} from "./seating";
+import {fillTable,SEAT_GRACE_MS} from "./quickTable";
+import {NEXT_HAND_DELAY_MS,TurnTimer} from "./turnTimer";
 import { WebSocket } from "ws";
 import type { Database } from "../database";
 import { restore, snapshot, type LeagueSnapshot } from "./leagueSnapshot";
 import { applyAction, GameState, legalActions, newHand, PlayerAction } from "../../../lib/game";
-import { botDecision, Personality, PROFILES, rivals } from "../../../lib/game/bots";
-import { shuffle } from "../../../lib/poker/cards";
+import {botDecision,PROFILES,rivals} from "../../../lib/game/bots";
 import { LEAGUE, advanceLeague, leagueView, leagueMessage, presence, boards, findDuel, type LeagueState } from "../../../lib/room/league";
 import {
   ClientMessage,
   MAX_SEATS,
-  redactGame,
   react,
-  RoomSeat,
-  RoomView,
   ServerMessage,
   START_STACK,
-  TURN_SECONDS,
 } from "../../../lib/room/protocol";
 
-
-interface SeatRecord extends RoomSeat {
-  stack: number;
-  /** Consecutive turns timed out; two in a row sits the player out. */
-  timeouts: number;
-}
-
-interface RoomData {
-  reactions?:Record<string,number>;
-  seats: (SeatRecord | null)[];
-  /** Secret player token → public seat id. Never sent to clients. */
-  tokens: Record<string, string>;
-  hostSeatId: string | null;
-  started: boolean;
-  game: GameState | null;
-  buttonSeatId: string | null;
-  handNumber: number;
-  turnDeadline: number | null;
-  nextHandAt: number | null;
-  /** history length when the current turn began, so a new turn gets a fresh deadline */
-  turnKey: string | null;
-}
-
-
-export interface Connection {
+interface Connection {
   socket: WebSocket;
   token: string;
 }
-
-const BOT_DELAY_MS = 900;
-const NEXT_HAND_DELAY_MS = 5000;
-const AWAY_ACT_DELAY_MS = 700;
 
 const emptyRoom = (): RoomData => ({
   seats: Array(MAX_SEATS).fill(null),
@@ -63,12 +34,11 @@ const emptyRoom = (): RoomData => ({
   turnKey: null,
 });
 
-const newId = () => crypto.randomUUID().slice(0, 8);
-
-
 export class PokerRoom {
   private room = emptyRoom();
   private league?: LeagueState;
+  private savedLeague?:string;
+  private savedDeadline?:number|null;
   private ranking?: ReturnType<typeof boards>;
   private clients = new Set<Connection>();
   private timer?: ReturnType<typeof setTimeout>;
@@ -77,6 +47,15 @@ export class PokerRoom {
   private pending = 0;
   private stopping = false;
   private counters=new Map<string,number>();
+  private reservations=new Set<string>();
+  private waiting=new Map<string,string>();
+  private clock=new TurnTimer();
+
+  get quick(){return this.name.startsWith("quick:");}
+  ready(){return this.queue;}
+  hasPlace(token:string){return !!this.room.tokens[token] || this.reservations.has(token);}
+  hasSpace(){return Object.keys(this.room.tokens).length+this.reservations.size<MAX_SEATS;}
+  reserve(token:string){if(!this.room.tokens[token]) this.reservations.add(token);}
 
   private increment(event:string) {
     this.counters.set(event,(this.counters.get(event)??0)+1);
@@ -146,7 +125,7 @@ export class PokerRoom {
     this.room = saved;
     for (const seat of saved.seats) {
       if(!seat) continue;
-      if(!seat.isBot) seat.connected=false;
+      if(!seat.isBot) {seat.connected=false;seat.auto=false;if(this.quick) seat.expires??=Date.now()+SEAT_GRACE_MS;}
       else if(seat.personality){
         const name=rivals[seat.personality].name;
         seat.name=name+(saved.seats.some(other=>other!==seat && other?.name===name)?" · Бот":"");
@@ -167,10 +146,11 @@ export class PokerRoom {
     const seat = this.seatByToken(token);
     if (seat) {
       seat.connected = true;
+      delete seat.expires;
       if (seat.away && !seat.timeouts) seat.away = false;
       await this.commitAsync();
     } else {
-      this.send(conn, {type:"state",view:this.viewFor(null)});
+      this.send(conn, {type:"state",view:roomView(this.room,this.name,this.quick,null)});
     }
   }
 
@@ -178,6 +158,8 @@ export class PokerRoom {
     if (!this.clients.delete(conn)) return;
     const { token } = conn;
     if ([...this.clients].some(client => client.token === token)) return;
+    this.reservations.delete(token);
+    this.waiting.delete(token);
     if (this.league) {
       presence(this.league, token, false, Date.now());
       return this.saveLeagueAsync(this.league);
@@ -185,6 +167,8 @@ export class PokerRoom {
     const seat = this.seatByToken(token);
     if (seat) {
       seat.connected = false;
+      if(this.quick) seat.expires=Date.now()+SEAT_GRACE_MS;
+      seat.auto=false;
       await this.commitAsync();
     }
   }
@@ -201,7 +185,7 @@ export class PokerRoom {
       try {
         const message=JSON.parse(raw);
         finalHand=leagueMessage(this.league,token,message,now);
-        if(message.type==="act" || message.type==="react") audience=findDuel(this.league,token)?.ids;
+        if(message.type==="act" || message.type==="react" || message.type==="auto" || message.type==="coach") audience=findDuel(this.league,token)?.ids;
         if(message.type==="follow") audience=[token];
       } catch {
         this.send(conn,{type:"error",message:"Действие недоступно. Проверьте очередь хода."});
@@ -230,7 +214,7 @@ export class PokerRoom {
     const me = this.seatByToken(token);
     const isHost = !!me && me.seatId === this.room.hostSeatId;
     const hostOnly = () => {
-      if (!isHost) throw new Error("Это может сделать только ведущий");
+      if (!isHost || this.quick) throw new Error("Это может сделать только ведущий");
     };
 
     switch (msg.type) {
@@ -242,26 +226,19 @@ export class PokerRoom {
         if (me) throw new Error("Вы уже за столом");
         const name = msg.name.trim().slice(0, 16);
         if (!name) throw new Error("Введите имя");
-        const idx = this.freeSeat(msg.seatIndex);
-        const seat: SeatRecord = {
-          seatId: newId(),
-          name,
-          isBot: false,
-          connected: true,
-          away: false,
-          leaving: false,
-          coached: true,
-          stack: START_STACK,
-          timeouts: 0,
-        };
-        this.room.seats[idx] = seat;
-        this.room.tokens[token] = seat.seatId;
-        if (!this.room.hostSeatId) this.room.hostSeatId = seat.seatId;
+        if(this.quick){
+          if(!this.reservations.has(token)) throw new Error("Откройте быстрый стол заново");
+          this.waiting.set(token,name);
+        }else sit(this.room,false,token,name,freeSeat(this.room,msg.seatIndex));
         break;
       }
       case "leave": {
+        this.waiting.delete(token);
+        this.reservations.delete(token);
         if (!me) return;
-        if (this.inHand(me.seatId)) {
+        if(this.quick && this.room.game && !this.room.game.handOver){
+          me.leaving=true;
+        }else if (this.inHand(me.seatId)) {
           me.leaving = true;
           this.foldIfToAct(me.seatId);
         } else this.removeSeat(me.seatId);
@@ -279,23 +256,7 @@ export class PokerRoom {
         break;
       case "addBot": {
         hostOnly();
-        const idx = this.freeSeat(msg.seatIndex);
-        const used = new Set(this.room.seats.filter(Boolean).map((s) => s!.name));
-        const taken = new Set(this.room.seats.filter((s) => s?.isBot).map((s) => s!.personality));
-        const personality =
-          shuffle<Personality>(["rock", "tag", "lag", "station", "maniac"]).find((p) => !taken.has(p)) ?? "tag";
-        this.room.seats[idx] = {
-          seatId: newId(),
-          name: rivals[personality].name + (used.has(rivals[personality].name)?" · Бот":""),
-          isBot: true,
-          personality,
-          connected: true,
-          away: false,
-          leaving: false,
-          coached: false,
-          stack: START_STACK,
-          timeouts: 0,
-        };
+        addBot(this.room,msg.seatIndex);
         break;
       }
       case "removeBot":
@@ -310,13 +271,26 @@ export class PokerRoom {
         } else this.removeSeat(target.seatId);
         break;
       }
+      case "allowCoach":
+        hostOnly();
+        if(typeof msg.on!=="boolean") throw new Error("Неверная настройка");
+        this.room.allowCoach=msg.on;
+        if(!msg.on) for(const seat of this.room.seats) if(seat){seat.coached=false;seat.auto=false;}
+        break;
+      case "auto":
+        if(!me || typeof msg.on!=="boolean" || (msg.on && (!me.coached || this.room.allowCoach===false))) throw new Error("Автоход недоступен");
+        me.auto=msg.on;
+        break;
       case "coach":
         if (!me) throw new Error("Сначала займите место");
         if (typeof msg.on !== "boolean") throw new Error("Неверная настройка");
+        if(msg.on && this.room.allowCoach===false) throw new Error("Ведущий отключил помощь");
         me.coached = msg.on;
+        if(!msg.on) me.auto=false;
         break;
       case "act": {
         if (!me) throw new Error("Сначала займите место");
+        if(msg.automatic && !me.auto) throw new Error("Автоход отключён");
         const g = this.room.game;
         if (!g || g.handOver) throw new Error("Дождитесь следующей раздачи");
         if (g.players[g.toAct]?.id !== me.seatId) throw new Error("Сейчас ход соперника");
@@ -357,6 +331,7 @@ export class PokerRoom {
   }
 
   private dealHand() {
+    if(this.quick) fillTable(this.room,this.waiting,this.reservations,true);
     this.room.reactions={};
     const eligible = this.room.seats
       .map((s, i) => ({ s, i }))
@@ -386,39 +361,6 @@ export class PokerRoom {
     if (this.room.game.handOver) this.endHand();
   }
 
-  // ---------- timing ----------
-
-  /** Work out what should happen next and when, and schedule a single alarm for it. */
-  private scheduleNext(now = Date.now()): number | null {
-    const r = this.room;
-    const g = r.game;
-    if (g && !g.handOver) {
-      const actor = g.players[g.toAct];
-      const seat = this.seatById(actor.id)!;
-      const key = `${g.handNumber}:${g.history.length}`;
-      if (seat.isBot) {
-        r.turnDeadline = null;
-        if (r.turnKey === key && this.deadline !== null) return this.deadline;
-        r.turnKey = key;
-        return now + BOT_DELAY_MS;
-      }
-      if (r.turnKey !== key) {
-        r.turnKey = key;
-        const quick = seat.away || seat.leaving || !seat.connected;
-        r.turnDeadline = now + (quick && !seat.connected ? TURN_SECONDS * 500 : quick ? AWAY_ACT_DELAY_MS : TURN_SECONDS * 1000);
-      }
-      return r.turnDeadline;
-    }
-    r.turnDeadline = null;
-    if (!r.started) return null;
-    if (r.nextHandAt === null) {
-      const ready = r.seats.filter((s) => s && !s.away && (s.isBot || s.connected)).length >= 2;
-      if (ready && r.seats.some(seat => seat && !seat.isBot && seat.connected && !seat.away)) r.nextHandAt = now + (g ? NEXT_HAND_DELAY_MS : 1000);
-    }
-    return r.nextHandAt;
-  }
-
-
   private async alarmAsync() {
     if(this.league) return this.saveLeagueAsync(this.league);
     const r = this.room;
@@ -427,7 +369,7 @@ export class PokerRoom {
     if (g && !g.handOver) {
       const actor = g.players[g.toAct];
       const seat = this.seatById(actor.id)!;
-      if (seat.isBot) {
+      if (seat.isBot && this.clock.botAt<=now) {
         this.apply(botDecision(g, PROFILES[seat.personality!]));
       } else if (r.turnDeadline !== null && now >= r.turnDeadline - 50) {
         // Timed out: check if possible, otherwise fold. Two timeouts in a row sits them out.
@@ -450,7 +392,12 @@ export class PokerRoom {
     const due=[...state.matches.values()].some(match=>match.deadline<=Date.now());
     const deadline=advanceLeague(state,Date.now());
     const next = Number.isFinite(deadline) ? deadline : null;
-    await this.database.saveAsync(this.name, snapshot(state), next);
+    const encoded=JSON.stringify(snapshot(state));
+    if(encoded!==this.savedLeague || next!==this.savedDeadline){
+      await this.database.saveJsonAsync(this.name,encoded,next);
+      this.savedLeague=encoded;
+      this.savedDeadline=next;
+    }
     this.flushCounters();
     this.schedule(next);
     const connections = [...this.clients];
@@ -467,7 +414,19 @@ export class PokerRoom {
   }
 
   private async commitAsync() {
-    const at = this.scheduleNext();
+    let expiry=Infinity;
+    if(this.quick){
+      for(const seat of this.room.seats){
+        if(!seat?.expires) continue;
+        if(seat.expires>Date.now()){expiry=Math.min(expiry,seat.expires);continue;}
+        delete seat.expires;
+        if(this.inHand(seat.seatId)) seat.leaving=true;
+        else this.removeSeat(seat.seatId);
+      }
+      fillTable(this.room,this.waiting,this.reservations);
+    }
+    const due=Math.min(this.clock.scheduleNext(this.room,this.quick)??Infinity,expiry);
+    const at=Number.isFinite(due)?due:null;
     await this.database.saveAsync(this.name, this.room, at);
     this.flushCounters();
     this.schedule(at);
@@ -477,38 +436,8 @@ export class PokerRoom {
   private broadcastState() {
     for (const conn of this.clients) {
       const token = conn.token;
-      this.send(conn, { type: "state", view: this.viewFor(token ? this.room.tokens[token] ?? null : null) });
+      this.send(conn, { type: "state", view: {...roomView(this.room,this.name,this.quick,this.room.tokens[token]??null),waitingForSeat:this.waiting.has(token)} });
     }
-  }
-
-  private viewFor(seatId: string | null): RoomView {
-    const r = this.room;
-    return {
-      code: this.name,
-      reactions:r.reactions,
-      // Strip private bookkeeping (stack is shown via the game state)
-      seats: r.seats.map((s) =>
-        s
-          ? {
-              seatId: s.seatId,
-              name: s.name,
-              isBot: s.isBot,
-              personality: s.personality,
-              connected: s.connected,
-              away: s.away,
-              leaving: s.leaving,
-              coached: s.coached,
-            }
-          : null
-      ),
-      hostSeatId: r.hostSeatId,
-      started: r.started,
-      mySeatId: seatId,
-      game: r.game ? redactGame(r.game, seatId) : null,
-      turnDeadline: r.turnDeadline,
-      nextHandAt: r.nextHandAt,
-      serverNow: Date.now(),
-    };
   }
 
   private send(conn: Connection, msg: ServerMessage | ReturnType<typeof leagueView>) {
@@ -529,12 +458,6 @@ export class PokerRoom {
   private inHand(seatId: string) {
     const g = this.room.game;
     return !!g && !g.handOver && g.players.some((p) => p.id === seatId && !p.folded);
-  }
-  private freeSeat(preferred?: number) {
-    if (preferred !== undefined && Number.isInteger(preferred) && preferred >= 0 && preferred < MAX_SEATS && !this.room.seats[preferred]) return preferred;
-    const idx = this.room.seats.findIndex((s) => !s);
-    if (idx < 0) throw new Error("Все места заняты");
-    return idx;
   }
   private removeSeat(seatId: string) {
     const idx = this.room.seats.findIndex((s) => s?.seatId === seatId);

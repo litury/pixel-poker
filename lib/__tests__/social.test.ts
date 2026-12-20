@@ -67,7 +67,7 @@ it("expires invitations, prevents bypassing a block and hides social lists",()=>
   leagueMessage(state,"Ada",{type:"social",action:"block",id:second},now);
   expect(()=>leagueMessage(state,"Ben",{type:"social",action:"request",id:first},now)).toThrow();
   for(const name of ["Ada","Ben"]) leagueMessage(state,name,{type:"queue",name},now);
-  expect(state.waiting).toHaveLength(2);
+  expect(state.waiting.size).toBe(2);
   expect(leagueView(state,"Guest",3).social).toBeUndefined();
 });
 

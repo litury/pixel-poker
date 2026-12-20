@@ -23,7 +23,7 @@ export interface SocialView {
   rematchReady:boolean;
   hidden:boolean;
 }
-export function network(state:LeagueState,id:string){
+function network(state:LeagueState,id:string){
   let value=state.network.get(id);
   if(!value){
     value={contacts:[],pending:[],blocked:[],hidden:false,recent:[],form:[]};
@@ -102,7 +102,7 @@ export function socialAction(state:LeagueState,token:string,message:SocialMessag
     return;
   }
   if(peer.hidden || self.hidden || !state.connected.has(otherToken) || state.matches.has(other.id)
-    || state.waiting.includes(token) || state.waiting.includes(otherToken)) throw new Error("Игрок недоступен");
+    || state.waiting.has(token) || state.waiting.has(otherToken)) throw new Error("Игрок недоступен");
   if(message.action==="challenge" && (self.contacts.includes(other.id) || state.results.get(player.id)?.opponentId===other.id)){
     if((state.cooldown.get(player.id)??0)>now) throw new Error("Подождите");
     state.cooldown.set(player.id,now+15000);
@@ -127,7 +127,7 @@ export function socialView(state:LeagueState,user:Rank,byId:Map<string,Rank>,now
   let rematchReady=false;
   const available=[...state.connected].flatMap(token=>{
     const id=state.users.get(token)?.id;
-    if(!id || state.network.get(id)?.hidden || state.matches.has(id) || state.waiting.includes(token) || blocked(state,user.id,id)) return [];
+    if(!id || state.network.get(id)?.hidden || state.matches.has(id) || state.waiting.has(token) || blocked(state,user.id,id)) return [];
     if(id===rival && !self.hidden && !outgoing && !incoming.length && (state.cooldown.get(user.id)??0)<=now) rematchReady=true;
     return self.contacts.includes(id)?[id]:[];
   });

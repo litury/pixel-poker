@@ -11,6 +11,7 @@ export function playerToken(): string {
   try {
     let t = localStorage.getItem(TOKEN_KEY);
     if (!t) {
+      localStorage.removeItem("pixel-archive-owner");
       t = crypto.randomUUID() + crypto.randomUUID();
       localStorage.setItem(TOKEN_KEY, t);
     }

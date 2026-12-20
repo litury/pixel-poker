@@ -10,14 +10,39 @@ function pair(){
 }
 
 describe("league",()=>{
+  it("не смешивает учебную очередь с рейтингом и сохраняет реванш для новичков",()=>{
+    const state=newLeague();
+    for(const name of ["Ada","Ben","Cat"]){
+      presence(state,name,true,0);
+      leagueMessage(state,name,{type:"queue",name,practice:name!=="Ben"},1);
+    }
+    expect([...state.waiting]).toEqual([["Ben","ranked"]]);
+    expect(findDuel(state,"Ada")?.friendly).toBe(true);
+    expect(leagueView(state,"Cat",3).table?.seats.filter(seat=>seat?.coached)).toHaveLength(2);
+    leagueMessage(state,"Cat",{type:"leave"},2);
+    expect(state.users.get("Cat")).toMatchObject({rating:1000,games:0});
+    expect(leagueView(state,"Ada",3).social?.recent[0].name).toBe("Cat");
+    expect(standings(state)).toHaveLength(0);
+    leagueMessage(state,"Cat",{type:"queue",name:"Cat",practice:true},3);
+    presence(state,"Cat",false,4);
+    expect(state.waiting.has("Cat")).toBe(false);
+    leagueMessage(state,"Ada",{type:"queue",name:"Ada"},5);
+    expect(findDuel(state,"Ada")?.friendly).toBe(false);
+  });
   it("разрешает персональные подсказки только в дружеской дуэли",()=>{
     const state=pair();
     const coached=()=>leagueView(state,"Ada",2,boards(state,"2026-01")).table!.seats.flatMap(seat=>seat?[seat.coached]:[]);
     expect(coached()).toEqual([false,false]);
     expect(()=>leagueMessage(state,"Ada",{type:"coach",on:true},1)).toThrow();
+    expect(()=>leagueMessage(state,"Ada",{type:"auto",on:true},1)).toThrow();
     findDuel(state,"Ada")!.friendly=true;
+    leagueMessage(state,"Ada",{type:"auto",on:true},1);
+    const visible=()=>leagueView(state,"Ben",2,boards(state,"2026-01")).table!.seats.find(seat=>seat?.name==="Ada")?.auto;
+    expect(visible()).toBe(true);
     expect(coached()).toEqual([true,true]);
     leagueMessage(state,"Ada",{type:"coach",on:false},2);
+    expect(visible()).toBe(false);
+    expect(()=>leagueMessage(state,"Ada",{type:"auto",on:true},3)).toThrow();
     expect(coached().sort()).toEqual([false,true]);
   });
   it("отмена поиска не сдаёт уже начавшуюся дуэль",()=>{
@@ -27,7 +52,7 @@ describe("league",()=>{
     expect(state.users.get("Ada")?.rating).toBe(1000);
     leagueMessage(state,"Cat",{type:"queue",name:"Cat"},2);
     leagueMessage(state,"Cat",{type:"cancelQueue"},3);
-    expect(state.waiting).toEqual([]);
+    expect(state.waiting.size).toBe(0);
   });
   it("keeps friends private and rolls the season without resetting Elo",()=>{
     const state=pair();
@@ -110,6 +135,6 @@ describe("league",()=>{
     let practice=emptyPractice;
     for(let index=0;index<10;index++) practice=updatePractice(practice,5);
     expect(practice.best).toBe(50);
-    expect(updatePractice(practice,-1)).toEqual({best:50,hands:1,net:-1,completed:1});
+    expect(updatePractice({...practice,decisions:12,accurate:8,xp:70},-1)).toEqual({...emptyPractice,best:50,hands:1,net:-1,completed:1});
   });
 });

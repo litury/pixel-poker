@@ -75,6 +75,12 @@ test("возврат в комнату и лигу после перезапус
     const host = await connectAsync(PORT, code, first);
     await host.waitAsync(packet => packet.type === "state");
     host.send({type:"sit", name:"Ada"});
+    host.send({type:"auto",on:true});
+    await host.waitAsync(packet=>packet.type==="state" && !!packet.view.seats[0]?.auto);
+    host.send({type:"allowCoach",on:false});
+    await host.waitAsync(packet=>packet.type==="state" && packet.view.allowCoach===false && !packet.view.seats[0]?.auto);
+    host.send({type:"coach",on:true});
+    await host.waitAsync(packet=>packet.type==="error");
     host.send({type:"addBot"});
     host.send({type:"start"});
     const before = await host.waitAsync(packet => packet.type === "state" && !!packet.view.game);
@@ -114,6 +120,23 @@ test("возврат в комнату и лигу после перезапус
     assert.ok(final.type === "league");
     assert.equal(final.me?.rating,1016);
     assert.equal(final.me?.games,1);
+    const guests=await Promise.all(Array.from({length:7},()=>connectAsync(PORT,"QUICK-PLAY")));
+    for(const [index,guest] of guests.entries()){
+      await guest.waitAsync(packet=>packet.type==="state" && !!packet.view.quick);
+      guest.send({type:"sit",name:"Guest"+index});
+    }
+    const tables=await Promise.all(guests.map(guest=>guest.waitAsync(packet=>packet.type==="state" && !!packet.view.game)));
+    const people=tables.map(packet=>packet.type==="state"?packet.view.seats.filter(seat=>seat && !seat.isBot).length:0);
+    assert.deepEqual(people.sort(),[1,6,6,6,6,6,6]);
+    for(const packet of tables){
+      assert.ok(packet.type==="state" && packet.view.game);
+      assert.equal(packet.view.hostSeatId,null);
+      assert.equal(packet.view.game.players.length,6);
+      assert.equal(packet.view.game.deck.length,0);
+    }
+    guests[0].send({type:"allowCoach",on:false});
+    await guests[0].waitAsync(packet=>packet.type==="error");
+    for(const guest of guests) guest.socket.close();
     const counts=await totals();
     for(const event of ["visit","match_start","match_end"]){
       assert.equal(counts[event],(baseline[event]??0)+1,event);

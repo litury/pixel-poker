@@ -57,16 +57,27 @@ async function mainAsync() {
     }
     return room;
   }
+  function quickTable(token:string){
+    const tables=[...rooms.values()].filter(room=>room.quick);
+    let target=tables.find(room=>room.hasPlace(token)) ?? tables.find(room=>room.hasSpace());
+    if(!target){
+      let index=1;
+      while(rooms.has("quick:"+index)) index++;
+      target=getRoom("quick:"+index);
+    }
+    target.reserve(token);
+    return target;
+  }
   server.on("upgrade", (request, socket, head) => {
     socket.on("error", () => socket.destroy());
     if (stopping || !origins.has(request.headers.origin ?? "")) return socket.destroy();
     const url = new URL("http://localhost" + request.url);
-    const code = url.pathname.match(/^\/ws\/([A-Z0-9]{5}|ranked-v1)$/)?.[1];
+    const code = url.pathname.match(/^\/ws\/([A-Z0-9]{5}|ranked-v1|QUICK-PLAY)$/)?.[1];
     if (!code) return socket.destroy();
     const token = tickets.consume(url.searchParams.get("ticket") ?? "", code);
     if (!token) return socket.destroy();
     sockets.handleUpgrade(request, socket, head, client => {
-      const room = getRoom(code);
+      const room = code==="QUICK-PLAY"?quickTable(token):getRoom(code);
       const connection = {token, socket:client};
       alive.add(client);
       client.on("pong", () => alive.add(client));
@@ -109,6 +120,7 @@ async function mainAsync() {
     void shutdownAsync();
   }
   for (const code of await database.activeAsync()) getRoom(code);
+  await Promise.all([...rooms.values()].map(room=>room.ready()));
   process.once("SIGTERM", shutdownAsync);
   process.once("SIGINT", shutdownAsync);
   server.on("error", fail);

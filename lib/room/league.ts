@@ -5,8 +5,16 @@ import { MAX_SEATS, react, redactGame, START_STACK, TURN_SECONDS, type RoomView 
 
 export const LEAGUE = "ranked-v1";
 export const ROUNDS = 6;
+export const levels=[1030,1120,1250,1400] as const;
+const divisions=["Бронза","Серебро","Золото","Алмаз","Легенда"] as const;
+export function rankProgress(rating:number){
+  const next=levels.find(level=>level>rating);
+  const floor=next?levels[levels.indexOf(next)-1]??1000:levels[levels.length-1];
+  return {next,floor};
+}
 export function division(rating:number){
-  return rating>=1400?"Легенда":rating>=1250?"Алмаз":rating>=1120?"Золото":rating>=1030?"Серебро":"Бронза";
+  const index=levels.findIndex(level=>rating<level);
+  return divisions[index<0?levels.length:index];
 }
 const turnMs = TURN_SECONDS * 1000;
 const graceMs = 45000;
@@ -36,6 +44,7 @@ interface Outcome {
 }
 
 interface Duel {
+  auto?:Record<string,boolean>;
   coaching?: Record<string,boolean>;
   reactions?:Record<string,number>;
   friendly?:boolean;
@@ -54,13 +63,13 @@ export interface LeagueState {
   revision?:number;
   follows?:Map<string,string[]>;
   users: Map<string, Rank>;
-  waiting: string[];
+  waiting: Map<string,"ranked" | "practice">;
   matches: Map<string, Duel>;
   results: Map<string, Outcome>;
 }
 
 export function newLeague(): LeagueState {
-  return { users: new Map(), waiting: [], matches: new Map(), results: new Map(),network:new Map(),connected:new Set(),invites:new Map(),cooldown:new Map() };
+  return { users: new Map(), waiting:new Map(), matches: new Map(), results: new Map(),network:new Map(),connected:new Set(),invites:new Map(),cooldown:new Map() };
 }
 
 export interface LeagueView {
@@ -81,13 +90,14 @@ export interface LeagueView {
 
 export type LeagueMessage =
   | {type:"coach";on:boolean}
+  | {type:"auto";on:boolean}
   | {type:"react";hand:number;face:number}
   | SocialMessage
   | {type:"follow";id:string;enabled:boolean}
-  | {type:"queue"; name:string;avatar?:number}
+  | {type:"queue"; name:string;avatar?:number;practice?:boolean}
   | {type:"cancelQueue"}
   | {type:"leave"}
-  | {type:"act"; action:PlayerAction; hand:number; step:number};
+  | {type:"act"; action:PlayerAction; hand:number; step:number;automatic?:boolean};
 
 export function findDuel(state:LeagueState, token:string) {
   const id = state.users.get(token)?.id;
@@ -145,9 +155,16 @@ function startMatch(state:LeagueState,ids:string[],now:number,friendly:boolean){
 
 export function leagueMessage(state:LeagueState,token:string,message:LeagueMessage,now:number) {
   const duel = findDuel(state,token);
+  if(message.type==="auto" && duel?.friendly && typeof message.on==="boolean"){
+    const id=state.users.get(token)!.id;
+    if(message.on && duel.coaching?.[id]===false) throw new Error("Включите тренера");
+    (duel.auto??={})[id]=message.on;
+    return;
+  }
   if(message.type==="coach" && duel?.friendly && typeof message.on==="boolean"){
     const coaching=duel.coaching??={};
     coaching[state.users.get(token)!.id]=message.on;
+    if(!message.on && duel.auto) delete duel.auto[state.users.get(token)!.id];
     return;
   }
   if(message.type==="react" && duel){
@@ -172,15 +189,15 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     return;
   }
   if(message.type==="cancelQueue" || message.type==="leave") {
-    state.waiting = state.waiting.filter(entry=>entry!==token);
+    state.waiting.delete(token);
     if(duel && message.type==="leave") finish(state,duel,Number(duel.ids[1]===token),"quit",now);
     return;
   }
-  if(message.type==="queue" && !duel && !state.waiting.includes(token)) {
+  if(message.type==="queue" && !duel && !state.waiting.has(token)) {
     const name=message.name.trim().slice(0,16);
     if(!name) throw new Error("Укажите имя");
     const player=state.users.get(token) ?? {id:crypto.randomUUID(),rating:1000,games:0,wins:0,name};
-    if(player.name!==name) state.revision=(state.revision??0)+1;
+    if(!state.users.has(token) || player.name!==name) state.revision=(state.revision??0)+1;
     if(typeof message.avatar==="number" && Number.isInteger(message.avatar) && message.avatar>=0 && message.avatar<6 && player.avatar!==message.avatar){
       player.avatar=message.avatar;
       state.revision=(state.revision??0)+1;
@@ -189,16 +206,19 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     state.users.set(token,player);
     state.results.delete(player.id);
     clearChallenges(state,player.id);
-    const rival=state.waiting.find(entry=>!blocked(state,player.id,state.users.get(entry)!.id));
-    if(!rival) {
-      state.waiting.push(token);
+    const practice=message.practice===true;
+    const mode=practice?"practice":"ranked";
+    for(const [rival,queuedMode] of state.waiting){
+      if(mode!==queuedMode || blocked(state,player.id,state.users.get(rival)!.id)) continue;
+      state.waiting.delete(rival);
+      startMatch(state,[rival,token],now,practice);
       return;
     }
-    state.waiting.splice(state.waiting.indexOf(rival),1);
-    startMatch(state,[rival,token],now,false);
+    state.waiting.set(token,mode);
     return;
   }
   if(!duel || message.type!=="act") throw new Error("Действие недоступно в лиге");
+  if(message.automatic && (!duel.friendly || !duel.auto?.[state.users.get(token)!.id])) throw new Error("Автоход недоступен");
   const {game}=duel;
   const {action}=message;
   if(game.handOver || now>=duel.deadline || game.players[game.toAct]?.id!==state.users.get(token)?.id ||
@@ -215,11 +235,14 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
 export function presence(state:LeagueState,token:string,connected:boolean,now:number) {
   if(connected) state.connected.add(token);
   else state.connected.delete(token);
-  if(!connected) state.waiting=state.waiting.filter(entry=>entry!==token);
+  if(!connected){
+    state.waiting.delete(token);
+  }
   const duel=findDuel(state,token);
   const player=state.users.get(token);
   if(!connected && player) clearChallenges(state,player.id);
   if(!duel || !player) return;
+  if(!connected && duel.auto) delete duel.auto[player.id];
   if(connected) delete duel.offline[player.id];
   else if(!duel.offline[player.id]) {
     duel.offline[player.id]=now+graceMs;
@@ -267,13 +290,15 @@ export function boards(state:LeagueState,month=new Date().toISOString().slice(0,
   const season=ranking.filter(entry=>entry.month===month)
     .sort((left,right)=>(right.points??0)-(left.points??0)).slice(0,50)
     .map((entry,index)=>({...entry,place:index+1}));
-  return {month,revision:state.revision,season,top:ranking.slice(0,50),byId:new Map(ranking.map(entry=>[entry.id,entry]))};
+  const byId=new Map<string,Rank>(ranking.map(entry=>[entry.id,entry]));
+  for(const player of state.users.values()) if(!player.games) byId.set(player.id,player);
+  return {month,revision:state.revision,season,top:ranking.slice(0,50),byId};
 }
 
 export function leagueView(state:LeagueState,token:string,online:number,ranking=boards(state),finalHand?:GameState):LeagueView {
   const user=state.users.get(token);
   const duel=findDuel(state,token);
-  const view:LeagueView={type:"league",online,waiting:state.waiting.includes(token),
+  const view:LeagueView={type:"league",online,waiting:state.waiting.has(token),friendly:state.waiting.get(token)==="practice",
     me:user && (ranking.byId.get(user.id)??user),top:duel?[]:ranking.top,result:user&&state.results.get(user.id)};
   if(!duel){
     if(user && finalHand?.handOver && finalHand.players.some(player=>player.id===user.id)){
@@ -291,7 +316,7 @@ export function leagueView(state:LeagueState,token:string,online:number,ranking=
     const seats:RoomView["seats"]=Array(MAX_SEATS).fill(null);
     game.players.forEach((player,index)=>{
       const coached=!!duel.friendly && (duel.coaching?.[player.id]??true);
-      seats[index*3]={name:player.name,seatId:player.id,isBot:false,connected:!duel.offline[player.id],away:false,leaving:false,coached};
+      seats[index*3]={name:player.name,seatId:player.id,isBot:false,connected:!duel.offline[player.id],away:false,leaving:false,coached,auto:coached && !!duel.auto?.[player.id]};
     });
     view.table={reactions:duel.reactions,code:"Лига",seats,mySeatId:user.id,hostSeatId:null,started:true,game:redactGame(game,user.id),
       turnDeadline:game.handOver?null:duel.deadline,nextHandAt:game.handOver?duel.deadline:null,serverNow:Date.now()};

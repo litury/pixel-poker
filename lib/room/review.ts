@@ -1,6 +1,6 @@
 import type {GameState} from "../game";
 
-export const actions=["sb","bb","fold","check","call","bet","raise","allin"];
+const actions=["sb","bb","fold","check","call","bet","raise","allin"];
 export const streets=["preflop","flop","turn","river"] as const;
 export interface Review {board:number[];moves:number[][]}
 export function publicReview(game:GameState):Review{

@@ -5,7 +5,7 @@ export const MAX_SEATS = 6;
 export const START_STACK = 200;
 export const TURN_SECONDS = 30;
 /** Placeholder for a card the viewer isn't allowed to see. */
-export const HIDDEN_CARD = -1;
+const HIDDEN_CARD = -1;
 
 export interface RoomSeat {
   /** Public seat id, also used as the engine player id. Never a secret. */
@@ -20,9 +20,13 @@ export interface RoomSeat {
   leaving: boolean;
   /** Shows everyone that this player is getting Jev coaching. */
   coached: boolean;
+  auto?: boolean;
 }
 
 export interface RoomView {
+  quick?:boolean;
+  waitingForSeat?:boolean;
+  allowCoach?:boolean;
   reactions?:Record<string,number>;
   code: string;
   /** Fixed-size array of seat slots; null = empty. */
@@ -45,7 +49,9 @@ export type ClientMessage =
   | { type: "leave" }
   | { type: "back" }
   | { type: "start" }
-  | { type: "act"; action: PlayerAction; hand: number; step: number }
+  | { type: "act"; action: PlayerAction; hand: number; step: number; automatic?:boolean }
+  | {type:"auto";on:boolean}
+  | {type:"allowCoach";on:boolean}
   | { type: "addBot"; seatIndex?: number }
   | { type: "removeBot"; seatId: string }
   | { type: "kick"; seatId: string }

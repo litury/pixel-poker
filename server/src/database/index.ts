@@ -75,9 +75,12 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
       return result.rows[0]?.state;
     },
     async saveAsync(_code: string, _state: unknown, _deadline: number | null) {
+      await this.saveJsonAsync(_code,JSON.stringify(_state),_deadline);
+    },
+    async saveJsonAsync(_code:string, json:string, _deadline:number|null) {
       await pool.query(`INSERT INTO poker_rooms(code,state,deadline) VALUES($1,$2,$3)
         ON CONFLICT(code) DO UPDATE SET state=excluded.state,deadline=excluded.deadline,updated_at=now()`,
-        [_code, JSON.stringify(_state), _deadline]);
+        [_code, json, _deadline]);
     },
     async closeAsync() {
       lock.release(true);
