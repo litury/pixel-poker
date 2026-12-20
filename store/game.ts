@@ -308,7 +308,7 @@ export const useGame = create<Store>((set, get) => {
     advice: null,
     decisions: [],
     history: [],
-    botDelayMs: 900,
+    botDelayMs: 440,
     manualPause:false,
     suspended:false,
     setTempo(delay){
@@ -343,7 +343,7 @@ export const useGame = create<Store>((set, get) => {
     },
     async initAsync() {
       try{
-        const delay=Number(localStorage.getItem("pixel-tempo")??900);
+        const delay=Number(localStorage.getItem("pixel-tempo")??440);
         if([0,440,900,1550].includes(delay)) set({botDelayMs:delay});
       }catch{}
       set({practice:readPractice(),avatar:readProfile().avatar});

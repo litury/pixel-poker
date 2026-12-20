@@ -8,6 +8,7 @@
   --color-ink: #171532;
 }
 :root {
+  --copy:"Exo 2",sans-serif;
   --tap:44px;
   --control:48px;
   --panel-radius:9px;

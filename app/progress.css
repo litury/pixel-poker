@@ -22,6 +22,24 @@
 .progress-rows>div {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff20}
 .progress-rows dt {font-size:14px;color:#d6d8ec}
 .progress-rows dd {font-variant-numeric:tabular-nums;color:var(--paper)}
+.progress-rows dt small {display:block;color:#bfc7de}
+.rank-filters {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+.rank-filters .follow {display:grid;place-items:center;background:#11142e;border-radius:8px;color:#bfc7de}
+.rank-filters .follow[aria-pressed=true] {color:var(--gold)}
+.rank-rows table {table-layout:fixed;font-variant-numeric:tabular-nums}
+.rank-rows th:first-child {width:12%}
+.rank-rows th:last-child {width:50px}
+.rank-rows table:not(:has(.follow)) :is(th,td):last-child {display:none}
+.rank-rows table:not(:has(.follow)) :is(th,td):nth-child(4) {width:30%}
+.profile-id+.progress-strip {margin:0}
+.rank-rows :is(th,td):is(:nth-child(3),:nth-child(4)) {width:20%;text-align:right}
+.rank-rows :is(.rank-name,td>b) {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-rows .compact-record {font-size:12px}
+@media (max-width:440px) {
+  .rank-rows :is(th,td):nth-child(4) {width:27%}
+  .rank-rows td .compact-record {margin:-8px 0 6px;pointer-events:none}
+  .rank-rows td b+.compact-record {margin:3px 0}
+}
 @media (max-height:520px) and (orientation:landscape) {
   .progress-strip {margin:0;font-size:13px}
   .progress-strip>* {padding:0 8px}

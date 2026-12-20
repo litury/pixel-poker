@@ -9,6 +9,7 @@ import {Alternatives,DecisionMetrics,Exercise} from "./ReviewTools";
 import {Playback} from "./Playback";
 import {combinationOf} from "./feedback";
 import {coachStatus} from "@/lib/coach/status";
+import {plusRequest} from "@/components/plusClient";
 import {clearArchive,readArchive,type HandRecord} from "@/lib/training/archive";
 
 const grades={Best:"Точно",Good:"Хорошо",Questionable:"Спорно",Mistake:"Проверить"};
@@ -18,23 +19,35 @@ const missed=(record:DecisionRecord)=>record.grade==="Mistake" || record.grade==
 
 function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(records:DecisionRecord[])=>void}){
   const [available,enable]=useState(false);
+  const [access,setAccess]=useState<"demo"|"plus"|"owner">("owner");
   const [pending,wait]=useState(false);
   const [review,show]=useState("");
   const [error,warn]=useState("");
   useEffect(()=>{
-    void coachStatus().then(data=>enable(data.review));
+    void plusRequest({action:"status"}).then(status=>{
+      if(!status.until || !status.reviews) return;
+      setAccess(status.sandbox?"demo":"plus");
+      enable(true);
+    }).catch(()=>{}).finally(()=>void coachStatus().then(data=>{if(data.review) enable(true);}));
   },[]);
   const mistakes=decisions.filter(missed);
   const accurate=decisions.length-mistakes.length;
+  const recent=decisions.slice(-12);
+  const priority=recent.findLast(move=>move.grade==="Mistake")??recent.findLast(missed);
   async function ask(){
     wait(true);
     warn("");
     try {
-      const response=await fetch("/api/review",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(decisions.slice(-12).map(({street,chosen,coachChoice,equity,potOdds})=>({street,chosen,coachChoice,equity,potOdds})))});
+      const sample=decisions.slice(-12).map(({street,chosen,coachChoice,equity,potOdds})=>({street,chosen,coachChoice,equity,potOdds}));
+      if(access!=="owner"){
+        const result=await plusRequest<{text:string}>({action:"review",decisions:sample});
+        show(result.text);
+        return;
+      }
+      const response=await fetch("/api/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(sample)});
       if(!response.ok) throw new Error();
       show((await response.json()).text);
-    }catch{warn("Разбор недоступен. Повторите через минуту.");}
+    }catch(error){warn(error instanceof Error && error.message==="429"?"Лимит разборов исчерпан. Обновится в 00:00 UTC.":"Разбор недоступен. Повторите через минуту.");}
     finally{wait(false);}
   }
   if(!decisions.length) return <p className="history-empty">Здесь появятся ходы с оценкой тренера.</p>;
@@ -43,6 +56,14 @@ function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(rec
       <strong>Удачные ходы</strong><b>{accurate}/{decisions.length}</b>
       <progress aria-label="Удачные ходы" value={accurate} max={decisions.length}/>
     </div>
+    <section className="session-focus">
+      <h3>Последние решения · {recent.length}</h3>
+      {priority?<><p>{streets[priority.street as keyof typeof streets]} · {priority.position} · Банк {priority.pot}</p>
+        <p>Вы: {actionTitle(priority.chosenLabel)} · Тренер: {actionTitle(priority.coachLabel)}</p>
+        {priority.reason && <p>{priority.reason}</p>}
+        <button className="small-link" onClick={()=>start([priority])}>Повторить этот ход <Icon name="arrow"/></button>
+      </>:<p>В последних решениях тренер не нашёл спорных ходов.</p>}
+    </section>
     {!!mistakes.length && <section><h3>Стоит повторить</h3>
       {Object.entries(streets).map(([street,label])=>{
         const group=mistakes.filter(record=>record.street===street);
@@ -52,7 +73,7 @@ function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(rec
       })}
     </section>}
     <button className="key gold" onClick={()=>start(decisions.slice().reverse())}>Проверить себя</button>
-    {review?<p>{review}</p>:available && <button className="key" disabled={pending} onClick={ask}>{pending?"Разбираю…":"Разбор DeepSeek"}</button>}
+    {review?<p>{review}</p>:available && <button className="key" disabled={pending} onClick={ask}>{pending?"Разбираю…":access==="demo"?"Тестовый разбор":"Разбор DeepSeek"}</button>}
     {error && <small>{error}</small>}
   </>;
 }

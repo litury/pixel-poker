@@ -20,6 +20,7 @@
     "load:local": "node --import tsx server/tests/load.ts"
   },
   "dependencies": {
+    "@fontsource/exo-2": "^5.3.1",
     "@fontsource/press-start-2p": "^5.3.1",
     "@fontsource/russo-one": "^5.3.1",
     "@typesafe-ai/sdk": "^0.6.0",

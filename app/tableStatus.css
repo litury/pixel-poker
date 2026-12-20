@@ -3,12 +3,12 @@
 .turn-meter.last {color:#ff826e}
 .turn-meter i {display:block;position:relative;height:100%;background:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 8px);transition:width .15s linear}
 .turn-meter i:not([hidden])::after {content:"";position:absolute;right:-5px;bottom:-3px;width:11px;height:11px;background:url(/pixel/ember.webp) center/contain;image-rendering:pixelated;animation:tick-flare .65s steps(3) infinite alternate}
-.turn-meter b {position:absolute;right:-20px;bottom:-3px;background:#28162d;color:#ffaf98;font:11px/1 "Russo One";padding:2px 4px;border:1px solid currentColor;border-radius:4px}
+.turn-meter b {position:absolute;left:calc(100% + 13px);bottom:-3px;background:#191932;color:inherit;font:11px/1 "Russo One";padding:2px 4px;border:1px solid currentColor;border-radius:4px;white-space:nowrap}
 @keyframes tick-flare {to{scale:.68;opacity:.72}}
 .ai-mark {width:18px;height:18px;color:var(--aqua);filter:drop-shadow(0 2px #0f1028)}
 .seat-tag .ai-mark {position:absolute;left:-4px;bottom:-4px;width:clamp(14px,2.1dvh,20px);height:auto}
 .seat-tag:has(.ai-mark) .turn-meter {left:clamp(21px,calc(2.1dvh + 7px),27px)}
-.seat-tag:has(.turn-meter b) .turn-meter {right:21px}
+:is(.seat4,.seat5) .turn-meter b {left:auto;right:calc(100% + 36px)}
 .seat.mine .seat-tag>.dealer {top:2px;right:1px;transform:translate(48%,0)}
 .ai-mark.ai-bot {color:#c4a4ff}
 .ai-mark.ai-auto {color:var(--gold)}

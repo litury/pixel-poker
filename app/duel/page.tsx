@@ -1,5 +1,5 @@
-import League from "../league/League";
+import {redirect} from "next/navigation";
 
-export default function PracticeDuel(){
-  return <League practice/>;
+export default function PreviousDuelPage(){
+  redirect("/league");
 }

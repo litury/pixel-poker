@@ -4,6 +4,12 @@
 .tempo-options .segments>span {display:none}
 .tempo-options .segments button[aria-pressed=true] {background:var(--gold);border-radius:5px}
 .move-feed {width:min(100%,950px);display:flex;position:relative;align-items:center;gap:6px;flex:none;z-index:5;height:36px}
+.game-shell .move-feed .table-back {display:none}
+@media (max-width:760px), (pointer:coarse) {
+  .game-shell:has(.move-feed) .toolbar .table-back {display:none}
+  .game-shell .move-feed .table-back {display:grid;place-items:center;flex:0 0 44px;min-width:44px;height:44px;min-height:44px;padding:0}
+  .game-shell .move-feed:has(.emote-keys) .recent span:not(:last-of-type) {display:none}
+}
 .tempo,.recent,.preselect {border:1px solid #736497;background:#14152deb;color:#fff4dc;border-radius:7px;box-shadow:0 2px #100f27}
 .tempo {min-width:44px;height:100%;font-size:18px;color:var(--gold)}
 .recent {flex:1;display:flex;align-items:center;justify-content:center;gap:16px;font-size:14px;min-width:0;height:100%;padding:0 12px}

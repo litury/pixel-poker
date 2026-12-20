@@ -6,7 +6,7 @@ const NEXT_HAND_MS=2600;
 const DECISION_MS=2350;
 const BOT_MS=700;
 
-export function useAutoPlay(connected:boolean,ranked:boolean,blocked:boolean){
+export function useAutoPlay(connected:boolean,blocked:boolean){
   const [game,heroId,room,kind,setAutoPlay,advice,mode,coachOn,suspended,manualPause,botDelayMs]=useGame(useShallow(state=>[
     state.game,state.heroId,state.room,state.kind,state.setAutoPlay,
     state.advice,state.mode,state.coachOn,state.suspended,state.manualPause,
@@ -23,7 +23,7 @@ export function useAutoPlay(connected:boolean,ranked:boolean,blocked:boolean){
     changeAuto(false);
   }
   const confirmed=room?.seats.find(seat=>seat?.seatId===heroId)?.auto;
-  const enabled=requested && !ranked && connected && (room?coachOn && !!confirmed:mode==="coach");
+  const enabled=requested && connected && (room?coachOn && !!confirmed:mode==="coach");
   const online=kind==="room";
   useEffect(()=>{
     if(!requested || !online) return;

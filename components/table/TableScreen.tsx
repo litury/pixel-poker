@@ -13,7 +13,7 @@ import {MoveFeed,TableOptions,TableSettings,useTableOptions} from "./parts/Table
 import {Coach} from "./parts/Coach";
 import {useAutoPlay} from "./useAutoPlay";
 import {useText} from "@/components/locale";
-import {signed} from "@/lib/room/progress";
+import {chips,signed} from "@/lib/room/progress";
 
 const Analysis = dynamic(()=>import("./parts/Analysis"));
 
@@ -32,8 +32,7 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
   const people=room?.quick?room.seats.filter(seat=>seat && !seat.isBot).length:0;
   const bots=room?.quick?room.seats.filter(seat=>seat?.isBot).length:0;
   const session=room?.session;
-  const ranked=!!league && !league.friendly;
-  const {enabled,setAuto}=useAutoPlay(connected,ranked,!!panel);
+  const {enabled,setAuto}=useAutoPlay(connected,!!panel);
   useEffect(()=>{
     if(kind!=="solo" || panel!=="history") return;
     const state=useGame.getState();
@@ -50,14 +49,35 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
   const turn=game && !game.handOver && game.players[game.toAct]?.id===heroId;
   const deadline=room?.turnDeadline??room?.nextHandAt;
   const clock=active && room && controls ? <span className="panel-clock">{t(turn?"Ваш ход":game?.handOver?"Далее":"Соперник")} {deadline && <Countdown deadline={deadline}/>}</span>:null;
+  let title:ReactNode="PIXEL POKER";
+  if(room?.wallet){
+    title=<span className="session-net" aria-label={en?"Balance":"Баланс"}><span className="chip"/> {chips(room.wallet.balance)}</span>;
+  }else if(session){
+    const label=session.lastAuto?t("Авто"):en?"Session":"Сессия";
+    title=<span className="session-net" key={session.hands}>{label} {signed(session.lastAuto?session.auto:session.manual)}</span>;
+  }
+  let subtitle=(room?.code??"…")+(game?" · №"+game.handNumber:"");
+  if(league){
+    const label=league.friendly?t("Без Elo"):t("Лига")+" · "+league.rating+" Elo";
+    subtitle=label+" · "+game?.handNumber+"/"+league.rounds;
+  }else if(kind==="solo"){
+    subtitle=enabled?(en?"Auto · no XP":"Авто · без XP"):t("Серия")+" "+progress+"/"+SERIES_LENGTH+" · "+signed(profit);
+  }else if(room?.quick){
+    subtitle=room.wallet?.bonus?(en?"Bonus +":"Начислено +")+room.wallet.bonus:
+      game?.bb===5?(en?"Table 2/5":"Стол 2/5"):
+      (en?"Players ":"Люди ")+people+(en?" · Bots ":" · Боты ")+bots;
+  }
+  const navigation=league
+    ?<button className="square table-back" aria-label={t("Сдаться")} onClick={()=>show("quit")}><Icon name="back"/></button>
+    :<Link href="/" className="square table-back" aria-label={t("В лобби")}><Icon name="back"/></Link>;
   return <TableOptions.Provider value={settings}><LivePanel.Provider value={clock}><main className="game-shell">
     <div className="lake-life" aria-hidden>
       <div className="lake-scene"><i className="dusk-cloud"/><i className="moon-path"/><i className="cabin"/></div>
       <i className="night-stars"/><i className="meteor"/><i className="firefly"/><i className="firefly"/>
     </div>
     <header className="toolbar">
-      {league?<button className="square" aria-label={t("Сдаться")} onClick={()=>show("quit")}><Icon name="back"/></button>:<Link href="/" className="square" aria-label={t("В лобби")}><Icon name="back"/></Link>}
-      <div className="table-title">{session?<span className="session-net" key={session.hands}>{session.lastAuto?t("Авто"):en?"Session":"Сессия"} {signed(session.lastAuto?session.auto:session.manual)}</span>:"PIXEL POKER"}<small className={room?.quick?"quick-count":undefined}>{league ? (league.friendly?t("Без Elo"):t("Лига")+" · "+league.rating+" Elo")+" · "+game?.handNumber+"/"+league.rounds : kind==="solo" ? enabled?(en?"Auto · no XP":"Авто · без XP"):t("Серия")+" "+progress+"/"+SERIES_LENGTH+" · "+(profit>0?"+":"")+profit : room?.quick?(en?"Players ":"Люди ")+people+(en?" · Bots ":" · Боты ")+bots:(room?.code??"…")+(game?" · №"+game.handNumber:"")}</small>
+      {navigation}
+      <div className="table-title">{title}<small className={room?.quick?"quick-count":undefined}>{subtitle}</small>
         {kind==="solo" && <span className="series-track"><span style={{width:progress*100/SERIES_LENGTH+"%"}}/></span>}
       </div>
       {management && active && <button className="square" onClick={()=>show("room")}>{t("Стол")}</button>}
@@ -67,7 +87,7 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
     </header>
     {!connected && <ConnectionIssue playing={!!active}/>}
     <PokerTable automatic={enabled}/>
-    <MoveFeed/>
+    <MoveFeed navigation={navigation}/>
     <div className={"console"+(active && controls && hero?" coached":"")}>
       {room?.seats.some(seat=>seat?.seatId===heroId && seat.away) && active ? <button className="key mint" onClick={()=>show("room")}>Вернуться к игре</button> :
         !enabled && kind==="solo" && done && game?.handOver ? <button className="series-end finish-series" onClick={()=>show("history")}>
@@ -76,7 +96,7 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
           <small>Рекорд {practice.best} · Разбор ›</small>
         </button> :
         !enabled && kind==="solo" && game?.handOver && reward ? <Link className="series-end" href="/profile">★ {reward} ›</Link> :
-        controls && hero && <Coach key={game?.handNumber} ranked={ranked} auto={enabled} setAuto={setAuto}/>}
+        controls && hero && <Coach key={game?.handNumber} auto={enabled} setAuto={setAuto}/>}
       {active && connected && !room?.waitingForSeat && <ActionBar auto={enabled} takeOver={()=>setAuto(false)}/>}
       {!active && management}
       {active && !room?.mySeatId && management && (room?.quick?

@@ -1,9 +1,8 @@
 "use client";
-import {useEffect,useState} from "react";
-import {loginProof} from "./platform";
+import {useState} from "react";
+import {useProgress} from "./useProgress";
 import {useText} from "./locale";
 import {Disclosure,Segments} from "./arcade";
-import {playerToken} from "@/lib/room/identity";
 import {playStyle,type Comparison,type Counts} from "@/lib/room/playStats";
 
 type Style=NonNullable<ReturnType<typeof playStyle>>;
@@ -21,35 +20,25 @@ function Badge({style}:{style:Style}){
   return <span className="play-style"><svg width="22" height="22" viewBox="0 0 12 12" aria-hidden><path fill="currentColor" fillRule="evenodd" d={path}/></svg>{en?english:label}</span>;
 }
 
-function useReport<Data,>(publicStyle?:string){
-  const [report,setReport]=useState<Data|null>();
-  useEffect(()=>{
-    const request=new AbortController();
-    async function load(){
-      try{
-        const response=await fetch("/api/progress",{method:"POST",signal:request.signal,headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({...loginProof(playerToken()),comparison:!publicStyle,publicStyle})});
-        if(!response.ok) throw new Error();
-        const data=await response.json();
-        if(!request.signal.aborted) setReport(data);
-      }catch{if(!request.signal.aborted) setReport(null);}
-    }
-    void load();
-    return ()=>request.abort();
-  },[publicStyle]);
-  return report;
-}
-
 export function PublicStyle({id}:{id:string}){
-  const report=useReport<{style?:Style}>(id);
-  return report?.style?<div className="public-style">Дуэли <Badge style={report.style}/></div>:null;
+  const {en}=useText();
+  const report=useProgress<{style?:Style;stats?:Counts & {mode:string}}>({publicStyle:id});
+  const stats=report?.stats;
+  return <Disclosure label={en?"Manual play":"Игра вручную"} icon="chart">
+    {stats?<>
+      <div className="public-style">{stats.mode==="quick"?(en?"Quick table":"Быстрый стол"):(en?"Duels":"Дуэли")} · {stats.hands} {report?.style && <Badge style={report.style}/>}</div>
+      <dl className="progress-rows">{metrics.map(([key,label,english])=><div key={key}>
+        <dt>{en?english:label}</dt><dd>{key==="wins" && stats.shows<10?stats.wins+"/"+stats.shows:rate(stats,key)}</dd>
+      </div>)}</dl>
+    </>:<p>{report===undefined?"…":report===null?(en?"Unavailable":"Недоступно"):(en?"Visible after 50 manual hands in one mode.":"Нужно 50 раздач вручную в одном режиме.")}</p>}
+  </Disclosure>;
 }
 
 const metrics=[
   ["folds","Пас до флопа","Preflop fold"],
   ["entries","Вход в банк","Voluntary entry"],
   ["raises","Рейз до флопа","Preflop raise"],
-  ["wins","Победы на вскрытии","Showdown wins"],
+  ["wins","Взяли банк или долю на вскрытии","Won or split at showdown"],
   ["steals","Победы без вскрытия","Uncontested wins"],
 ] as const;
 function rate(stats:Counts|null|undefined,key:typeof metrics[number][0]){
@@ -60,7 +49,7 @@ function rate(stats:Counts|null|undefined,key:typeof metrics[number][0]){
 
 function ComparisonTable(){
   const {en}=useText();
-  const data=useReport<Comparison[]>();
+  const data=useProgress<Comparison[]>({comparison:true});
   const [table,choose]=useState(0);
   const [control,select]=useState(0);
   const mode=table?"duel":"quick";
@@ -78,7 +67,9 @@ function ComparisonTable(){
         {metrics.map(([key,label,english])=><tr key={key}><td>{en?english:label}</td><td>{rate(row?.mine,key)}</td><td>{rate(row?.everyone,key)}</td></tr>)}
       </tbody></table>}
     {!control && !style && <p>{en?"Play 50 manual hands to reveal your style.":"Стиль появится после 50 раздач вручную."}</p>}
-    <p>{en?"Rates from 10 hands or showdowns. Global: 200 hands by 10 players. Bots and forced actions excluded.":"Проценты от 10 раздач или вскрытий. Для общего сравнения нужно 200 раздач и 10 игроков. Боты и вынужденные ходы не учитываются."}</p>
+    {row && <Disclosure label={en?"How it works":"Как считаем"} icon="info">
+      <p>{en?"Rates from 10 hands or showdowns. Global: 200 hands by 10 players. Bots and forced actions excluded.":"Проценты от 10 раздач или вскрытий. Для общего сравнения нужно 200 раздач и 10 игроков. Боты и вынужденные ходы не учитываются."}</p>
+    </Disclosure>}
   </div>;
 }
 

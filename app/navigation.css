@@ -1,0 +1,48 @@
+.menu-dock,.popup-return {display:none}
+.rank-heading,.rank-heading span,.rank-overview {display:flex;align-items:center;gap:8px}
+.rank-heading h1 {flex:1}
+.rank-heading span {font-size:13px;color:#cdd3e9}
+.rank-heading .square {min-width:44px;min-height:44px;color:var(--gold)}
+.rank-overview {
+  justify-content:space-between;background:#10142d;border-radius:8px;
+  padding:12px;flex-wrap:wrap;font-size:clamp(13px,3.8vw,17px);font-variant-numeric:tabular-nums
+}
+.rank-overview strong {margin-left:auto;font-size:1.12em}
+.rank-overview>span:last-child {color:#cdd3e9}
+.league .rank-rows .player-cell {position:relative}
+.rank-rows .player-cell .rank-name {width:100%}
+.player-cell .rank-name::after {content:"";position:absolute;inset:0}
+.rank-rows tr.mine {
+  position:sticky;top:max(4px,env(safe-area-inset-top));bottom:var(--dock-height,4px);
+  z-index:1;background:#171c3a;box-shadow:0 -1px #726f96,0 1px #726f96
+}
+@media (max-width:760px) {
+  .lab.league:has(.menu-dock) {
+    --dock-height:calc(80px + env(safe-area-inset-bottom));
+    padding-bottom:var(--dock-height)
+  }
+  html:has(.menu-dock) {scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  .lab.league .desktop-return,.lab.ranking-page .duel-nav {display:none}
+  .lab.league:not(.results-page) section.frame {margin-block:0}
+  .lab.league:not(.results-page) .duel-nav {justify-content:flex-end}
+  .lab.league .menu-dock {
+    position:fixed;inset:auto 0 0;z-index:5;display:flex;justify-content:center;gap:10px;
+    padding:12px max(14px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+    background:linear-gradient(transparent,#10112a 24%)
+  }
+  .menu-dock .key,.popup-return .key {
+    flex:1;max-width:275px;min-height:50px;padding:8px 4px;gap:6px;
+    font-size:clamp(13px,4vw,16px)
+  }
+  .menu-dock .key:only-child {max-width:560px}
+  .popup.menu-popup {inset-block:auto max(12px,env(safe-area-inset-bottom));scroll-padding-block:66px 80px}
+  .popup.menu-popup:has(.code-slots) {inset-block-start:auto}
+  .popup.menu-popup .popup-body {padding-bottom:0}
+  .menu-popup .popup-return {
+    position:sticky;bottom:0;display:flex;justify-content:center;z-index:2;
+    padding:6px 0 14px;background:#1a1c39
+  }
+  .menu-popup .popup-return .key {max-width:none;min-height:44px}
+  .rank-heading span {gap:4px;font-size:12px}
+  .rank-heading h1 {overflow-wrap:anywhere}
+}

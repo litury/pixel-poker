@@ -12,7 +12,7 @@
 .result-summary,.result-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .result-head {text-align:center;position:relative}
 .league .result-head h1 {font-size:clamp(28px,8vw,38px);text-transform:uppercase;text-shadow:0 4px #0e0e24;line-height:1.12}
-.result-head p,.result-actions small,.result-rating small {font:14px/1.35 system-ui,sans-serif;color:#d7d9ee}
+.result-head p,.result-actions small,.result-rating small {font:500 14px/1.35 var(--copy);color:#d7d9ee}
 .result-head p {margin-top:5px}
 .result-art {width:108px;height:108px;margin:-31px auto -28px;background:center right/1200% 100% no-repeat;image-rendering:pixelated;filter:drop-shadow(0 3px #11112c);pointer-events:none}
 [data-effect=victory] .result-art {background-image:url(/pixel/victory.webp)}

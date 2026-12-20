@@ -7,9 +7,11 @@ import { payout, pot, positionName } from "@/lib/game";
 import {bestFive,cashAt,collectAt,combinationOf,improvement} from "./feedback";
 import {ChipStack} from "./ChipStack";
 import {Counter} from "@/components/arcade/Counter";
-import {botStyles,rivals} from "@/lib/game/bots";
+import {rivals} from "@/lib/game/crew";
 import { useGame,type Replay } from "@/store/game";
-import { Avatar, Crown, PlayingCard } from "@/components/cards";
+import { Crown, PlayingCard } from "@/components/cards";
+import {SeatAvatar} from "./SeatAvatar";
+import {gamePlatform} from "@/lib/platform";
 import { Disclosure,Popup, useArcade } from "@/components/arcade";
 import {cue,foley,playVoice,stopVoice,setTension,accent} from "@/components/arcade/audio";
 import {clip} from "@/components/arcade/audio/coach";
@@ -115,7 +117,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
   const combination=combinationOf(cards);
   const rare=victory && stage==="showdown" && combination.level>=6;
   const mainWinner = game?.players.find(player=>player.id===game.results?.[0]?.winners[0]);
-  const outcome=hero?.folded && !split && mainWinner?playerName(mainWinner):
+  const outcome=hero?.folded && !split && mainWinner?playerName(mainWinner,room):
     t(hero?.folded?(split?"Делёж":"Пас"):shared?"Делёж":victory?"Победа":net<0?"Поражение":"Без потерь");
   const actorId=event?.playerId;
   const action=event?.type;
@@ -302,11 +304,10 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
     return null;
   }
   const detailMode=opponent && control(opponent.id,opponent.isHuman);
-  const style=room?room.seats.find(seat=>seat?.seatId===detail)?.personality:seats.find(seat=>seat.id===detail)?.personality;
+  const detailSeat=room?.seats.find(seat=>seat?.seatId===detail);
+  const style=room?detailSeat?.personality:seats.find(seat=>seat.id===detail)?.personality;
+  const telegramUsername=detailSeat?.profile?.telegramUsername;
   const winningHand=highlighted.length ? combinationOf(highlighted).name : stage==="showdown"?"Вскрытие":"Без вскрытия";
-  const reserved=new Set(room?.seats.flatMap(seat=>seat?.personality?[rivals[seat.personality].portrait]:[]));
-  const available=[0,1,2,3,4,5].filter(slot=>!reserved.has(slot));
-  const portraits=room?.seats.map(seat=>seat?.personality?rivals[seat.personality].portrait:seat?available.shift():undefined);
   return <section ref={stageRef} data-level={level || undefined} className={"stage"+(highlighted.length?" revealed":"")+(!over && raised && added>=20?" big-raise":"")+(tension?" tension":"")} aria-label="Стол">
     <div className="rail"><div className="cloth"/></div>
     {!over && raised && <div key={actionKey} aria-hidden className="felt-wave"/>}
@@ -335,7 +336,8 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
       const index = room ? game?.players.findIndex(player=>player.id===seat?.seatId)??-1 : slot;
       const player = game?.players[index];
       const personality=room?seat?.personality:seats[index]?.personality;
-      const portrait=personality?rivals[personality].portrait:0;
+      const portrait=personality?rivals[personality].portrait:room?seat?.profile?.avatar??slot:avatar;
+      const face=<SeatAvatar key={seat?.seatId??"avatar-"+hand} slot={portrait} crew={!!personality} profile={seat?.profile}/>;
       const mine = player?.id===heroId;
       const mode=player && control(player.id,player.isHuman);
       const active = player && !over && game?.toAct===index;
@@ -357,8 +359,8 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
               <span className="table-emote" key={"reaction"+hand} data-face={room.reactions[player.id]}>{["Класс!","Ого!","GG"][room.reactions[player.id]]}</span>:
               animate && over && winner && <i key={"smile"+hand} className="pixel-fx fx-reaction" aria-hidden/>}
             {active && (room?.turnDeadline || (!room && timer && mine)) && <TurnMeter key={actionKey} deadline={room?.turnDeadline} paused={!room && (manualPause || suspended)}/>}
-            <Avatar key={"avatar-"+hand} slot={room?portraits?.[slot]??slot:mine?avatar:portrait===avatar?0:portrait}/>
-            <span className="identity"><span className="player-name">{mine?t("Вы"):playerName(player)}</span>
+            {face}
+            <span className="identity"><span className="player-name">{mine?t("Вы"):playerName(player,room)}</span>
             <span className="stack" aria-label={"Фишки: "+player.stack}><span className="chip"/>{blinds?(player.stack/game.bb).toLocaleString("ru-RU",{maximumFractionDigits:1})+" ББ":<Counter key={hand+":"+paid+":"+animate} amount={player.stack} paid={animate?paid??0:0} delay={cashAt}/>}</span></span>
             {game.button===index && <small className="dealer" title="Дилер" aria-label="Дилер"/>}
             {mode && !seat?.away && seat?.connected!==false && <Assistance mode={mode}/>}
@@ -368,14 +370,18 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
             {winner?<><Crown/> {split?t("Доля"):t("Банк")} {paid}</>:over?null:active?mine?t("Ваш ход"):t("Ход"):player.folded?null:last?.type==="sb" || last?.type==="bb"?<span className="blind" title={last.type==="sb"?"Малый блайнд":"Большой блайнд"}>{t(label)}</span>:t(label)}
             {!over && !player.folded && player.committed>0 && <span className="stake" aria-label={"На столе "+player.committed}><ChipStack amount={player.committed}/>{player.committed}</span>}
           </span>
-        </> : seat ? <div className="seat-tag"><Avatar slot={portraits?.[slot]??slot}/><span className="identity"><span className="player-name">{seat.name}</span><small>{seat.isBot?"Бот":seat.away?"Пауза":"За столом"}</small></span></div>
+        </> : seat ? <div className="seat-tag">{face}<span className="identity"><span className="player-name">{seat.profile?.displayName??playerName({name:seat.name,isHuman:!seat.isBot})}</span><small>{seat.isBot?(en?"Bot":"Бот"):seat.away?t("Пауза"):(en?"Seated":"За столом")}</small></span></div>
         : room && !game && !room.mySeatId && <span className="seat-number">№ {slot+1}</span>}
       </div>;
     })}
     {animate && over && victory && <i key={"prize"+hand} className={"pixel-fx "+(rare?"fx-royal":net>=50?"fx-payout major-payout":"fx-payout")} aria-hidden/>}
-    {opponent && <Popup menu title={playerName(opponent)} close={()=>inspect("")}>
+    {opponent && <Popup menu title={playerName(opponent,room)} close={()=>inspect("")}>
+      {gamePlatform()!=="yandex" && telegramUsername && detail!==heroId && <a className="small-link" href={"https://t.me/"+telegramUsername} target="_blank" rel="noopener noreferrer">
+        {en?"Open Telegram":"Открыть Telegram"} ↗
+      </a>}
       <strong className="control-info">{detailMode?<><Assistance mode={detailMode}/>{assistance[detailMode]}</>:"Играет самостоятельно"}</strong>
-      <p className="note">{style?botStyles[style]:opponent.isHuman?"Игрок":"Бот"} · {game && positionName(game,game.players.indexOf(opponent))}</p>
+      <p className="note">{style?"Pixel Poker Crew":opponent.isHuman?"Игрок":"Бот"} · {game && positionName(game,game.players.indexOf(opponent))}</p>
+      {style && <p className="note">{en?rivals[style].hintEn:rivals[style].hint}</p>}
       <div className="rank-strip">
         <div>Стек<strong>{opponent.stack}</strong></div>
         <div>В банке<strong>{opponent.totalCommitted}</strong></div>

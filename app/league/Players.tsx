@@ -1,6 +1,7 @@
 "use client";
 import {Disclosure,Icon,Popup,RankBadge} from "@/components/arcade";
 import {Avatar} from "@/components/cards";
+import {chips,signed} from "@/lib/room/progress";
 import {PublicStyle} from "@/components/PlayStats";
 import {division,type LeagueMessage,type LeagueView,type Rank} from "@/lib/room/league";
 import type {SocialAction} from "@/lib/room/social";
@@ -14,11 +15,12 @@ function PublicStats({player}:{player:Rank}){
     <Avatar slot={player.avatar??0}/>
     <div>
     <small>#{player.id.slice(0,6)}</small>
-    <b className="division"><RankBadge rating={player.rating}/>{division(player.rating)} · {player.rating} Elo</b>
-    <span>Победы: {player.wins}/{player.games} · {Math.round(player.wins*100/Math.max(player.games,1))}%</span>
+    {!player.guest && <b className="division"><RankBadge rating={player.rating}/>{division(player.rating)} · {player.rating} Elo</b>}
+    {player.games>0 && <span>Побед: {player.wins} из {player.games}{player.games>=10 && " · "+Math.round(player.wins*100/player.games)+"%"}</span>}
+    {player.balance!=null && <span><span className="chip"/> {chips(player.balance)}{player.profit!=null && " · Прибыль "+signed(player.profit)}</span>}
     </div></div>
     <PublicStyle key={player.id} id={player.id}/>
-    {!!player.form?.length && <div className="form-strip">{player.form.map((score,index)=><span key={index} data-score={score}>{score===1?"П":score===0?"ПР":"Н"}</span>)}</div>}
+    {!!player.form?.length && <><small>Последние дуэли</small><div className="form-strip">{player.form.map((score,index)=><span key={index} data-score={score}>{score===1?"П":score===0?"ПР":"Н"}</span>)}</div></>}
   </>;
 }
 
@@ -33,8 +35,8 @@ export function Players({view,send,selected,select,compact=false}:Props & {compa
   const social=view.social;
   const [opened]=useState(()=>typeof window!=="undefined" && location.hash==="#friends");
   const own=view.me;
-  if(!own || !social || view.waiting) return selected?<Popup menu title={selected.name} close={()=>select()}>
-    <div className="player-card"><PublicStats player={selected}/><small>Сыграйте в Лиге, чтобы добавить друзей.</small></div>
+  if(!own || !social || view.waiting || selected?.guest) return selected?<Popup menu title={selected.name} close={()=>select()}>
+    <div className="player-card"><PublicStats player={selected}/>{!selected.guest && <small>Сыграйте в Лиге, чтобы добавить друзей.</small>}</div>
   </Popup>:null;
   const action=(action:SocialAction,id:string)=>send({type:"social",action,id});
   const friend=(id:string)=>social.contacts.some(entry=>entry.id===id);
@@ -47,7 +49,7 @@ export function Players({view,send,selected,select,compact=false}:Props & {compa
     return <div key={player.id} className="person">
       <button onClick={()=>select(player)}><Avatar slot={player.avatar??0}/><span>{player.name}<small>{player.rating} Elo{available?" · В лиге":""}</small></span></button>
       {pending(player.id)?<><button onClick={()=>action("request",player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={()=>action("remove",player.id)}>×</button></>:
-        available && !social.hidden && !social.outgoing?<button onClick={()=>action("challenge",player.id)}>Вызвать</button>:<button aria-label="Карточка игрока" onClick={()=>select(player)}><Icon name="arrow"/></button>}
+        available && !social.hidden && !social.outgoing && !social.incoming.length?<button onClick={()=>action("challenge",player.id)}>Вызвать</button>:<button aria-label="Карточка игрока" onClick={()=>select(player)}><Icon name="arrow"/></button>}
     </div>;
   }
   return <>
@@ -61,13 +63,13 @@ export function Players({view,send,selected,select,compact=false}:Props & {compa
     {social.outgoing && <button className="small-link" onClick={()=>action("decline",social.outgoing!.id)}>Ждём {social.outgoing.name} · Отменить</button>}
     {!compact && recent && <div className="rivalry">
       <button onClick={()=>select(recent)}><Avatar slot={recent.avatar??0}/>{recent.meeting && <>Вы {recent.meeting.wins} : {recent.meeting.losses} </>}{recent.name}</button>
-      {social.rematchReady && <button onClick={()=>action("challenge",recent.id)}>Реванш без Elo</button>}
+      {social.rematchReady && !social.outgoing && !social.incoming.length && <button onClick={()=>action("challenge",recent.id)}>Реванш без Elo</button>}
     </div>}
     {!compact && <Disclosure label="Друзья" icon="friends" initial={opened || !!social.pending.length} count={social.pending.length?"Заявки: "+social.pending.length:social.contacts.length?"В сети: "+social.available.length:undefined}>
       {social.pending.length>0 && <><h3>Заявки</h3>{social.pending.map(row)}</>}
       {social.contacts.length?social.contacts.map(row):<p>Откройте карточку соперника после дуэли и отправьте заявку.</p>}
       {!!social.recent.length && <><h3>Недавние соперники</h3>{social.recent.map(row)}</>}
-      <button className="setting" aria-pressed={social.hidden} onClick={()=>action("privacy",own.id)}>Скрыть онлайн и запретить вызовы<span className="lever"/></button>
+      <button className="setting" aria-pressed={social.hidden} onClick={()=>action("privacy",own.id)}><span>Не беспокоить<small>Скрыть онлайн и отключить вызовы и заявки</small></span><span className="lever"/></button>
       {social.blocked.map(entry=><button key={entry.id} className="small-link" onClick={()=>action("unblock",entry.id)}>Разблокировать · {entry.name}</button>)}
     </Disclosure>}
     {selected && <Popup menu title={selected.name} close={()=>select()}>

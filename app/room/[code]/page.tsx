@@ -7,6 +7,7 @@ import { RoomPanel } from "../components";
 import { playerToken,savedName } from "@/lib/room/identity";
 import { type ClientMessage, type ServerMessage } from "@/lib/room/protocol";
 import { useGame } from "@/store/game";
+import {TableIdentity} from "@/components/platform/TableIdentity";
 
 export default function RoomPage() {
   const { code } = useParams<{ code: string }>();
@@ -14,7 +15,7 @@ export default function RoomPage() {
   // Read from localStorage on the client only (null during server rendering)
   const token = useSyncExternalStore(noopSubscribe, playerToken, () => null);
   if (!token) return null;
-  return <Room key={roomCode} code={roomCode} token={token} />;
+  return <TableIdentity><Room key={roomCode} code={roomCode} token={token} /></TableIdentity>;
 }
 
 const noopSubscribe = () => () => {};
@@ -31,7 +32,7 @@ function Room({ code, token }: { code: string; token: string }) {
   const transmit = useRoomSocket({
     room: code,
     token,
-    onOpen: () => {joining.current=code==="QUICK-PLAY";setConnected(true);},
+    onOpen: () => {joining.current=code==="QUICK-PLAY" || code==="QUICK-DEEP";setConnected(true);},
     onClose: () => setConnected(false),
     onMessage: (e) => {
       const msg = JSON.parse(e.data) as ServerMessage;

@@ -26,7 +26,7 @@
 .paired-actions .history-link {background:#191a38;border:1px solid #736497;border-radius:7px}
 .paired-actions .history-link svg {color:var(--gold)}
 .paired-actions .small-link {border-radius:6px;background:#0d10294d}
-.lobby-menu .lobby-secondary {display:grid;grid-template-columns:1fr 1.2fr;color:var(--aqua)}
+.lobby-menu .lobby-secondary {display:grid;grid-template-columns:1fr 1fr;color:var(--paper)}
 .lobby-menu .lobby-secondary>* {min-width:0;padding:4px 2px;background:#121530bf;border-radius:8px;line-height:1.15}
 .lobby-menu .lobby-tools {border-top:1px solid #ffffff36;justify-content:space-between}
 .lobby-menu .lobby-tools>* {flex:1;flex-direction:column;gap:4px;min-height:54px;font-size:clamp(12px,3.5vw,14px)}

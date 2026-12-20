@@ -2,7 +2,8 @@
 import {useShallow} from "zustand/react/shallow";
 import {useText} from "@/components/locale";
 import Link from "next/link";
-import {useEffect,useRef,useState,type MouseEvent} from "react";
+import {useContext,useEffect,useRef,useState,type MouseEvent} from "react";
+import {TableOptions} from "./TableTools";
 import {legalActions,pot,type GameState} from "@/lib/game";
 import {useArcade} from "@/components/arcade";
 import {impact} from "@/components/platform";
@@ -43,7 +44,7 @@ export function ActionBar({auto,takeOver}:{auto:boolean;takeOver:()=>void}) {
   if(!game) return null;
   if(manualPause) return <div className="actions"><button className="key gold next-hand" onClick={togglePause}>{t("Продолжить игру")}</button></div>;
   const acting = game.players[game.toAct];
-  const actor=acting && playerName(acting);
+  const actor=acting && playerName(acting,room);
   const hero=game.players.find(player=>player.id===heroId);
   const seated = !room || !!room.mySeatId;
   const mine=!game.handOver && acting?.id===heroId && seated;
@@ -98,6 +99,7 @@ function Preselect({mine,check}:{mine:boolean;check:boolean}){
 }
 
 function Decision({game}:{game:GameState}) {
+  const {foldLeft}=useContext(TableOptions);
   const {t}=useText();
   const [humanAct,room,advice,mode,coachOn]=useGame(useShallow(state=>[
     state.humanAct,state.room,state.advice,state.mode,state.coachOn,
@@ -186,10 +188,12 @@ function Decision({game}:{game:GameState}) {
       </button>
     </div>
   </>;
+  const fold=<button className="key red" disabled={!legal.canFold} onClick={()=>humanAct({type:"fold"},"fold")}>{t("Сброс")}</button>;
+  const increase=<button ref={raiseButton} className="key gold" disabled={!legal.canRaise} onClick={beginRaise}>{legal.isBet?t("Ставка"):t("Рейз")}</button>;
   return <>
-    <button className="key red" disabled={!legal.canFold} onClick={()=>humanAct({type:"fold"},"fold")}>{t("Сброс")}</button>
+    {foldLeft?fold:increase}
     {legal.canCheck ? <button className="key mint" onClick={()=>humanAct({type:"check"},"check")}>{t("Чек")}</button> :
       legal.canCall && <button className="key mint" onClick={callAll?confirmAll:call}>{t("Колл")} {legal.callAmount}</button>}
-    <button ref={raiseButton} className="key gold" disabled={!legal.canRaise} onClick={beginRaise}>{legal.isBet?t("Ставка"):t("Рейз")}</button>
+    {foldLeft?increase:fold}
   </>;
 }

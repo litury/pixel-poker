@@ -49,10 +49,10 @@ export function Icon({name}: {name:IconName}) {
   return <svg aria-hidden="true" className={"pixel-icon icon-"+name} width="16" height="16" viewBox="0 0 16 16" fill="currentColor" fillRule="evenodd"><path d={icons[name]} /></svg>;
 }
 
-const defaults = { sound:true, motion:true, colors:false, crt:false, haptics:true, analytics:false, mix:initialMix };
+const defaults = { sound:true, motion:true, colors:false, crt:true, haptics:true, analytics:false, mix:initialMix };
 type Setting = Exclude<keyof typeof defaults,"mix">;
-const labels = {sound:"Звук", motion:"Анимации", colors:"Четыре цвета мастей", crt:"Эффект ЭЛТ", haptics:"Вибрация", analytics:"Статистика возвращений"};
-const symbols:Record<Setting,IconName>={sound:"sound",motion:"motion",colors:"cards",crt:"display",haptics:"vibration",analytics:"signal"};
+const labels = {sound:"Звук", motion:"Анимации", colors:"Четыре цвета мастей", crt:"Эффект ЭЛТ", haptics:"Вибрация"};
+const symbols:Record<keyof typeof labels,IconName>={sound:"sound",motion:"motion",colors:"cards",crt:"display",haptics:"vibration"};
 const Context = createContext({options: defaults, toggle: (key: Setting) => {void key;},adjust:(mix:Partial<Mix>,enableSound?:boolean)=>{void mix;void enableSound;}});
 export const useArcade = () => useContext(Context);
 export function Arcade({children}:{children:ReactNode}) {
@@ -147,6 +147,23 @@ export function Popup({title,close,children,menu=false,back}:{title:string;close
   const timer=useContext(LivePanel);
   const live=!!timer;
   const [leaving,leave]=useState(false);
+  const marker=useId();
+  useEffect(()=>{
+    if(!menu || live) return;
+    const element=dialog.current!;
+    const url=location.href;
+    const token=marker+":"+performance.now();
+    const frame=requestAnimationFrame(()=>history.pushState({pixelPanel:token},"",url));
+    const pop=()=>{
+      if(location.href===url && history.state?.pixelPanel!==token) element.dispatchEvent(new Event("cancel",{cancelable:true}));
+    };
+    window.addEventListener("popstate",pop);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate",pop);
+      if(location.href===url && history.state?.pixelPanel===token) history.back();
+    };
+  },[menu,live,marker]);
   const dismiss=()=>{
     if(!menu || live || !motionEnabled()) return close();
     leave(true);
@@ -165,7 +182,11 @@ export function Popup({title,close,children,menu=false,back}:{title:string;close
       element.show();
       element.querySelector("button")?.focus();
     }else element.showModal();
-    return () => element.close();
+    window.dispatchEvent(new Event("pixel-navigation"));
+    return () => {
+      element.close();
+      window.dispatchEvent(new Event("pixel-navigation"));
+    };
   },[live]);
   const panel=<dialog ref={dialog} aria-label={title} className={"frame popup"+(live?" live-panel":menu?" menu-popup":"")+(leaving?" leaving":"")} onCancel={event=>{event.preventDefault();dismiss()}} onKeyDown={event=>{
     if(live && event.key==="Escape") close();
@@ -175,6 +196,9 @@ export function Popup({title,close,children,menu=false,back}:{title:string;close
     <div className="popup-body">
       <header>{back && <button className="square panel-back" aria-label={t("Назад")} onClick={back}><Icon name="back"/></button>}<h2>{title}</h2>{timer}<button className="square" aria-label={t("Закрыть")} onClick={dismiss}><Icon name="close"/></button></header>
       {children}
+      {menu && !live && <div className="popup-return">
+        <button className="key" onClick={back??dismiss}><Icon name={back?"back":"close"}/>{t(back?"Назад":"Закрыть")}</button>
+      </div>}
     </div>
   </dialog>;
   return live?createPortal(panel,document.body):panel;
@@ -239,7 +263,12 @@ export function Controls({children}:{children?:React.ReactNode}={}) {
   const {options,toggle,adjust} = useArcade();
   const {t,en}=useText();
   const language=useLanguageChoice();
-  const modes=["off","important","all"] as const;
+  const modes=[
+    {key:"off",label:en?"Text":"Текст",hint:en?"Tips appear without voice.":"Подсказки без озвучки."},
+    {key:"important",label:en?"Key":"Важное",hint:en?"Voice for close calls and big bets.":"Голос при сложном выборе и крупных ставках."},
+    {key:"all",label:en?"Always":"Всегда",hint:en?"Voice on every turn.":"Тренер говорит на каждом ходу."},
+  ] as const;
+  const hint=modes.find(mode=>mode.key===options.mix.mode)?.hint;
   const channels={music:"Музыка",effects:"Эффекты",speech:"Голос"};
   const [open,setOpen] = useState(false);
   useEffect(()=>{if(open) return endPreview;},[open]);
@@ -249,30 +278,26 @@ export function Controls({children}:{children?:React.ReactNode}={}) {
     {open && <Popup menu title={t("Настройки")} close={()=>setOpen(false)}>
       <Segments label={t("Язык")} labels={[t("Авто"),"Русский","English"]} index={choices.indexOf(language)} select={index=>changeLanguage(choices[index])}/>
       {children}
-      <div>{(Object.keys(labels) as Setting[]).filter(key=>key!=="analytics" && (key!=="haptics" || "vibrate" in navigator || gamePlatform()==="telegram")).map(key=><button className="setting" key={key} aria-pressed={options[key]} onClick={()=>toggle(key)}>
+      <div>{(Object.keys(labels) as (keyof typeof labels)[]).filter(key=>key!=="haptics" || "vibrate" in navigator || gamePlatform()==="telegram").map(key=><button className="setting" key={key} aria-pressed={options[key]} onClick={()=>toggle(key)}>
         <Icon name={symbols[key]}/>{t(labels[key])}<span className="lever" aria-hidden/>
       </button>)}</div>
-      <Disclosure label={t("Музыка и голос тренера")} icon="voice">
+      <Disclosure label={t("Звук и голос")} icon="voice">
         <div className="mixer">
           {(Object.keys(channels) as (keyof typeof channels)[]).map(channel=><label key={channel}>
-            {t(channels[channel])}<input type="range" min="0" max="100" step="5" aria-label={t(channels[channel])} value={options.mix[channel]}
+            {t(channels[channel])}<input type="range" min="0" max="100" step="1" aria-label={t(channels[channel])} aria-valuetext={options.mix[channel]+"%"} value={options.mix[channel]}
               onChange={event=>adjust({[channel]:Number(event.target.value)})} onPointerUp={()=>{if(channel==="effects")cue("turn")}}/>
             <output>{options.mix[channel]}%</output>
           </label>)}
-          <strong>{t("Когда говорит тренер")}</strong>
-          <Segments label={t("Озвучка тренера")} labels={["Только текст","Важные моменты","Каждый ход"].map(t)} index={modes.indexOf(options.mix.mode)} select={index=>adjust({mode:modes[index]})}/>
+          <div className="voice-settings">
+            <strong>{t("Озвучка тренера")}</strong>
+            <div className="voice-modes" role="group" aria-label={t("Озвучка тренера")}>
+              {modes.map(mode=><button type="button" key={mode.key} aria-pressed={options.mix.mode===mode.key}
+                onClick={()=>adjust({mode:mode.key})}>{mode.label}</button>)}
+            </div>
+            <small role="status">{!options.sound?t("Включите «Звук», чтобы услышать тренера."):!options.mix.speech?t("Увеличьте громкость голоса."):hint}</small>
+          </div>
           <button type="button" className="key" disabled={!options.sound || !options.mix.speech} onClick={()=>void playVoice("preview-0",true)}><Icon name="play"/>{t("Пример голоса")}</button>
-          {!options.sound?<small>{t("Включите «Звук», чтобы услышать тренера.")}</small>:!options.mix.speech?<small>{t("Увеличьте громкость голоса.")}</small>:null}
         </div>
-      </Disclosure>
-      <Disclosure label={t("Приватность")} icon="lock">
-        <p>{en?"Aggregate counts exclude names, cards and player IDs.":"Общие счётчики работают без имён, карт и ID игроков."}</p>
-        <p>{en?"Online play stats are saved to your account without cards. Your duel style appears on your public profile after 50 manual hands.":"Статистика онлайн-ходов хранится в аккаунте без карт. После 50 ручных раздач в дуэлях стиль виден в публичном профиле."}</p>
-        <button className="setting" disabled={navigator.doNotTrack==="1" && !options.analytics} aria-pressed={options.analytics} onClick={()=>toggle("analytics")}>
-          {t(labels.analytics)}<span className="lever" aria-hidden/>
-        </button>
-        <p>{en?"A random ID links visits, game events and time to first move. Turning this off removes the browser ID, not past data.":"Случайный ID связывает визиты, игровые события и время до первого хода. Отключение удаляет ID из браузера, но не прошлые данные."}</p>
-        {navigator.doNotTrack==="1" && <p>{en?"Do Not Track is on. Return tracking is disabled.":"Do Not Track включён. Браузер не отправляет статистику."}</p>}
       </Disclosure>
     </Popup>}
   </>;

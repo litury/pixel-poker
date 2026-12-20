@@ -1,4 +1,4 @@
-import {createContext,useContext,useEffect,useState} from "react";
+import {createContext,useContext,useEffect,useState,type ReactNode} from "react";
 import {useShallow} from "zustand/react/shallow";
 import {positionName,type ActionEvent} from "@/lib/game";
 import {TURN_SECONDS} from "@/lib/room/protocol";
@@ -10,14 +10,14 @@ import {RANKS} from "@/lib/poker/cards";
 import {cue} from "@/components/arcade/audio";
 import {useText} from "@/components/locale";
 
-type Settings={blinds:boolean;timer:boolean};
-const defaults:Settings={blinds:false,timer:false};
+type Settings={blinds:boolean;timer:boolean;foldLeft:boolean};
+const defaults:Settings={blinds:false,timer:true,foldLeft:false};
 export const TableOptions=createContext(defaults);
 export function useTableOptions(){
   const [settings,set]=useState(()=>{
     try{
       const data=JSON.parse(localStorage.getItem("pixel-table")??"null");
-      if(data) return {blinds:data.blinds===true,timer:data.timer===true};
+      if(data) return {blinds:data.blinds===true,timer:data.timer!==false,foldLeft:data.foldLeft===true};
     }catch{}
     return defaults;
   });
@@ -37,6 +37,10 @@ export function TableSettings({toggle}:{toggle:(key:keyof Settings)=>void}){
   const settings=useContext(TableOptions);
   const delays=[1550,900,440,0];
   return <Disclosure label={t("За столом")} icon="cards" initial>
+    <button className="setting" aria-pressed={settings.foldLeft} onClick={()=>toggle("foldLeft")}>
+      <span>{t("Сброс слева")}<small>{settings.foldLeft?[t("Сброс"),t("Колл"),t("Рейз")].join(" · "):[t("Рейз"),t("Колл"),t("Сброс")].join(" · ")}</small></span>
+      <span className="lever" aria-hidden/>
+    </button>
     <button className="setting" aria-pressed={settings.blinds} onClick={()=>toggle("blinds")}>{t("Стеки в больших блайндах")}<span className="lever"/></button>
     {kind==="solo" && <>
       <button className="setting" aria-pressed={settings.timer} onClick={()=>toggle("timer")}><span>{t("Таймер тренировки")}<small>{t("15 секунд, без автопаса")}</small></span><span className="lever"/></button>
@@ -80,11 +84,11 @@ export function TurnMeter({deadline,paused}:{deadline?:number|null;paused:boolea
   const fraction=Math.min(1,Math.max(0,left)/(deadline?TURN_SECONDS*1000:15000));
   return <span role="timer" aria-label={"Осталось секунд: "+seconds} className={"turn-meter "+(seconds<=5?"last":fraction<=.5?"soon":"")}>
     <i hidden={!fraction} style={{width:fraction*100+"%"}}/>
-    {seconds<=5 && <b>{seconds}с</b>}
+    <b>{seconds}с</b>
   </span>;
 }
 
-export function MoveFeed(){
+export function MoveFeed({navigation}:{navigation:ReactNode}){
   const {en,t,playerName}=useText();
   const [game,heroId,kind,manualPause,togglePause,room,react]=useGame(useShallow(state=>[
     state.game,state.heroId,state.kind,state.manualPause,state.togglePause,
@@ -96,7 +100,7 @@ export function MoveFeed(){
   const position=seat>=0?positionName(game,seat):"";
   const name=(event:ActionEvent)=>{
     const player=game.players.find(entry=>entry.id===event.playerId);
-    return event.playerId===heroId?t("Вы"):player && playerName(player);
+    return event.playerId===heroId?t("Вы"):player && playerName(player,room);
   };
   return <div className="move-feed">
     {room?.mySeatId && game.handOver && room.reactions?.[heroId]===undefined && game.players.some(player=>player.id===heroId) &&
@@ -106,6 +110,7 @@ export function MoveFeed(){
       {game.history.slice(-3).map((event,index)=><span key={index}>{name(event)} <b>{describeMove(event,en)}</b></span>)}
       <i aria-hidden/>
     </button>
+    {navigation}
     {open && <div className="move-log">
       <strong>№{game.handNumber} · {position?en?position:positions[position]+" ("+position+")":t("Наблюдение")}</strong>
       <div key={game.history.length} ref={node=>{if(node) node.scrollTop=node.scrollHeight;}}>

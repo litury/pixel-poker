@@ -5,7 +5,7 @@ import {useGame,type DecisionRecord} from "@/store/game";
 import {actionTitle} from "./ActionBar";
 import {Disclosure,Popup,Icon,useArcade} from "@/components/arcade";
 import {readProfile,trainingTip} from "@/lib/training";
-import { rivals } from "@/lib/game/bots";
+import { rivals } from "@/lib/game/crew";
 import { track } from "@/lib/analytics";
 import {clip,topicFor} from "@/components/arcade/audio/coach";
 import {useText} from "@/components/locale";
@@ -60,7 +60,7 @@ function CoachLine({text,animate}:{text:string;animate:boolean}){
   </span>;
 }
 
-export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto:(on:boolean)=>void}) {
+export function Coach({auto,setAuto}:{auto:boolean;setAuto:(on:boolean)=>void}) {
   const {en,t,playerName}=useText();
   const history=useGame(state=>state.history);
   const [game,mode,advice,coachOn,setMode,heroId,setCoach,room,decisions,seats]=useGame(useShallow(state=>[
@@ -80,7 +80,7 @@ export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto
   const equity=current?.equity;
   const folded=game?.players.find(player=>player.id===heroId)?.folded;
   const acting=game?.players[game.toAct];
-  const actor=acting && playerName(acting);
+  const actor=acting && playerName(acting,room);
   const grades={Best:"Точный ход",Good:"Хороший ход",Questionable:"Спорный ход",Mistake:"Возможная ошибка"};
   const goodFold=folded && decisions.at(-1)?.grade==="Best";
   const title=!enabled?"Тренер":current?text:mine?"Считаю шансы…":goodFold?"Верный пас":previous?grades[previous.grade]:game?.handOver?"Раздача завершена":folded?"Вы сбросили":"Ходит "+actor;
@@ -137,7 +137,7 @@ export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto
         if(room) setCoach(!enabled);
         else setMode(enabled?"quiz":"coach");
       }}><span className="lever"/>{t("Совет")}</button>
-      {!ranked && room?.allowAuto!==false && <button className="switch" disabled={!enabled} aria-label={t("Автоход")} aria-pressed={auto} onClick={()=>setAuto(!auto)}><span className="lever"/>{t("Авто")}</button>}
+      {room?.allowAuto!==false && <button className="switch" disabled={!enabled} aria-label={t("Автоход")} aria-pressed={auto} onClick={()=>setAuto(!auto)}><span className="lever"/>{t("Авто")}</button>}
     </div>
     {detail && current && <Popup menu title={text} close={()=>setDetail(false)}>
       <div className="move-review">
@@ -155,7 +155,7 @@ export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto
             <dt>{en?current.menu.find(option=>option.id===id)?.label??id:actionTitle(current.menu.find(option=>option.id===id)?.label??id)}</dt>
             <dd>{current.strategy?id===current.decision.choice?en?"Best":"Совет":t((current.decision.probabilities[id]??0)>=current.decision.confidence*.4?"Допустимо":"Не советую"):ev.toLocaleString(en?"en-US":"ru-RU",{maximumFractionDigits:1,signDisplay:"exceptZero"})}</dd>
           </div>)}</dl>
-          {!en && personality && <p>{rivals[personality].hint}</p>}
+          {personality && <p>{en?rivals[personality].hintEn:rivals[personality].hint}</p>}
         </Disclosure>
         <Disclosure label={t("Как считаем")} icon="info">
           <p>{en?"Equity is your average share of the pot at showdown. Opponents’ cards are unknown.":"Эквити показывает, какая доля банка в среднем достанется вам при вскрытии. Карты соперников неизвестны."}</p>

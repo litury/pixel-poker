@@ -1,15 +1,21 @@
 "use client";
 import Link from "next/link";
+import {MenuDock} from "@/components/MenuDock";
 import {LinkDevice} from "./LinkDevice";
+import {gamePlatform} from "@/lib/platform";
+import {Plus} from "./Plus";
+import {TableIdentity} from "@/components/platform/TableIdentity";
 import {PlayStats} from "@/components/PlayStats";
 import {usePlayerSummary} from "@/components/usePlayerSummary";
+import {requestProgress} from "@/components/useProgress";
 import {HistoryButton} from "@/components/HistoryButton";
 import {MenuLoading} from "@/components/MenuLoading";
 import {useEffect,useState} from "react";
 import {savedName} from "@/lib/room/identity";
-import {division} from "@/lib/room/league";
+import {BalanceStrip} from "../ProgressStrip";
 import {cue} from "@/components/arcade/audio";
-import {Disclosure,Icon,RankBadge} from "@/components/arcade";
+import {Disclosure,Icon,useArcade} from "@/components/arcade";
+import {useText} from "@/components/locale";
 import {Avatar} from "@/components/cards";
 import {avatarCosts,badges,newProfile,readProfile,saveProfile,readPractice,trainingTip} from "@/lib/training";
 
@@ -29,13 +35,23 @@ function TrainingLevel({xp}:{xp:number}){
 }
 
 export default function ProfilePage(){
+  const {options,toggle}=useArcade();
+  const {en,t}=useText();
   const [ready,setReady]=useState(false);
   const [profile,setProfile]=useState(()=>newProfile());
   const [light,setLight]=useState(0);
   const [best,record]=useState<number|null>(null);
   const [name,rename]=useState("");
-  const summary=usePlayerSummary(true);
-  const rating=summary?.games?summary.rating:null;
+  const summary=usePlayerSummary();
+  const [visibility,setVisibility]=useState<"idle"|"saving"|"error">("idle");
+  async function togglePrivacy(){
+    setVisibility("saving");
+    try{
+      await requestProgress({privateProfile:!summary?.privateProfile});
+      setVisibility("idle");
+    }catch{setVisibility("error");}
+    window.dispatchEvent(new Event("pixel-progress-changed"));
+  }
   const [portraits,showPortraits]=useState(false);
   const goals=Number(profile.today>=5)+Number(profile.todayWins>=2);
   useEffect(()=>{
@@ -47,11 +63,17 @@ export default function ProfilePage(){
       setReady(true);
     }
     const frame=requestAnimationFrame(refresh);
+    let midnight:ReturnType<typeof setTimeout>;
+    function scheduleRefresh(){
+      midnight=setTimeout(()=>{refresh();scheduleRefresh();},86400000-Date.now()%86400000+100);
+    }
+    scheduleRefresh();
     window.addEventListener("focus",refresh);
     window.addEventListener("storage",refresh);
     window.addEventListener("pixel-training-updated",refresh);
     return ()=>{
       cancelAnimationFrame(frame);
+      clearTimeout(midnight);
       window.removeEventListener("focus",refresh);
       window.removeEventListener("storage",refresh);
       window.removeEventListener("pixel-training-updated",refresh);
@@ -69,7 +91,7 @@ export default function ProfilePage(){
   const focus=trainingTip(profile.reviews);
   return <main className="lab league profile">
     <section className="frame">
-      <div className="duel-nav"><Link href="/"><Icon name="back"/>Лобби</Link><Link href="/ranking">Мой рейтинг<Icon name="arrow"/></Link></div>
+      <div className="duel-nav desktop-return"><Link href="/"><Icon name="back"/>Лобби</Link><Link href="/ranking">Мой рейтинг<Icon name="arrow"/></Link></div>
       <div className="profile-id">
         <button aria-label="Выбрать персонажа" onClick={()=>{
           showPortraits(true);
@@ -77,18 +99,20 @@ export default function ProfilePage(){
         }}><span className="avatar portrait"/></button>
         <div><h1>{summary?.name||name||"Игрок"}</h1><TrainingLevel xp={profile.xp}/></div>
       </div>
-      {rating!=null && <Link href="/ranking" className="last-rating"><span className="division"><RankBadge rating={rating}/>{division(rating)} · {rating} Elo</span><small>После последней дуэли</small></Link>}
+      <BalanceStrip progress={summary}/>
+      {focus && <p>Совет тренера: {focus.text}</p>}
+      <div className="paired-actions"><Link href="/solo" className="key gold">С ботами</Link><HistoryButton/></div>
+      <div className="profile-list">
+      {gamePlatform()!=="yandex" && <Plus/>}
+      <TableIdentity/>
+      <PlayStats key={summary?.name}/>
+      {gamePlatform()!=="yandex" && <LinkDevice/>}
+      <Disclosure label="Тренировки" icon="chart">
       <div className="training-score">
         {profile.hands?<><small>Итог тренировок · фишки</small>
         <strong>{profile.net>0?"+":""}{profile.net.toLocaleString("ru-RU")}</strong>
         <span>Раздач: {profile.hands} · Побед: {profile.wins}</span></>:<><b>Первая тренировка</b><small>Сыграйте раздачу с подсказками тренера</small></>}
       </div>
-      {focus && <p>Совет тренера: {focus.text}</p>}
-      <div className="paired-actions"><Link href="/solo" className="key gold">За стол</Link><HistoryButton/></div>
-      <div className="profile-list">
-      <PlayStats key={summary?.name}/>
-      <LinkDevice/>
-      <Disclosure label="Статистика" icon="chart">
         <p>{best==null?"Завершите серию из 10 раздач, чтобы увидеть рекорд.":<>Рекорд серии: <b>{best>0?"+":""}{best} фишек</b></>}</p>
         <p>Итог учитывает выигранные и проигранные фишки без пополнений.</p>
         <p>Тренировки не влияют на рейтинг. Статистику можно перенести в разделе «Связать устройства».</p>
@@ -100,7 +124,9 @@ export default function ProfilePage(){
           <div className="flex justify-between">{title}<span>{count>=goal?<Icon name="check"/>:count+"/"+goal}</span></div>
           <progress aria-label={String(title)} max={goal} value={count}/>
         </div>)}
-      <p>За задание +25 XP. За раздачу +5 XP, за победу ещё +5 XP.</p>
+      <p>{goals===2?"Оба задания выполнены · +50 XP":"За задание +25 XP · Сегодня +"+goals*25+" XP за задания"}</p>
+      <p>Только тренировки вручную. За раздачу +5 XP, за победу ещё +5 XP.</p>
+      {goals<2 && <Link className="small-link" href="/solo"><Icon name="cards"/>За тренировочный стол</Link>}
       <small>Новые задания в 00:00 UTC</small></Disclosure>
       <Disclosure label="Достижения" icon="medal" count={profile.earned.length+"/"+badges.length}>
       <div className="badges">{badges.map((title,index)=>{
@@ -110,6 +136,7 @@ export default function ProfilePage(){
       })}</div>
       </Disclosure>
       <div id="portraits"><Disclosure label="Персонаж" icon="user" open={portraits} onToggle={()=>showPortraits(!portraits)}>
+      {avatarCosts.some(cost=>cost>profile.xp) && <small>До следующего аватара: {avatarCosts.find(cost=>cost>profile.xp)!-profile.xp} XP</small>}
       <div className="skins portraits">{avatarCosts.map((xp,index)=>
         <button key={index} aria-label={portraitsBySlot[index]+(profile.xp<xp?", "+xp+" XP":"")} aria-pressed={profile.avatar===index} disabled={profile.xp<xp} onClick={()=>choose(index)}>
           <Avatar slot={index}/>
@@ -126,7 +153,23 @@ export default function ProfilePage(){
         }}><i/>{label}{locked && <small>{index===1?"1 награда":"2 награды"}</small>}</button>;
       })}</div>
       </Disclosure></div>
+      <Disclosure label={t("Приватность")} icon="lock">
+        <p>{en?"Daily counters exclude names, cards and IDs. Online stats are saved to your account without cards.":"В общих счётчиках нет имён, карт и ID. Статистика онлайн-игр хранится в аккаунте без карт."}</p>
+        {summary?.premium && gamePlatform()!=="yandex" && <button className="setting" disabled={visibility==="saving"} aria-pressed={!!summary?.privateProfile} onClick={togglePrivacy}>
+          <span>{en?"Hide profile":"Скрыть профиль"}</span><span className="lever" aria-hidden/>
+        </button>}
+        {visibility==="error" && <p role="alert">{en?"Could not save setting":"Не удалось сохранить настройку"}</p>}
+        <p>{summary?.privateProfile
+          ?en?"Hidden from rankings. Players at your table still see you.":"Профиль скрыт из рейтингов. За столом вас по-прежнему видно."
+          :en?"Your nickname, balance and manual profit are public. Style appears after 50 manual hands in one mode.":"Ник, баланс и прибыль за ручную игру открыты. Стиль появится после 50 ручных раздач в одном режиме."}</p>
+        <button className="setting" disabled={navigator.doNotTrack==="1" && !options.analytics} aria-pressed={options.analytics} onClick={()=>toggle("analytics")}>
+          {t("Статистика возвращений")}<span className="lever" aria-hidden/>
+        </button>
+        <p>{en?"A random ID links visits, game events and time to first move. Turning this off removes the ID, not past data.":"Случайный ID связывает визиты, игровые события и время до первого хода. Отключение удаляет ID с устройства, но не прошлые данные."}</p>
+        {navigator.doNotTrack==="1" && <p>{en?"Do Not Track is on.":"Включён Do Not Track."}</p>}
+      </Disclosure>
       </div>
     </section>
+    <MenuDock><Link className="key" href="/ranking"><Icon name="trophy"/>Рейтинг</Link></MenuDock>
   </main>;
 }

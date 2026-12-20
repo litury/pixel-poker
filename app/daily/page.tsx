@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {MenuDock} from "@/components/MenuDock";
 import {useEffect,useState} from "react";
 import {dailySpot} from "@/lib/daily";
 import {playerToken} from "@/lib/room/identity";
@@ -33,7 +34,7 @@ export default function Daily(){
   const spot=result && dailySpot(result.day);
   const solved=result?.choice!==undefined;
   return <main className="lab league"><section className="frame daily">
-    <Link href="/" className="small-link"><Icon name="back"/>Лобби</Link>
+    <Link href="/" className="small-link desktop-return"><Icon name="back"/>Лобби</Link>
     <h1>Раздача дня</h1>
     {error?<><p role="alert">Не удалось загрузить раздачу.</p><button className="key" onClick={()=>load()}>Попробовать снова</button></>:spot && result?<>
       <small>Тёрн · Общие карты</small>
@@ -50,5 +51,5 @@ export default function Daily(){
         <ShareCard title="Раздача дня" detail={result.day+" · "+(result.choice===spot.answer?"Точный ход":"Попробуй и ты")} path="/daily"/>
       </>}
     </>:<p>Загрузка…</p>}
-  </section></main>;
+  </section><MenuDock/></main>;
 }

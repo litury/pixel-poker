@@ -5,7 +5,7 @@
 .hand-history,.history-screen {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;font:15px/1.3 "Russo One",sans-serif;font-variant-numeric:tabular-nums}
 .history-screen {animation:soft-land .17s ease-out;padding-bottom:6px}
 .history-screen h3 {font-size:16px;color:var(--gold);margin:4px 0 6px}
-.history-screen p,.popup-body .move-review .note,.popup-body .fold-content p {font:14px/1.4 system-ui,sans-serif;color:#d4d8ef}
+.history-screen p,.popup-body .move-review .note,.popup-body .fold-content p {font:500 14px/1.4 var(--copy);color:#d4d8ef}
 .history-screen small,.decision-grade small,.popup-body .room-panel small {font-size:13px;color:#c0c3e1}
 .history-screen .history-empty {padding:16px 0;text-align:center}
 .hand-history .profit,.hand-history .icon-arrow,.decision-grade b {color:var(--aqua)}
@@ -71,3 +71,5 @@
   .popup-body:has(.hand-history) header {gap:5px}
   .live-panel .popup-body:has(.hand-history) h2 {font-size:14px}
 }
+.history-screen .session-focus {display:grid;gap:6px;padding:12px;background:#11142e;border-radius:8px}
+.history-screen .session-focus .small-link {display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--gold)}

@@ -11,11 +11,9 @@ html[data-light="2"] .stage .cloth {filter:hue-rotate(115deg)}
 .table-lights button:nth-child(3) i {background:#553c75}
 .game-shell .coach .radio-prompt .coach-copy strong {padding-right:0}
 .game-shell .finish-series {display:grid;place-items:center;gap:2px;font-size:15px;line-height:1.15}
-.finish-series span,.finish-series small {color:var(--paper);font:14px system-ui,sans-serif}
-.setting>span>small {display:block;color:#cacde4;font:14px system-ui,sans-serif}
-.menu-popup .popup-body:has(.mixer)::after {content:"";position:sticky;bottom:-18px;height:18px;margin-top:-30px;pointer-events:none;background:linear-gradient(transparent,#141530cc)}
-.menu-popup .popup-body:has(.mixer) {padding-bottom:18px}
-.menu-popup .mixer input {min-height:44px}
+.finish-series span,.finish-series small {color:var(--paper);font:500 14px var(--copy)}
+.setting>span>small {display:block;color:#cacde4;font:500 14px var(--copy)}
+.menu-popup .fold-content:has(.mixer) {margin-bottom:0}
 .game-shell .finish-series::before {content:"";background:url(/pixel/promotion.webp) right center/1200% 100% no-repeat;width:48px;height:48px;position:absolute;left:2px;image-rendering:pixelated;animation:result-frames .62s steps(11) both}
 .game-shell .finish-series {position:relative;padding:6px 6px 6px 44px;background:#161733f2;border:2px solid #635984;border-radius:10px;min-height:78px}
 .game-shell .series-actions a {background:#161733f2;border:2px solid #635984;border-radius:8px}
@@ -37,7 +35,7 @@ html[data-light="2"] .stage .cloth {filter:hue-rotate(115deg)}
 .take-control[data-delay="next"]::after {animation-duration:2600ms}
 @keyframes decision-time {to{transform:scaleX(0)}}
 .game-shell .coach-voice {align-self:center}
-.game-shell .coach-copy {font-family:system-ui,sans-serif;font-weight:500;line-height:1.16}
+.game-shell .coach-copy {font-family:var(--copy);font-weight:500;line-height:1.16}
 .game-shell .coach-copy strong,.game-shell .coach-copy small {font-family:"Russo One",sans-serif;font-weight:400}
 .game-shell .coach-copy small {font-size:clamp(11px,3vw,13px)}
 .game-shell .coach-copy .coach-line {font-weight:600}

@@ -10,7 +10,7 @@
 .play-style {color:var(--gold)}
 .play-style svg {filter:drop-shadow(0 2px #8e472d)}
 .fold-review {padding:10px 12px;border-left:3px solid var(--aqua);background:#121531;color:var(--aqua)}
-.fold-review p {color:var(--paper);font:14px/1.4 system-ui;margin-top:5px}
+.fold-review p {color:var(--paper);font:500 14px/1.4 var(--copy);margin-top:5px}
 .bank .in-pot {border-left:1px solid #736497;padding-left:7px;font:13px/1.2 "Russo One";color:var(--aqua);white-space:nowrap}
 .move-log small {display:flex;align-items:center;gap:8px;font-size:14px}
 .move-log small::after {content:"";flex:1;height:1px;background:#736497}

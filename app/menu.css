@@ -21,12 +21,12 @@
 .code-slots:focus-within .cursor-slot {box-shadow:inset 0 -4px var(--gold)}
 .guide {display:grid;gap:12px;text-align:center;padding:4px 0}
 .guide h3,.training-score b {color:var(--gold)}
-.guide p,.guide dd,.fold-content p {font:15px/1.45 system-ui,sans-serif}
+.guide p,.guide dd,.fold-content p {font:500 15px/1.45 var(--copy)}
 .guide small,.guide dd,.fold-content p {color:#ced6eb}
 .guide p,.guide dd,.fold-content p,.league .daily p,.league .duel-review p,.profile .frame>p {text-wrap:pretty;overflow-wrap:anywhere}
-.league .daily p,.league .duel-review p,.profile .frame>p {font:16px/1.45 system-ui,sans-serif;color:var(--paper)}
+.league .daily p,.league .duel-review p,.profile .frame>p {font:500 16px/1.45 var(--copy);color:var(--paper)}
 .league .daily p b,.fold-content p b {color:var(--gold)}
-.league .daily small {color:#ced6eb;font:14px/1.4 system-ui,sans-serif}
+.league .daily small {color:#ced6eb;font:500 14px/1.4 var(--copy)}
 .fold-content code,.room-panel .sizes span,.menu-popup header h2,.duel-intro {overflow-wrap:anywhere}
 .fold-content code {font:600 16px/1.5 monospace;color:var(--gold)}
 .guide dl>div {display:grid;grid-template-columns:78px 1fr;padding:9px 0;text-align:left;border-bottom:1px solid #ffffff21}
@@ -128,12 +128,18 @@
 @keyframes portrait-pick {50% {transform:translateY(-3px) scale(1.09);filter:brightness(1.3)}}
 @keyframes match-search {to {transform:translateY(-3px);opacity:.5}}
 @keyframes duel-banner {0%,100% {visibility:visible;opacity:0} 15%,80% {visibility:visible;opacity:1}}
-.mixer {display:grid;gap:12px;min-width:0}
-.mixer label {display:grid;grid-template-columns:78px minmax(0,1fr) 42px;align-items:center;gap:5px;font-size:14px}
+.mixer {display:grid;gap:2px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.mixer label {display:grid;grid-template-columns:72px minmax(0,1fr) 44px;align-items:center;gap:6px;font-size:14px}
 .mixer output {text-align:right;color:var(--aqua);font-variant-numeric:tabular-nums}
-.mixer input {width:100%;height:38px;touch-action:pan-y}
+.mixer input {width:100%;min-width:0;height:44px;touch-action:pan-y}
 .mixer .key {font-size:14px;min-height:44px}
-.mixer .segments button {font-size:12px}
+.voice-settings {display:grid;gap:8px;margin:6px 0;border-top:1px solid #ffffff24;padding-top:12px}
+.voice-settings strong {font:15px "Russo One",sans-serif;color:var(--gold)}
+.voice-settings small {min-height:2.6em;font:500 14px/1.3 var(--copy);color:#d4d8ef}
+.voice-modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.voice-modes button {min-height:44px;border:1px solid #686688;border-radius:6px;background:#282947;box-shadow:inset 0 -3px #141631;font:clamp(13px,3.7vw,15px)/1.2 "Russo One",sans-serif;padding:4px;transition:background .14s,color .14s}
+.voice-modes button[aria-pressed=true] {background:var(--gold);color:var(--night);border-color:#ffeaa4;box-shadow:inset 0 -3px #cf873e}
+.voice-modes button:active {translate:0 1px}
 .night-air {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 .night-air i {position:absolute;width:3px;height:3px;background:#ffed9c;box-shadow:0 0 7px 2px #ffd46287;animation:drift 9s ease-in-out infinite alternate}
 .night-air i:nth-child(1) {top:72%;left:13%}
