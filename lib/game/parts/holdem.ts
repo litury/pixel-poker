@@ -245,6 +245,14 @@ export function buildPots(players: Player[]): { amount: number; eligible: string
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 function finishHand(s: GameState): GameState {
+  const [leader,runnerUp]=[...s.players].sort((left,right)=>right.totalCommitted-left.totalCommitted);
+  const uncalled=leader.totalCommitted-runnerUp.totalCommitted;
+  if(uncalled>0 && inHand(leader)){
+    leader.stack+=uncalled;
+    leader.totalCommitted-=uncalled;
+    leader.committed=Math.max(0,leader.committed-uncalled);
+    s.currentBet=Math.max(...s.players.map(player=>player.committed));
+  }
   const remaining = s.players.filter(inHand);
   s.toAct = -1;
   s.handOver = true;

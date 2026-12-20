@@ -6,6 +6,24 @@ import {handResults} from "../progression";
 import {roomView} from "./roomView";
 import {TurnTimer} from "./turnTimer";
 import {TURN_SECONDS} from "../../../lib/room/protocol";
+import {cards} from "../../../lib/poker/cards";
+
+it.each(["call","fold"] as const)("excludes uncalled chips from wins and pot records on %s",action=>{
+  const room=emptyRoom();
+  fillTable(room,new Map([["first","Ada"],["second","Ben"]]),new Set());
+  const players=room.seats.slice(0,2).map((seat,index)=>{
+    seat!.stack=index===0?500:50;
+    return {id:seat!.seatId,name:seat!.name,stack:seat!.stack,isHuman:true};
+  });
+  const game=newHand(players,0,{deck:cards("As 2h Ah 7s 5d 3h 8s 9c 6s Jd Qs Kc")});
+  room.game=applyAction(applyAction(game,{type:"allin"}),{type:action});
+  const called=action==="call";
+  expect(room.game.results?.map(result=>result.amount)).toEqual([called?100:4]);
+  expect(room.game.players.map(player=>player.stack)).toEqual(called?[450,100]:[502,48]);
+  const [first,second]=handResults(room);
+  expect(first).toMatchObject({net:called?-50:2,biggestPot:called?0:4,counts:{wins:0}});
+  expect(second).toMatchObject({net:called?50:-2,biggestPot:called?100:0,counts:{wins:called?1:0}});
+});
 
 it("keeps personal quick results separate and uses the stack before blinds",()=>{
   const room=emptyRoom();

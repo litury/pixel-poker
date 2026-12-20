@@ -107,7 +107,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
   const animate=options.motion && !reduce;
   const hero = game?.players.find(player=>player.id===heroId);
   const results=game?.results??[];
-  const winners=results.flatMap((result,index)=>index && result.eligible.length===1 ? [] : result.winners);
+  const winners=results.flatMap(result=>result.winners);
   const net=hero ? results.reduce((sum,result)=>sum+payout(result,hero.id),0)-hero.totalCommitted : 0;
   const split=results[0]?.winners.length>1;
   const shared=split && results[0].winners.includes(heroId);
