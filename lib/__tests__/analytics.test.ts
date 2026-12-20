@@ -2,7 +2,21 @@ import {afterEach,expect,it,vi} from "vitest";
 
 afterEach(()=>{
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.resetModules();
+});
+
+it.each(["stickers","ad_01","room_ABCDE","private_id"])("limits Telegram launch and first move counters: %s",async source=>{
+  const {fetch}=browser();
+  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","telegram");
+  vi.stubGlobal("window",{location:{search:"?tgWebAppStartParam="+source}});
+  const {track,campaignMove}=await import("../analytics");
+  track("visit");
+  track("visit");
+  campaignMove();
+  campaignMove();
+  const events=fetch.mock.calls.map(call=>JSON.parse(call[1].body).event);
+  expect(events).toEqual(["stickers","ad_01"].includes(source)?["launch_"+source,"visit","move_"+source]:["visit"]);
 });
 
 function browser(dnt=false){

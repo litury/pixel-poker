@@ -1,6 +1,8 @@
 export const metrics=["visit","solo_start","first_action","hand_end","skip","queue","duel","duel_end","coach_detail"] as const;
 export type Metric=typeof metrics[number];
-export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy"] as const;
+const sources=["bot","channel","stickers","share","ad_01","ad_02","ad_03","ad_04","ad_05"] as const;
+export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy","progress_open","progress_auto",
+  ...sources.flatMap(source=>[`launch_${source}`,`move_${source}`] as const)] as const;
 type CounterEvent=typeof counterEvents[number];
 import {gamePlatform} from "./platform";
 const host=gamePlatform();
@@ -8,6 +10,7 @@ const platform=host==="yandex"?"web":host;
 
 let opened=false;
 let counted=false;
+let campaign:typeof sources[number]|undefined;
 let started:number|undefined;
 
 function send(path:string,body:object){
@@ -22,8 +25,19 @@ export function count(event:CounterEvent,elapsed?:number){
   if(event==="visit"){
     if(counted) return;
     counted=true;
+    if(platform==="telegram"){
+      const start=new URLSearchParams(window.location.search).get("tgWebAppStartParam");
+      campaign=sources.find(source=>source===start);
+      if(campaign) send("/api/counters",{platform,event:"launch_"+campaign});
+    }
   }
   send("/api/counters",{platform,event,elapsed:elapsed===undefined?undefined:Math.round(elapsed/1000)*1000});
+}
+
+export function campaignMove(){
+  if(!campaign) return;
+  count(`move_${campaign}`);
+  campaign=undefined;
 }
 
 export function track(event:Metric,elapsed?:number){

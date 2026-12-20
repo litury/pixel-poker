@@ -47,6 +47,7 @@ const sum=key=>days.reduce((total,row)=>total+Number(row[key]),0);
 const platforms=["web","telegram","vk"];
 const count=(row,event,hosts=platforms)=>hosts.reduce((total,host)=>total+(row.counters[host+":"+event]??0),0);
 const total=(event,hosts)=>days.reduce((value,row)=>value+count(row,event,hosts),0);
+const sources={bot:"Бот",channel:"Канал",stickers:"Пост со стикерами",share:"Пересылки",ad_01:"Реклама 01",ad_02:"Реклама 02",ad_03:"Реклама 03",ad_04:"Реклама 04",ad_05:"Реклама 05"};
 const general=[
   ["Запуски",total("visit")],["Раздачи с ботами",total("hand_end")],
   ["Раздачи в комнатах",total("room_hand",["server"])],["Раздачи Лиги",total("league_hand",["server"])],
@@ -79,6 +80,14 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
 </style><h1>Pixel Poker · 30 дней</h1>
 <p>Снимок на ${new Date().toISOString().slice(0,16).replace("T"," ")} UTC. Счётчики событий, не уникальные игроки.</p>
 <section>${general.map(([label,value])=>`<article>${label}<b>${value}</b></article>`).join("")}</section>
+<h2>Telegram · источники запусков</h2>
+<main><table><thead><tr><th>Источник</th><th>Запуски</th><th>С ручным ходом</th><th>Доля</th></tr></thead>
+<tbody>${Object.entries(sources).map(([source,label])=>{
+  const launches=total("launch_"+source,["telegram"]);
+  const moves=total("move_"+source,["telegram"]);
+  return `<tr><td>${label}</td><td>${launches}</td><td>${moves}</td><td>${launches?Math.round(moves*100/launches)+"%":"Нет данных"}</td></tr>`;
+}).join("")}</tbody></table></main>
+<p>Только ссылки с меткой startapp. Первый ручной ход считается один раз за запуск, включая онлайн. Это не число уникальных игроков.</p>
 <h2>События браузеров</h2>
 <main><table><thead><tr><th>Событие</th><th>Web</th><th>Telegram</th><th>VK</th></tr></thead>
 <tbody>${Object.entries(events).map(([event,label])=>`<tr><td>${label}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>
