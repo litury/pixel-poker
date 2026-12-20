@@ -1,10 +1,10 @@
 import {roomView,type RoomData,type SeatRecord} from "./roomView";
 import {addBot,freeSeat,sit} from "./seating";
 import {fillTable,SEAT_GRACE_MS} from "./quickTable";
+import {handResults,type QuickResult} from "../progression";
 import {NEXT_HAND_DELAY_MS,TurnTimer} from "./turnTimer";
 import { WebSocket } from "ws";
 import type { Database } from "../database";
-import { restore, snapshot, type LeagueSnapshot } from "./leagueSnapshot";
 import { applyAction, GameState, legalActions, newHand, PlayerAction } from "../../../lib/game";
 import {botDecision,PROFILES,rivals} from "../../../lib/game/bots";
 import { LEAGUE, advanceLeague, leagueView, leagueMessage, presence, boards, findDuel, type LeagueState } from "../../../lib/room/league";
@@ -21,7 +21,7 @@ interface Connection {
   token: string;
 }
 
-const emptyRoom = (): RoomData => ({
+export const emptyRoom = (): RoomData => ({
   seats: Array(MAX_SEATS).fill(null),
   tokens: {},
   hostSeatId: null,
@@ -36,9 +36,9 @@ const emptyRoom = (): RoomData => ({
 
 export class PokerRoom {
   private room = emptyRoom();
+  private results:QuickResult[]=[];
   private league?: LeagueState;
-  private savedLeague?:string;
-  private savedDeadline?:number|null;
+  private leagueStore?:Awaited<ReturnType<Database["loadLeagueAsync"]>>;
   private ranking?: ReturnType<typeof boards>;
   private clients = new Set<Connection>();
   private timer?: ReturnType<typeof setTimeout>;
@@ -55,6 +55,7 @@ export class PokerRoom {
   ready(){return this.queue;}
   hasPlace(token:string){return !!this.room.tokens[token] || this.reservations.has(token);}
   hasSpace(){return Object.keys(this.room.tokens).length+this.reservations.size<MAX_SEATS;}
+  activePeople(){return this.room.seats.filter(seat=>seat && !seat.isBot && seat.connected && !seat.away && !seat.leaving).length+this.reservations.size;}
   reserve(token:string){if(!this.room.tokens[token]) this.reservations.add(token);}
 
   private increment(event:string) {
@@ -111,7 +112,8 @@ export class PokerRoom {
 
   private async restoreAsync() {
     if (this.name === LEAGUE) {
-      this.league = restore(await this.database.loadAsync<LeagueSnapshot>(this.name));
+      this.leagueStore=await this.database.loadLeagueAsync();
+      this.league=this.leagueStore.state;
       this.league.onEvent=event=>this.increment(event);
       advanceLeague(this.league, Date.now());
       for (const match of new Set(this.league.matches.values())) {
@@ -120,8 +122,13 @@ export class PokerRoom {
       await this.saveLeagueAsync(this.league);
       return;
     }
-    const saved = await this.database.loadAsync<RoomData>(this.name);
+    const saved = await this.database.loadAsync<RoomData & {allowCoach?:boolean}>(this.name);
     if (!saved) return;
+    if(saved.allowCoach===false){
+      saved.allowAuto=false;
+      for(const seat of saved.seats) if(seat && !seat.isBot) seat.coached=true;
+    }
+    delete saved.allowCoach;
     this.room = saved;
     for (const seat of saved.seats) {
       if(!seat) continue;
@@ -271,20 +278,19 @@ export class PokerRoom {
         } else this.removeSeat(target.seatId);
         break;
       }
-      case "allowCoach":
+      case "allowAuto":
         hostOnly();
         if(typeof msg.on!=="boolean") throw new Error("Неверная настройка");
-        this.room.allowCoach=msg.on;
-        if(!msg.on) for(const seat of this.room.seats) if(seat){seat.coached=false;seat.auto=false;}
+        this.room.allowAuto=msg.on;
+        if(!msg.on) for(const seat of this.room.seats) if(seat) seat.auto=false;
         break;
       case "auto":
-        if(!me || typeof msg.on!=="boolean" || (msg.on && (!me.coached || this.room.allowCoach===false))) throw new Error("Автоход недоступен");
+        if(!me || typeof msg.on!=="boolean" || (msg.on && (!me.coached || this.room.allowAuto===false))) throw new Error("Автоход недоступен");
         me.auto=msg.on;
         break;
       case "coach":
         if (!me) throw new Error("Сначала займите место");
         if (typeof msg.on !== "boolean") throw new Error("Неверная настройка");
-        if(msg.on && this.room.allowCoach===false) throw new Error("Ведущий отключил помощь");
         me.coached = msg.on;
         if(!msg.on) me.auto=false;
         break;
@@ -298,16 +304,17 @@ export class PokerRoom {
         const action = msg.action;
         if (!action || !["fold","check","call","allin","raise","bet"].includes(action.type) ||
           (["bet","raise"].includes(action.type) && !Number.isSafeInteger(action.amount))) throw new Error("Неверный ход");
-        this.apply(action);
+        this.apply(action,msg.automatic?me:undefined);
         me.timeouts = 0;
         break;
       }
     }
   }
 
-  private apply(action: PlayerAction) {
+  private apply(action: PlayerAction,automatic?:SeatRecord) {
     const g = this.room.game!;
     this.room.game = applyAction(g, action);
+    if(automatic && this.quick) automatic.usedAuto=true;
     if (this.room.game.handOver) this.endHand();
   }
 
@@ -320,6 +327,7 @@ export class PokerRoom {
 
   private endHand() {
     this.increment("room_hand");
+    if(this.quick) this.results=handResults(this.room);
     const g = this.room.game!;
     for (const p of g.players) {
       const seat = this.seatById(p.id);
@@ -342,7 +350,11 @@ export class PokerRoom {
       return;
     }
     // Cash game: busted players auto-rebuy
-    for (const { s } of eligible) if (s.stack <= 0) s.stack = START_STACK;
+    for (const { s } of eligible) {
+      if (s.stack <= 0) s.stack = START_STACK;
+      delete s.usedAuto;
+      delete s.forced;
+    }
 
     // Move the button clockwise to the next eligible seat after the previous button
     const prevIdx = this.room.seats.findIndex((s) => s?.seatId === this.room.buttonSeatId);
@@ -372,6 +384,7 @@ export class PokerRoom {
       if (seat.isBot && this.clock.botAt<=now) {
         this.apply(botDecision(g, PROFILES[seat.personality!]));
       } else if (r.turnDeadline !== null && now >= r.turnDeadline - 50) {
+        seat.forced=true;
         // Timed out: check if possible, otherwise fold. Two timeouts in a row sits them out.
         if (!seat.away && !seat.leaving) {
           this.increment("room_timeout");
@@ -392,12 +405,7 @@ export class PokerRoom {
     const due=[...state.matches.values()].some(match=>match.deadline<=Date.now());
     const deadline=advanceLeague(state,Date.now());
     const next = Number.isFinite(deadline) ? deadline : null;
-    const encoded=JSON.stringify(snapshot(state));
-    if(encoded!==this.savedLeague || next!==this.savedDeadline){
-      await this.database.saveJsonAsync(this.name,encoded,next);
-      this.savedLeague=encoded;
-      this.savedDeadline=next;
-    }
+    await this.leagueStore!.saveAsync();
     this.flushCounters();
     this.schedule(next);
     const connections = [...this.clients];
@@ -409,7 +417,10 @@ export class PokerRoom {
     }
     for(const conn of connections) {
       const token=conn.token;
-      if(token && (due || !audience || audience.includes(token))) this.send(conn,leagueView(state,token,online,this.ranking,finalHand));
+      if(!token || (!due && audience && !audience.includes(token))) continue;
+      const view=leagueView(state,token,online,this.ranking,finalHand);
+      if(process.env.TEST_LEAGUE==="true") view.testLeague=true;
+      this.send(conn,view);
     }
   }
 
@@ -420,14 +431,15 @@ export class PokerRoom {
         if(!seat?.expires) continue;
         if(seat.expires>Date.now()){expiry=Math.min(expiry,seat.expires);continue;}
         delete seat.expires;
-        if(this.inHand(seat.seatId)) seat.leaving=true;
+        if(this.room.game && !this.room.game.handOver && this.room.game.players.some(player=>player.id===seat.seatId)) seat.leaving=true;
         else this.removeSeat(seat.seatId);
       }
       fillTable(this.room,this.waiting,this.reservations);
     }
     const due=Math.min(this.clock.scheduleNext(this.room,this.quick)??Infinity,expiry);
     const at=Number.isFinite(due)?due:null;
-    await this.database.saveAsync(this.name, this.room, at);
+    await this.database.saveAsync(this.name, this.room, at,this.results);
+    this.results=[];
     this.flushCounters();
     this.schedule(at);
     this.broadcastState();

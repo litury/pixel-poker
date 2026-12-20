@@ -1,7 +1,11 @@
-import { readdir, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import {migrate} from "./migrate";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import {progressHandler,type QuickResult} from "../progression";
+import {leagueRepository} from "./league";
+import {trainingHandler} from "./training";
+import {saveCounts} from "./playStats";
+import {LEAGUE} from "../../../lib/room/league";
 
 export async function connectAsync(_url: string, _onFailure: (error: Error) => void) {
   const pool = new Pool({ connectionString: _url, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
@@ -11,22 +15,16 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
   try {
     const result = await lock.query("SELECT pg_try_advisory_lock(91350211) AS acquired");
     if (!result.rows[0].acquired) throw new Error("База уже обслуживается другим игровым сервером");
-    await lock.query("BEGIN");
-    await lock.query("CREATE TABLE IF NOT EXISTS poker_migrations (name text PRIMARY KEY)");
-    const directory = resolve("server/sql");
-    for (const file of (await readdir(directory)).filter(name => name.endsWith(".sql")).sort()) {
-      const applied = await lock.query("SELECT 1 FROM poker_migrations WHERE name=$1", [file]);
-      if (applied.rowCount) continue;
-      await lock.query(await readFile(resolve(directory, file), "utf8"));
-      await lock.query("INSERT INTO poker_migrations(name) VALUES($1)", [file]);
-    }
-    await lock.query("COMMIT");
+    await migrate(lock);
   } catch (error) {
     lock.release(true);
     await pool.end();
     throw error;
   }
   return {
+    loadLeagueAsync:()=>leagueRepository(pool),
+    progress:progressHandler(pool),
+    training:trainingHandler(pool),
     async dailyAsync(day:string,player:string,choice?:number){
       if(choice!==undefined){
         await pool.query("INSERT INTO poker_daily_answers VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[day,player,choice]);
@@ -67,20 +65,37 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
       return result.rowCount===1;
     },
     async activeAsync(): Promise<string[]> {
-      const result = await pool.query("SELECT code FROM poker_rooms WHERE deadline IS NOT NULL");
+      const result = await pool.query(`SELECT code FROM poker_rooms WHERE deadline IS NOT NULL
+        UNION ALL SELECT $1::text WHERE EXISTS (SELECT FROM poker_duels WHERE ended_at IS NULL)`,[LEAGUE]);
       return result.rows.map(row => row.code);
     },
     async loadAsync<State>(_code: string): Promise<State | undefined> {
       const result = await pool.query("SELECT state FROM poker_rooms WHERE code=$1", [_code]);
       return result.rows[0]?.state;
     },
-    async saveAsync(_code: string, _state: unknown, _deadline: number | null) {
-      await this.saveJsonAsync(_code,JSON.stringify(_state),_deadline);
-    },
-    async saveJsonAsync(_code:string, json:string, _deadline:number|null) {
-      await pool.query(`INSERT INTO poker_rooms(code,state,deadline) VALUES($1,$2,$3)
-        ON CONFLICT(code) DO UPDATE SET state=excluded.state,deadline=excluded.deadline,updated_at=now()`,
-        [_code, json, _deadline]);
+    async saveAsync(_code: string, _state: unknown, _deadline: number | null,results:QuickResult[]=[]) {
+      if(!results.length){
+        await pool.query(`INSERT INTO poker_rooms(code,state,deadline) VALUES($1,$2,$3)
+          ON CONFLICT(code) DO UPDATE SET state=excluded.state,deadline=excluded.deadline,updated_at=now()`,
+          [_code,JSON.stringify(_state),_deadline]);
+        return;
+      }
+      const client=await pool.connect();
+      try{
+        await client.query("BEGIN");
+        for(const {session_id,hand,player,net,automatic,counts} of results){
+          const recorded=await client.query(`INSERT INTO poker_quick_results(session_id,hand,player,net,automatic)
+            VALUES($1,$2,$3,$4,$5) ON CONFLICT(session_id,hand) DO NOTHING`,[session_id,hand,player,net,automatic]);
+          if(recorded.rowCount && counts) await saveCounts(client,"quick",{player,automatic,counts});
+        }
+        await client.query(`INSERT INTO poker_rooms(code,state,deadline) VALUES($1,$2,$3)
+          ON CONFLICT(code) DO UPDATE SET state=excluded.state,deadline=excluded.deadline,updated_at=now()`,
+          [_code,JSON.stringify(_state),_deadline]);
+        await client.query("COMMIT");
+      }catch(error){
+        await client.query("ROLLBACK");
+        throw error;
+      }finally{client.release();}
     },
     async closeAsync() {
       lock.release(true);

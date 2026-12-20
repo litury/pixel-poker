@@ -7,14 +7,16 @@ import pg from "pg";
 import { makeRoomCode } from "../../lib/room/protocol";
 import { LEAGUE } from "../../lib/room/league";
 import { connectAsync } from "./client";
+import {connectAsync as connectDatabase} from "../src/database";
+import {verifyLogin} from "../src/auth";
 
 const PORT = 18791;
 const DATABASE = process.env.TEST_DATABASE_URL;
 
-async function startAsync() {
+async function startAsync(progress=true) {
   const child = spawn(process.execPath, ["--import","tsx","server/src/index.ts"], {
     env: {...process.env, DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",
-      APP_ORIGINS:"http://127.0.0.1:" + PORT, ALLOW_GUESTS:"true"},
+      APP_ORIGINS:"http://127.0.0.1:" + PORT, ALLOW_GUESTS:"true",QUICK_PROGRESS:String(progress)},
     stdio:["ignore","pipe","inherit"],
   });
   const ready = await Promise.race([once(child.stdout,"data"), once(child,"exit")]);
@@ -37,6 +39,8 @@ test("возврат в комнату и лигу после перезапус
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider:"web",proof,...body}),
     });
     const {day}=await (await post("daily",first,{})).json();
+    assert.equal((await post("progress","bad",{})).status,401);
+    assert.equal((await (await post("progress",first,{net:900})).json()).manual.hands,0);
     const vote=await (await post("daily",first,{day,choice:1})).json();
     assert.equal(vote.choice,1);
     const {code:linkCode}=await (await post("account/link",first,{action:"issue"})).json();
@@ -44,7 +48,44 @@ test("возврат в комнату и лигу после перезапус
     const redeem={action:"redeem",code:linkCode};
     assert.equal((await post("account/link",device,redeem)).status,204);
     assert.equal((await post("account/link",randomUUID(),redeem)).status,410);
+    const profile={day:"2026-01-03",hands:2,wins:1,net:6,xp:15,today:2,todayWins:1,avatar:0,
+      earned:[0],reviews:{flop:{total:2,missed:1}}};
+    const series={hands:2,net:6,completed:0,best:null,xp:15,accurate:1,decisions:2};
+    const save={action:"save",profile,series};
+    assert.equal((await post("training","bad",save)).status,401);
+    assert.equal((await post("training",second,{action:"read"})).status,403);
+    assert.equal((await post("training",first,{...save,profile:{...profile,wins:3}})).status,400);
+    assert.equal((await post("training",first,save)).status,204);
+    assert.equal((await post("training",device,save)).status,409);
     assert.deepEqual(await (await post("daily",device,{day,choice:0})).json(),vote);
+    await stopAsync();
+    const database=await connectDatabase(DATABASE,error=>{throw error;});
+    try{
+      const player=await database.playerAsync("web",verifyLogin({provider:"web",proof:first})!);
+      const record={player,session_id:randomUUID(),hand:1,net:30,automatic:false,
+        counts:{hands:1,folds:0,entries:1,raises:1,shows:0,wins:0,steals:1}};
+      const key="quick:test:"+randomUUID();
+      await database.saveAsync(key,{hand:1},null,[record]);
+      await database.saveAsync(key,{hand:1},null,[record]);
+      await database.saveAsync(key,{hand:2},null,[{...record,hand:2,net:-10}]);
+      await database.saveAsync(key,{hand:3},null,[{...record,hand:3,net:70,automatic:true}]);
+      await assert.rejects(database.saveAsync(key,{hand:4},null,[{...record,player:randomUUID(),hand:4}]));
+      assert.deepEqual(await database.loadAsync(key),{hand:3});
+      await database.saveAsync(key,{hand:5},null,[{...record,session_id:randomUUID(),hand:5,net:-8}]);
+    }finally{await database.closeAsync();}
+    stopAsync=await startAsync(false);
+    assert.deepEqual(await (await post("training",device,{action:"read"})).json(),{profile,series});
+    assert.deepEqual(await (await post("progress",first,{})).json(),{rating:1000,games:0,name:null});
+    await stopAsync();
+    stopAsync=await startAsync();
+    const results=await (await post("progress",device,{})).json();
+    const comparisons=await (await post("progress",device,{comparison:true})).json();
+    assert.equal(comparisons.find((row:{automatic:boolean})=>row.automatic).mine.hands,1);
+    assert.equal(comparisons.find((row:{automatic:boolean})=>!row.automatic).mine.hands,3);
+    assert.ok(comparisons.every((row:{everyone:unknown})=>row.everyone===null));
+    assert.deepEqual(results.manual,{hands:3,net:12,today:12,week:12,best:20,last:-8,lastHands:1,trend:[0,30,20,12]});
+    assert.equal(results.auto.net,70);
+    assert.equal((await (await post("progress",second,{})).json()).manual.net,0);
     const metric=(body:unknown)=>fetch("http://127.0.0.1:"+PORT+"/api/metrics",{
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
     });
@@ -77,9 +118,13 @@ test("возврат в комнату и лигу после перезапус
     host.send({type:"sit", name:"Ada"});
     host.send({type:"auto",on:true});
     await host.waitAsync(packet=>packet.type==="state" && !!packet.view.seats[0]?.auto);
-    host.send({type:"allowCoach",on:false});
-    await host.waitAsync(packet=>packet.type==="state" && packet.view.allowCoach===false && !packet.view.seats[0]?.auto);
+    host.send({type:"allowAuto",on:false});
+    await host.waitAsync(packet=>packet.type==="state" && packet.view.allowAuto===false && !packet.view.seats[0]?.auto && !!packet.view.seats[0]?.coached);
+    host.send({type:"coach",on:false});
+    await host.waitAsync(packet=>packet.type==="state" && !packet.view.seats[0]?.coached);
     host.send({type:"coach",on:true});
+    await host.waitAsync(packet=>packet.type==="state" && !!packet.view.seats[0]?.coached);
+    host.send({type:"auto",on:true});
     await host.waitAsync(packet=>packet.type==="error");
     host.send({type:"addBot"});
     host.send({type:"start"});
@@ -120,6 +165,7 @@ test("возврат в комнату и лигу после перезапус
     assert.ok(final.type === "league");
     assert.equal(final.me?.rating,1016);
     assert.equal(final.me?.games,1);
+    assert.deepEqual(await (await post("progress",device,{summaryOnly:true})).json(),{rating:1016,games:1,name:"Guest0"});
     const guests=await Promise.all(Array.from({length:7},()=>connectAsync(PORT,"QUICK-PLAY")));
     for(const [index,guest] of guests.entries()){
       await guest.waitAsync(packet=>packet.type==="state" && !!packet.view.quick);
@@ -134,7 +180,7 @@ test("возврат в комнату и лигу после перезапус
       assert.equal(packet.view.game.players.length,6);
       assert.equal(packet.view.game.deck.length,0);
     }
-    guests[0].send({type:"allowCoach",on:false});
+    guests[0].send({type:"allowAuto",on:false});
     await guests[0].waitAsync(packet=>packet.type==="error");
     for(const guest of guests) guest.socket.close();
     const counts=await totals();

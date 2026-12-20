@@ -25,7 +25,7 @@ async function mainAsync() {
   const api = apiHandler(tickets.issueAsync, async () => {
     await database.healthAsync();
     return Response.json({ok:true,rooms:rooms.size,connections:sockets.clients.size});
-  },collect(database.metricAsync),counters(database.countAsync),accountLink(database),daily(database));
+  },collect(database.metricAsync),counters(database.countAsync),accountLink(database),daily(database),database.progress,database.training);
   const limits = new Map<string,number>();
   const heartbeat = setInterval(() => {
     limits.clear();
@@ -59,7 +59,12 @@ async function mainAsync() {
   }
   function quickTable(token:string){
     const tables=[...rooms.values()].filter(room=>room.quick);
-    let target=tables.find(room=>room.hasPlace(token)) ?? tables.find(room=>room.hasSpace());
+    let target=tables.find(room=>room.hasPlace(token));
+    if(!target){
+      for(const table of tables){
+        if(table.hasSpace() && (!target || table.activePeople()>target.activePeople())) target=table;
+      }
+    }
     if(!target){
       let index=1;
       while(rooms.has("quick:"+index)) index++;

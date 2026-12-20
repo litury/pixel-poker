@@ -8,7 +8,7 @@ const newId = () => crypto.randomUUID().slice(0, 8);
 export function sit(room:RoomData,quick:boolean,token:string,name:string,index:number){
   const seatId=newId();
   room.seats[index]={seatId,name,isBot:false,connected:true,away:false,leaving:false,
-    coached:room.allowCoach!==false,stack:START_STACK,timeouts:0};
+    coached:true,stack:START_STACK,timeouts:0};
   room.tokens[token]=seatId;
   if(!quick) room.hostSeatId??=seatId;
 }

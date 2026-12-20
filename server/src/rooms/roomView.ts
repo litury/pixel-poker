@@ -1,14 +1,19 @@
 import type {GameState} from "../../../lib/game";
+import {progressEnabled} from "../progression";
 import {redactGame,type RoomSeat,type RoomView} from "../../../lib/room/protocol";
 
 export interface SeatRecord extends RoomSeat {
+  session?:RoomView["session"];
+  sessionId?:string;
+  usedAuto?:boolean;
+  forced?:boolean;
   expires?:number;
   stack: number;
   timeouts: number;
 }
 
 export interface RoomData {
-  allowCoach?:boolean;
+  allowAuto?:boolean;
   reactions?:Record<string,number>;
   seats: (SeatRecord | null)[];
   tokens: Record<string, string>;
@@ -25,8 +30,9 @@ export interface RoomData {
 export function roomView(room:RoomData, name:string, quick:boolean, seatId: string | null): RoomView {
   return {
     quick,
+    session:quick && progressEnabled && seatId?room.seats.find(seat=>seat?.seatId===seatId)?.session:undefined,
     code: quick?"Быстрый стол":name,
-    allowCoach:room.allowCoach!==false,
+    allowAuto:room.allowAuto!==false,
     reactions:room.reactions,
 
     seats: room.seats.map((s) =>

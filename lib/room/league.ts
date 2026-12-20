@@ -32,8 +32,8 @@ export interface Rank {
   points?: number;
 }
 
-interface Outcome {
-  opponentId:string;
+export interface Outcome {
+  opponentId:string|null;
   friendly:boolean;
   review?:Review;
   stacks?: number[];
@@ -43,7 +43,9 @@ interface Outcome {
   reason: "chips" | "timeout" | "quit";
 }
 
-interface Duel {
+export interface Duel {
+  id:string;
+  usedAuto?:string[];
   auto?:Record<string,boolean>;
   coaching?: Record<string,boolean>;
   reactions?:Record<string,number>;
@@ -55,6 +57,9 @@ interface Duel {
 }
 
 export interface LeagueState {
+  onHand?:(duel:Duel)=>void;
+  onFinish?:(duel:Duel,results:Outcome[])=>void;
+  onChange?:(token:string)=>void;
   network:Map<string,Network>;
   connected:Set<string>;
   invites:Map<string,{to:string;until:number}>;
@@ -73,6 +78,7 @@ export function newLeague(): LeagueState {
 }
 
 export interface LeagueView {
+  testLeague?:boolean;
   finalHand?:GameState;
   social?:SocialView;
   friendly?:boolean;
@@ -112,6 +118,7 @@ function finish(state:LeagueState, duel:Duel, score:number, reason:Outcome["reas
   const [first,second] = duel.ids.map(token=>state.users.get(token)!);
   const expected = 1 / (1 + 10 ** ((second.rating-first.rating)/400));
   const delta = duel.friendly?0:Math.round(32 * (score-expected));
+  const outcomes:Outcome[]=[];
   for (const [index,player] of [first,second].entries()) {
     const points = index && delta ? -delta : delta;
     const value = index ? 1-score : score;
@@ -126,14 +133,20 @@ function finish(state:LeagueState, duel:Duel, score:number, reason:Outcome["reas
     }
     const stacks=reason==="chips" ? [duel.game.players[index].stack,duel.game.players[1-index].stack] : undefined;
     const review=publicReview(duel.game);
-    state.results.set(player.id,{score:value,delta:points,opponent:rival.name,opponentId:rival.id,friendly:!!duel.friendly,reason,stacks,review});
+    const outcome={score:value,delta:points,opponent:rival.name,opponentId:rival.id,friendly:!!duel.friendly,reason,stacks,review};
+    outcomes.push(outcome);
+    state.results.set(player.id,outcome);
     state.matches.delete(player.id);
   }
+  state.onFinish?.(duel,outcomes);
 }
 
 function settle(state:LeagueState, duel:Duel, now:number) {
   const {game} = duel;
-  if(game.handOver) state.onEvent?.("league_hand");
+  if(game.handOver){
+    state.onEvent?.("league_hand");
+    state.onHand?.(duel);
+  }
   duel.deadline = now + (game.handOver ? 4500 : turnMs);
   if (!game.handOver || (game.handNumber<ROUNDS && game.players.every(player=>player.stack>0))) return;
   const [first,second] = game.players;
@@ -148,7 +161,7 @@ function startMatch(state:LeagueState,ids:string[],now:number,friendly:boolean){
     return {id,name,stack:START_STACK,isHuman:true};
   });
   const game=newHand(seats,crypto.getRandomValues(new Uint8Array(1))[0]%2,{handNumber:1});
-  const match={ids,game,offline:{},deadline:now+turnMs,friendly};
+  const match={id:crypto.randomUUID(),ids,game,offline:{},deadline:now+turnMs,friendly};
   state.onEvent?.("match_start");
   for(const seat of seats) state.matches.set(seat.id,match);
 }
@@ -161,7 +174,7 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     (duel.auto??={})[id]=message.on;
     return;
   }
-  if(message.type==="coach" && duel?.friendly && typeof message.on==="boolean"){
+  if(message.type==="coach" && duel && typeof message.on==="boolean"){
     const coaching=duel.coaching??={};
     coaching[state.users.get(token)!.id]=message.on;
     if(!message.on && duel.auto) delete duel.auto[state.users.get(token)!.id];
@@ -173,6 +186,8 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
   }
   if(message.type==="social" && !duel){
     const rival=socialAction(state,token,message,now);
+    state.onChange?.(token);
+    for(const [other,player] of state.users) if(player.id===message.id) state.onChange?.(other);
     if(rival) startMatch(state,[rival,token],now,true);
     return;
   }
@@ -186,6 +201,7 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     else ids.delete(message.id);
     if(ids.size>50) throw new Error("Лимит друзей");
     state.follows.set(user.id,[...ids]);
+    state.onChange?.(token);
     return;
   }
   if(message.type==="cancelQueue" || message.type==="leave") {
@@ -204,6 +220,7 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     }
     player.name=name;
     state.users.set(token,player);
+    state.onChange?.(token);
     state.results.delete(player.id);
     clearChallenges(state,player.id);
     const practice=message.practice===true;
@@ -228,6 +245,7 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     throw new Error("Ход недоступен");
   }
   duel.game=applyAction(game,action);
+  if(message.automatic && !duel.usedAuto?.includes(token)) (duel.usedAuto??=[]).push(token);
   settle(state,duel,now);
   if(duel.game.handOver && !findDuel(state,token)) return duel.game;
 }
@@ -269,6 +287,7 @@ export function advanceLeague(state:LeagueState,now:number) {
     }
     if(game.handOver && now>=duel.deadline) {
       duel.reactions={};
+      duel.usedAuto=[];
       duel.game=newHand(game.players,1-game.button,{handNumber:game.handNumber+1});
       settle(state,duel,now);
     }
@@ -315,7 +334,7 @@ export function leagueView(state:LeagueState,token:string,online:number,ranking=
     const game=duel.game;
     const seats:RoomView["seats"]=Array(MAX_SEATS).fill(null);
     game.players.forEach((player,index)=>{
-      const coached=!!duel.friendly && (duel.coaching?.[player.id]??true);
+      const coached=duel.coaching?.[player.id]??true;
       seats[index*3]={name:player.name,seatId:player.id,isBot:false,connected:!duel.offline[player.id],away:false,leaving:false,coached,auto:coached && !!duel.auto?.[player.id]};
     });
     view.table={reactions:duel.reactions,code:"Лига",seats,mySeatId:user.id,hostSeatId:null,started:true,game:redactGame(game,user.id),

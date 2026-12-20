@@ -27,6 +27,7 @@ services:
       APP_ORIGINS: ${APP_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080}
       TRUST_PROXY: "true"
       ALLOW_GUESTS: ${ALLOW_GUESTS:-true}
+      QUICK_PROGRESS: ${QUICK_PROGRESS:-true}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       VK_APP_ID: ${VK_APP_ID:-}
       VK_APP_SECRET: ${VK_APP_SECRET:-}

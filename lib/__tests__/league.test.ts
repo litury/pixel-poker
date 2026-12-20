@@ -29,11 +29,14 @@ describe("league",()=>{
     leagueMessage(state,"Ada",{type:"queue",name:"Ada"},5);
     expect(findDuel(state,"Ada")?.friendly).toBe(false);
   });
-  it("разрешает персональные подсказки только в дружеской дуэли",()=>{
+  it("даёт советы обоим игрокам в рейтинге, но разрешает автоход только без Elo",()=>{
     const state=pair();
     const coached=()=>leagueView(state,"Ada",2,boards(state,"2026-01")).table!.seats.flatMap(seat=>seat?[seat.coached]:[]);
-    expect(coached()).toEqual([false,false]);
-    expect(()=>leagueMessage(state,"Ada",{type:"coach",on:true},1)).toThrow();
+    expect(coached()).toEqual([true,true]);
+    leagueMessage(state,"Ada",{type:"coach",on:false},1);
+    expect(coached().sort()).toEqual([false,true]);
+    leagueMessage(state,"Ada",{type:"coach",on:true},1);
+    expect(coached()).toEqual([true,true]);
     expect(()=>leagueMessage(state,"Ada",{type:"auto",on:true},1)).toThrow();
     findDuel(state,"Ada")!.friendly=true;
     leagueMessage(state,"Ada",{type:"auto",on:true},1);
@@ -82,14 +85,14 @@ describe("league",()=>{
     expect(limited("second",10)).toBe(true);
     expect(limited("second",2000)).toBe(false);
   });
-  it("pairs once, keeps personal data private and rejects coaching",()=>{
+  it("pairs once, keeps personal data private and rejects malformed coaching settings",()=>{
     const state=pair();
     const view=leagueView(state,"Ada",2);
     expect(view.table?.game?.players[1].hole).toEqual([-1,-1]);
     expect(view.table?.game?.deck).toEqual([]);
     expect(leagueView(state,"spectator",3).table).toBeUndefined();
     expect(()=>leagueMessage(state,"Ada",{type:"queue",name:"Duplicate"},1)).toThrow();
-    expect(()=>leagueMessage(state,"Ada",JSON.parse('{"type":"coach","on":true}'),1)).toThrow();
+    expect(()=>leagueMessage(state,"Ada",JSON.parse('{"type":"coach","on":"false"}'),1)).toThrow();
     expect(standings(state)).toEqual([]);
   });
   it("scores a six-hand tie once and rejects stale actions",()=>{

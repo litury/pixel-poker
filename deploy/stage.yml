@@ -1,6 +1,8 @@
 services:
   api:
     image: pixel-poker-stage:api
+    environment:
+      TEST_LEAGUE: "true"
     mem_limit: 224m
     cpus: 0.6
   web:

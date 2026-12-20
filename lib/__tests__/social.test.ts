@@ -1,6 +1,5 @@
 import {expect,it} from "vitest";
 import {advanceLeague,findDuel,leagueMessage,leagueView,newLeague,presence} from "../room/league";
-import {restore,snapshot} from "@/server/src/rooms/leagueSnapshot";
 import {parseReview} from "../room/review";
 import {dailySpot} from "../daily";
 
@@ -33,7 +32,7 @@ it("keeps friends mutual and excludes unranked rematches from Elo",()=>{
   const {state,first,second}=players();
   const now=Date.now();
   leagueMessage(state,"Ada",{type:"social",action:"request",id:second},now);
-  expect(leagueView(restore(snapshot(state)),"Ada",2).social?.sent).toEqual([second]);
+  expect(leagueView(state,"Ada",2).social?.sent).toEqual([second]);
   expect(leagueView(state,"Ben",2).social?.pending[0].id).toBe(first);
   leagueMessage(state,"Ben",{type:"social",action:"request",id:first},now);
   expect(leagueView(state,"Ada",2).social?.available).toEqual([second]);
@@ -42,8 +41,8 @@ it("keeps friends mutual and excludes unranked rematches from Elo",()=>{
   leagueMessage(state,"Ben",{type:"social",action:"accept",id:first},now);
   expect(findDuel(state,"Ada")?.friendly).toBe(true);
   leagueMessage(state,"Ben",{type:"leave"},now);
-  const restored=restore(snapshot(state));
-  const view=leagueView(restored,"Ada",0);
+  presence(state,"Ben",false,now);
+  const view=leagueView(state,"Ada",0);
   expect(view.me).toMatchObject({rating:984,games:1,points:0});
   expect(view.result?.delta).toBe(0);
   expect(view.social?.recent[0]).toMatchObject({wins:1,meeting:{wins:1,losses:1}});
