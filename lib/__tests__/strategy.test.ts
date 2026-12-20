@@ -56,6 +56,23 @@ it("changes the range by seat, depth and preceding action",()=>{
   expect(pick()).toBe("fold");
 });
 
+it("opens wider in late position across all 1326 combinations",()=>{
+  let game=table();
+  const deck=fullDeck();
+  for(const expected of [158,246,366,582]){
+    const seat=game.toAct;
+    const menu=actionMenu(game);
+    const facts=spotFacts(game,seat);
+    let opens=0;
+    for(const first of deck) for(const second of deck.slice(first+1)){
+      game.players[seat].hole=[first,second];
+      if(preflop(game,seat,facts,menu,.2).decision.choice!=="fold") opens++;
+    }
+    expect(opens).toBe(expected);
+    game=applyAction(game,{type:"fold"});
+  }
+});
+
 it("counts overlapping draws once and excludes completed hands",()=>{
   expect(drawInfo(cards("Ac 5c"),cards("2c 9c Kh"))).toMatchObject({outs:9,percent:35});
   expect(drawInfo(cards("8c 7c"),cards("6c 9c Kh"))).toMatchObject({outs:15});

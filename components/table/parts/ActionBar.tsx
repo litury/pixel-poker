@@ -68,7 +68,9 @@ export function ActionBar({auto,takeOver}:{auto:boolean;takeOver:()=>void}) {
     </> : kind==="solo" && game.players.find(player=>player.id===heroId)?.folded ?
       <button className="key next-hand" onClick={skipFoldedHand}>{t("Пропустить ходы ботов")}</button> : mine ?
       <Decision key={game.handNumber+":"+game.history.length} game={game}/> : step?null:
-      <span className="waiting">{!seated && t("Наблюдение")+" · "}{t("Ходит")} {actor}</span>}
+      <span className="waiting">{!seated && t("Наблюдение")+" · "}{seated && !hero?.folded && (room?coachOn:mode==="coach")
+        ? (en?"Stack: ":"Стек: ")+(hero?.stack??0)+" · "+((hero?.stack??0)/game.bb).toLocaleString(en?"en":"ru")+" "+t("ББ")
+        :t("Ходит")+" "+actor}</span>}
   </div>;
 }
 

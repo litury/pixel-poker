@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import {coachStatus} from "@/lib/coach/status";
-import {beginTraining,count,firstAction,track} from "@/lib/analytics";
+import {beginTraining,campaignMove,count,firstAction,track} from "@/lib/analytics";
 import {archiveHand,type HandRecord} from "@/lib/training/archive";
 import { emptyPractice, readPractice, readProfile, recordTrainingHand, SERIES_LENGTH, type Practice } from "@/lib/training";
 import { applyAction, GameState, newHand, PlayerAction, positionName, pot, payout } from "@/lib/game";
@@ -159,7 +159,9 @@ export const useGame = create<Store>((set, get) => {
       if(!get().botDelayMs) return;
       const style = get().seats.find(seat=>seat.id===p.id)?.personality;
       const tempo = style ? 1.25 - PROFILES[style].aggression * .65 : 1;
-      botTimer = setTimeout(botAct, get().botDelayMs * tempo);
+      const folded=game.players.find(player=>player.id===get().heroId)?.folded;
+      const delay=get().botDelayMs*tempo;
+      botTimer=setTimeout(botAct,folded?Math.min(delay,190):delay);
     }
   };
 
@@ -411,6 +413,7 @@ export const useGame = create<Store>((set, get) => {
       if(get().kind==="solo" && (get().manualPause || paused)) return;
       const { game, advice } = get();
       if (!game || game.handOver || game.players[game.toAct]?.id !== get().heroId) return;
+      if(!automatic) campaignMove();
       cancelCalculation();
       adviceFor="";
       const menuOpt = advice?.menu.find((o) => o.id === optionId);

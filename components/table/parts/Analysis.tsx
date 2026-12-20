@@ -2,10 +2,12 @@ import { useGame,type DecisionRecord } from "@/store/game";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Disclosure,Icon,Popup,Segments} from "@/components/arcade";
 import {PlayingCard} from "@/components/cards";
+import {Trend} from "@/components/Trend";
 import { actionTitle } from "./ActionBar";
 import {Results,streets} from "./PokerTable";
 import {Alternatives,DecisionMetrics,Exercise} from "./ReviewTools";
 import {Playback} from "./Playback";
+import {combinationOf} from "./feedback";
 import {coachStatus} from "@/lib/coach/status";
 import {clearArchive,readArchive,type HandRecord} from "@/lib/training/archive";
 
@@ -89,7 +91,9 @@ export default function Analysis({close,archive}:{close:()=>void;archive?:{recor
       source.current="";
     }
   },[detail,tab]);
-  const net=history.reduce((sum,entry)=>sum+entry.net,0);
+  const trend=[0];
+  for(const entry of history) trend.push(trend.at(-1)!+entry.net);
+  const net=trend.at(-1)!;
   const manual=history.flatMap(record=>record.decisions.filter(decision=>!decision.automatic));
   const back=()=>{inspect(undefined);start(undefined);};
   return <Popup menu title={hand?"Раздача №"+hand.hand:quiz?"Тренировка":"История"} close={close} back={detail?back:undefined}>
@@ -106,6 +110,10 @@ export default function Analysis({close,archive}:{close:()=>void;archive?:{recor
         <div className="hand-score"><span>{hand.replay.outcome}</span><strong className={tone(hand.net)}>{signed(hand.net)}</strong><span className="chip"/></div>
         <Playback data={hand.replay}/>
         <Results replay={hand.replay}/>
+        {(archive?archive.index===0:solo) && hand.replay.outcome==="Пас" && hand.replay.board.length===5 &&
+          hand.replay.moves.some(move=>move.type==="fold" && move.street!=="river" && hand.replay.names?.[move.playerId]==="Вы") &&
+          <div className="fold-review"><strong>К риверу: {combinationOf([...hand.replay.hole,...hand.replay.board]).name}</strong>
+            <p>Эти карты открылись позже. Оценивайте пас по тому, что знали в момент хода.</p></div>}
         {!!hand.decisions.length && <section><h3>Ваши решения</h3>
           {hand.decisions.map((decision,index)=><Disclosure key={index} icon={missed(decision)?"info":"check"}
             label={streets[decision.street as keyof typeof streets]} count={actionTitle(decision.chosenLabel)}>
@@ -122,6 +130,11 @@ export default function Analysis({close,archive}:{close:()=>void;archive?:{recor
           <div>Победы<strong>{history.filter(record=>record.replay.outcome==="Победа").length}</strong></div>
           <div>Итог<strong className={tone(net)}>{signed(net)}</strong></div>
         </div>
+        {!!history.length && <div className="session-trend">
+          <div><span>Пас <b>{history.filter(entry=>entry.replay.outcome==="Пас").length}</b></span>
+            <span>Вскрытия <b>{history.filter(entry=>entry.replay.outcome!=="Пас" && Object.keys(entry.replay.shown??{}).length>0).length}</b></span></div>
+          {history.length>1 && <Trend values={trend}/>}
+        </div>}
         {!history.length && <p className="history-empty">Здесь появятся завершённые раздачи.</p>}
         {archive && manual.length>0 && <button className="key gold" onClick={()=>start(manual.slice().reverse())}>Проверить себя · {manual.length}</button>}
         {archive?<small>До 50 раздач на этом устройстве</small>:history.length===50 && <small>Статистика за последние 50 раздач</small>}

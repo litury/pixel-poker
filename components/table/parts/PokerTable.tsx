@@ -80,8 +80,8 @@ function Assistance({mode}:{mode:keyof typeof assistance}){
 export function PokerTable({automatic=false}:{automatic?:boolean}) {
   const {t,en,playerName}=useText();
   const {timer,blinds}=useContext(TableOptions);
-  const [manualPause,suspended,coachOn,advice,game,room,heroId,stats,seats,avatar,practice,reward,decisions,mode,clockSkew,skipped]=useGame(useShallow(state=>[
-    state.manualPause,state.suspended,state.coachOn,state.advice,state.game,
+  const [manualPause,suspended,coachOn,game,room,heroId,stats,seats,avatar,practice,reward,decisions,mode,clockSkew,skipped]=useGame(useShallow(state=>[
+    state.manualPause,state.suspended,state.coachOn,state.game,
     state.room,state.heroId,state.stats,state.seats,state.avatar,
     state.practice,state.reward,state.decisions,state.mode,state.clockSkew,
     state.skipped,
@@ -90,7 +90,6 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
   const hand = game?.handNumber;
   const over = game?.handOver;
   const teaching=room?coachOn:mode==="coach";
-  const draw=teaching && advice?.step===game?.history.length?advice?.draw:null;
   const stage = game?.street;
   const stageRef=useRef<HTMLElement>(null);
   const event=game?.history.at(-1);
@@ -317,6 +316,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
           {(victory || hero.folded) && <Crown/>}<span className="result-label">{outcome}</span>
           {!hero.folded && net!==0 && <><b aria-hidden style={{minWidth:(String(Math.abs(net)).length+1)+"ch"}}>{net>0?"+":"−"}<Counter key={String(animate)} amount={Math.abs(net)} paid={animate && net>0?net:0} delay={220}/></b><span className="chip"/></>}
         </div> : <div className="bank"><ChipStack amount={pot(game)}/>{t("Банк")} <b><Counter key={hand+":"+pot(game)+":"+animate} amount={pot(game)} paid={animate?added:0} delay={0}/></b>
+          <span className="in-pot"><span>{en?"In":"В игре"}</span> {game.players.filter(player=>!player.folded && !player.sittingOut).length}</span>
           {animate && added>0 && action!=="sb" && action!=="bb" && <i key={actionKey} className="pixel-fx fx-impact" aria-hidden/>}
         </div>}
         <div className="board">{Array.from({length:5},(_,index)=>{
@@ -326,7 +326,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
         })}</div>
         {!room && skipped && skipped.hand===hand && !over && stage==="preflop" && <SkipNote key={hand} summary={skipped.summary}/>}
         <div key={hand+":"+stage+":"+over} className="street">{over ? t(winningHand) :
-          <>{stage && t(streets[stage])}{combination.name ? <> · <strong>{t(draw?.label??combination.name)}</strong></>:teaching && hole.length===2 && <> · {pocketName(hole,t)}</>}</>}</div>
+          <>{stage && t(streets[stage])}{combination.name && !hero?.folded ? <> · <strong>{t(combination.name)}</strong></>:teaching && !hero?.folded && stage==="preflop" && hole.length===2 && <> · {pocketName(hole,t)}</>}</>}</div>
       </> : <div className="text-center">{room?"Стол "+room.code:"Подключение…"}<br/><small>{room?.mySeatId?"Вы за столом":room?"Введите имя":""}</small></div>}
     </div>
     {Array.from({length:6},(_,place)=>{

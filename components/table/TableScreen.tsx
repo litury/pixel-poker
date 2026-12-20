@@ -13,6 +13,7 @@ import {MoveFeed,TableOptions,TableSettings,useTableOptions} from "./parts/Table
 import {Coach} from "./parts/Coach";
 import {useAutoPlay} from "./useAutoPlay";
 import {useText} from "@/components/locale";
+import {signed} from "@/lib/room/progress";
 
 const Analysis = dynamic(()=>import("./parts/Analysis"));
 
@@ -28,6 +29,9 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
   const progress=fresh?0:practice.hands;
   const profit=fresh?0:practice.net;
   const [panel,show]=useState<"history"|"room"|"new"|"quit"|null>(null);
+  const people=room?.quick?room.seats.filter(seat=>seat && !seat.isBot).length:0;
+  const bots=room?.quick?room.seats.filter(seat=>seat?.isBot).length:0;
+  const session=room?.session;
   const ranked=!!league && !league.friendly;
   const {enabled,setAuto}=useAutoPlay(connected,ranked,!!panel);
   useEffect(()=>{
@@ -53,7 +57,7 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
     </div>
     <header className="toolbar">
       {league?<button className="square" aria-label={t("Сдаться")} onClick={()=>show("quit")}><Icon name="back"/></button>:<Link href="/" className="square" aria-label={t("В лобби")}><Icon name="back"/></Link>}
-      <div className="table-title">PIXEL POKER<small>{league ? (league.friendly?t("Без Elo"):t("Лига")+" · "+league.rating+" Elo")+" · "+game?.handNumber+"/"+league.rounds : kind==="solo" ? enabled?(en?"Auto · no XP":"Авто · без XP"):t("Серия")+" "+progress+"/"+SERIES_LENGTH+" · "+(profit>0?"+":"")+profit : (room?.quick && en?"Quick table":room?.code??"…")+(game?" · №"+game.handNumber:"")}</small>
+      <div className="table-title">{session?<span className="session-net" key={session.hands}>{session.lastAuto?t("Авто"):en?"Session":"Сессия"} {signed(session.lastAuto?session.auto:session.manual)}</span>:"PIXEL POKER"}<small className={room?.quick?"quick-count":undefined}>{league ? (league.friendly?t("Без Elo"):t("Лига")+" · "+league.rating+" Elo")+" · "+game?.handNumber+"/"+league.rounds : kind==="solo" ? enabled?(en?"Auto · no XP":"Авто · без XP"):t("Серия")+" "+progress+"/"+SERIES_LENGTH+" · "+(profit>0?"+":"")+profit : room?.quick?(en?"Players ":"Люди ")+people+(en?" · Bots ":" · Боты ")+bots:(room?.code??"…")+(game?" · №"+game.handNumber:"")}</small>
         {kind==="solo" && <span className="series-track"><span style={{width:progress*100/SERIES_LENGTH+"%"}}/></span>}
       </div>
       {management && active && <button className="square" onClick={()=>show("room")}>{t("Стол")}</button>}
@@ -76,7 +80,7 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
       {active && connected && !room?.waitingForSeat && <ActionBar auto={enabled} takeOver={()=>setAuto(false)}/>}
       {!active && management}
       {active && !room?.mySeatId && management && (room?.quick?
-        <div className="quick-wait" role="status">{room.waitingForSeat?"Ваше место со следующей раздачи":"Наблюдение"}<Link href="/">В лобби</Link></div>:
+        <div className="quick-wait" role="status">{room.waitingForSeat?(en?"You join next hand":"Сыграете со следующей раздачи"):(en?"Watching":"Наблюдение")}<Link href="/">{en?"Lobby":"В лобби"}</Link></div>:
         <button className="key mint" onClick={()=>show("room")}>Занять место</button>)}
     </div>
     {panel==="quit" && league ? <Popup title={t("Сдаться?")} close={()=>show(null)}>

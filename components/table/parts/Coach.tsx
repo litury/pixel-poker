@@ -10,8 +10,27 @@ import { track } from "@/lib/analytics";
 import {clip,topicFor} from "@/components/arcade/audio/coach";
 import {useText} from "@/components/locale";
 import {positions} from "@/lib/coach/preflop";
+import type {HandRecord} from "@/lib/training/archive";
 import {playVoice,stopVoice,watchVoice,whenAudioReady} from "@/components/arcade/audio";
 const percent=(value:number)=>Math.round(value*100)+"%";
+
+function sessionNote(history:HandRecord[],en:boolean){
+  const hands=history.slice(-20).filter(record=>!record.decisions.some(move=>move.automatic));
+  if(hands.length<5) return;
+  const folds=hands.filter(record=>record.replay.outcome==="Пас").length;
+  const net=hands.reduce((total,record)=>total+record.net,0);
+  const change=(net>0?"+":"")+net;
+  if(hands.at(-1)?.replay.outcome==="Пас"){
+    const position=hands.at(-1)?.decisions[0]?.position;
+    const similar=position?hands.filter(record=>record.decisions[0]?.position===position):[];
+    if(position && similar.length>=4){
+      const count=similar.filter(record=>record.decisions.some(move=>move.street==="preflop" && move.chosen==="fold")).length;
+      return position+(en?" · Preflop folds: ":" · Пас до флопа: ")+count+"/"+similar.length;
+    }
+    return en?"Folded "+folds+" of "+hands.length+" hands.":"Пас в "+folds+" из "+hands.length+" раздач.";
+  }
+  return en?hands.length+" hands: "+change+" chips.":"За "+hands.length+" раздач: "+change+" фишек.";
+}
 
 function explain(choice:DecisionRecord["coachChoice"],equity:number,threshold:number|null){
   if(choice==="check") return "Можно не ставить и остаться в игре.";
@@ -43,6 +62,7 @@ function CoachLine({text,animate}:{text:string;animate:boolean}){
 
 export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto:(on:boolean)=>void}) {
   const {en,t,playerName}=useText();
+  const history=useGame(state=>state.history);
   const [game,mode,advice,coachOn,setMode,heroId,setCoach,room,decisions,seats]=useGame(useShallow(state=>[
     state.game,state.mode,state.advice,state.coachOn,state.setMode,
     state.heroId,state.setCoach,state.room,state.decisions,state.seats,
@@ -50,7 +70,7 @@ export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto
   const {options,adjust}=useArcade();
   const speaking=options.sound && !!options.mix.speech && options.mix.mode!=="off";
   const [detail,setDetail]=useState(false);
-  const enabled=!ranked && (room?coachOn:mode==="coach");
+  const enabled=room?coachOn:mode==="coach";
   const mine=game && !game.handOver && game.players[game.toAct]?.id===heroId;
   const current=mine && enabled && advice?.step===game.history.length ? advice : null;
   const best=current?.menu.find(option=>option.id===current.decision.choice);
@@ -78,17 +98,17 @@ export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto
     ?"Одной масти мало для входа.":current?.strategy?.reason;
   const lesson=intro && !auto && !room && !en && !current && !mine && !folded && !game?.handOver ?
     game?.street==="preflop"?"Две нижние карты только ваши. МБ и ББ уже в банке.":game?.street==="flop"?"Три карты в центре общие для всех.":null:null;
-  const comment=lesson??(en?englishComment:tip?tip.text:current ? reason??explain(current.decision.choice,current.equity,threshold??null) :
+  const insight=enabled && !auto && !room && !tip && game?.handOver && game.handNumber%5===0
+    ?sessionNote(history,en):undefined;
+  const comment=insight??lesson??(en?englishComment:tip?tip.text:current ? reason??explain(current.decision.choice,current.equity,threshold??null) :
     previous?intro?"Откройте историю для разбора ходов.":"Ваш ход: "+actionTitle(previous.chosenLabel)+" · Совет: "+actionTitle(previous.coachLabel):
     mine?"Сравниваю ходы.":game?.handOver?"Результат в истории.":folded?(room?"Ждём следующую раздачу.":"Можно пропустить ходы ботов."):"Подскажу, когда придёт ваш ход.");
   const basic=current && best?topicFor(options.mix.mode,best.id,current.equity,threshold??null,current.facts.street,
     best.cost>=current.facts.stack || current.facts.toCall>=current.facts.stack,best.action.type==="bet"):null;
-  const street=game?.street;
-  const commentary=ranked && mine && options.mix.mode==="all" && street && street!=="showdown" ? street : null;
-  const topic=commentary ?? (basic && current?.strategy && best?.id==="fold" && !current.strategy.raises ?
+  const topic=basic && current?.strategy && best?.id==="fold" && !current.strategy.raises ?
     current.strategy.cls.endsWith("s")?"suitedPass":"fold":
     basic && current?.strategy && !current.strategy.raises && best?.id.startsWith("raise")?"opening":
-    basic && current?.draw && best?.id==="check"?"drawCheck":basic);
+    basic && current?.draw && best?.id==="check"?"drawCheck":basic;
   const step=current?.step;
   useEffect(()=>{
     if(!speaking || !topic) return;
@@ -98,25 +118,27 @@ export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto
     });
     return ()=>{unsubscribe();clearTimeout(timer);stopVoice();};
   },[topic,step,speaking,en]);
-  if(room?.allowCoach===false) return <span className="coach-off">{t("Стол без подсказок")}</span>;
-  if(!enabled && !ranked) return <button className="coach-off" onClick={()=>room?setCoach(true):setMode("coach")}>{t("Включить тренера")}</button>;
   return <div className="coach">
     <button className="radio-prompt" disabled={!current} title={current?t("Подробные расчёты"):undefined} onClick={()=>{track("coach_detail");setDetail(true)}}>
       <span className="coach-copy" aria-live="polite" aria-atomic="true">
-        <strong>{ranked?t("Тренер · Лига"):tip?"Разбор":en && title.startsWith("Ходит ")?"Acting: "+actor:t(title)}{current && intro && !en && !auto && <span className="intro-tip"> · Почему? ›</span>}</strong>
-        {ranked?<span>{t("Без подсказок. Разбор после матча.")}</span>:<CoachLine key={comment} text={comment} animate={options.motion && !!(current || previous || tip)}/>}
+        <strong>{tip?"Разбор":en && title.startsWith("Ходит ")?"Acting: "+actor:t(title)}{current && intro && !en && !auto && <span className="intro-tip"> · Почему? ›</span>}</strong>
+        {enabled?<CoachLine key={comment} text={comment} animate={options.motion && !!(current || previous || tip)}/>:<span>{en?"Tips off":"Подсказки выключены"}</span>}
         {tip?<small>Возможных ошибок: {tip.missed} из {tip.total}</small>:current && equity!=null && <small><span>{t("Эквити")} <b>≈{percent(equity)}</b></span>
-          {en?<> · {current.facts.position} · {current.facts.playersInHand-1} rivals</>:threshold!=null && threshold>0?<> · Колл от <b>{percent(threshold)}</b></>:
+          {en?<> · {current.facts.position} · {current.facts.playersInHand-1} {current.facts.playersInHand===2?"rival":"rivals"}</>:threshold!=null && threshold>0?<> · Колл от <b>{percent(threshold)}</b></>:
             current.draw?<> · Ауты: <b>{current.draw.outs}</b></>:<> · {current.facts.playersInHand-1} соп.</>} ›</small>}
       </span>
     </button>
     <button className="coach-voice" aria-label={t("Голос тренера")} aria-pressed={speaking} title={t(speaking?"Выключить голос":"Включить голос")} onClick={()=>{
       adjust(speaking?{mode:"off"}:{mode:"all",speech:options.mix.speech||80},!speaking);
     }}><CoachRadio/><Icon name={speaking?"sound":"mute"}/></button>
-    {!ranked && <div className="coach-switches">
-      <button className="switch" aria-label={t("Подсказки")} aria-pressed={enabled} onClick={()=>{setAuto(false);if(room) setCoach(false);else setMode("quiz");}}><span className="lever"/>{t("Совет")}</button>
-      <button className="switch" aria-label={t("Автоход")} aria-pressed={auto} onClick={()=>setAuto(!auto)}><span className="lever"/>{t("Авто")}</button>
-    </div>}
+    <div className="coach-switches">
+      <button className="switch" aria-label={t("Подсказки")} aria-pressed={enabled} onClick={()=>{
+        if(auto) setAuto(false);
+        if(room) setCoach(!enabled);
+        else setMode(enabled?"quiz":"coach");
+      }}><span className="lever"/>{t("Совет")}</button>
+      {!ranked && room?.allowAuto!==false && <button className="switch" disabled={!enabled} aria-label={t("Автоход")} aria-pressed={auto} onClick={()=>setAuto(!auto)}><span className="lever"/>{t("Авто")}</button>}
+    </div>
     {detail && current && <Popup menu title={text} close={()=>setDetail(false)}>
       <div className="move-review">
         <p>{comment}</p>
