@@ -26,13 +26,22 @@ input:not([type=range]) { background:#11152d; border:2px solid #676491; padding:
 }
 .lobby::before,.game-shell::before,.lab::before {
   content:""; position:fixed; inset:0; z-index:-1;
-  background:linear-gradient(#11102412 50%,#080b24b8),var(--land) center / cover no-repeat;
+  background:var(--shade) center / cover no-repeat,url(/pixel/lake.webp) center / cover no-repeat;
+  background-image:var(--shade),image-set(url(/pixel/lake.avif) type("image/avif"),url(/pixel/lake.webp) type("image/webp"));
   image-rendering:pixelated;
+}
+.lobby::before {--shade:linear-gradient(#11102412 50%,#080b24b8)}
+@media (max-aspect-ratio:4/5) {
+  .lobby::before,.game-shell::before,.lab::before {
+    background-image:var(--shade),url(/pixel/portrait.webp);
+    background-image:var(--shade),image-set(url(/pixel/portrait.avif) type("image/avif"),url(/pixel/portrait.webp) type("image/webp"));
+  }
 }
 .lobby { display:grid;place-items:center; text-align:center }
 .lobby nav { position:absolute;right:max(20px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));display:flex;gap:12px }
 .attract { padding-top:45px; display:flex; flex-direction:column; align-items:center; width:100% }
 .logo { width:min(88vw,70svh,550px); aspect-ratio:1.58; background:url(/pixel/logo.webp) center / contain no-repeat; image-rendering:pixelated;filter:drop-shadow(0 7px 0 #16112966);animation:float 4s ease-in-out infinite }
+.logo { background-image:image-set(url(/pixel/logo.avif) type("image/avif"),url(/pixel/logo.webp) type("image/webp")) }
 .subtitle { font:clamp(10px,1.7svh,15px) var(--pixel); text-transform:uppercase; color:#fff1b7; text-shadow:2px 2px #12112e; background:#1b1933ed; padding:11px 18px; transform:rotate(-2deg); margin:-5px 0 clamp(22px,5svh,60px); box-shadow:inset 0 -3px #4e4169,0 3px #10102b; }
 .subtitle::before,.subtitle::after { content:"✦"; color:#ffb748; margin:0 10px }
 .lobby-menu { display:grid; width:min(86vw,354px); gap:17px }
@@ -45,7 +54,7 @@ input:not([type=range]) { background:#11152d; border:2px solid #676491; padding:
 .league td,.league th {border-bottom:1px solid #fff2;padding:8px 3px;overflow-wrap:anywhere;font-size:clamp(12px,3vw,16px)}
 .league td:nth-child(2) {max-width:38vw}
 .league .mine {color:var(--aqua)}
-.game-shell::before {background-image:radial-gradient(ellipse at 50% 45%,#11122c18 28%,#0a0c27a1 85%,#090921dc),var(--land)}
+.game-shell::before {--shade:radial-gradient(ellipse at 50% 45%,#11122c18 28%,#0a0c27a1 85%,#090921dc)}
 .lobby nav .avatar {width:30px}
 .profile .stats,.skins {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center}
 .stats div,.skins button {background:#12152f;padding:9px 0;border-radius:6px;overflow-wrap:anywhere}

@@ -1,4 +1,5 @@
 "use client";
+import {useShallow} from "zustand/react/shallow";
 import {useText} from "@/components/locale";
 import Link from "next/link";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
@@ -34,7 +35,11 @@ function TakeOver({action,stop,delay}:{action:string;stop:()=>void;delay?:string
 
 export function ActionBar({auto,takeOver}:{auto:boolean;takeOver:()=>void}) {
   const {t,en,playerName}=useText();
-  const {game,heroId,startHand,room,kind,skipFoldedHand,practice,manualPause,togglePause,botDelayMs,nextBot,advice,coachOn,mode}=useGame();
+  const [game,heroId,startHand,room,kind,skipFoldedHand,practice,manualPause,togglePause,botDelayMs,nextBot,advice,coachOn,mode]=useGame(useShallow(state=>[
+    state.game,state.heroId,state.startHand,state.room,state.kind,
+    state.skipFoldedHand,state.practice,state.manualPause,state.togglePause,state.botDelayMs,
+    state.nextBot,state.advice,state.coachOn,state.mode,
+  ] as const));
   if(!game) return null;
   if(manualPause) return <div className="actions"><button className="key gold next-hand" onClick={togglePause}>{t("Продолжить игру")}</button></div>;
   const acting = game.players[game.toAct];
@@ -71,7 +76,9 @@ function Preselect({mine,check}:{mine:boolean;check:boolean}){
   const {t}=useText();
   const [armed,arm]=useState(false);
   const sent=useRef(false);
-  const {humanAct,suspended}=useGame();
+  const [humanAct,suspended]=useGame(useShallow(state=>[
+    state.humanAct,state.suspended,
+  ] as const));
   useEffect(()=>{
     const reset=()=>arm(false);
     document.addEventListener("visibilitychange",reset);
@@ -90,7 +97,9 @@ function Preselect({mine,check}:{mine:boolean;check:boolean}){
 
 function Decision({game}:{game:GameState}) {
   const {t}=useText();
-  const {humanAct,room,advice,mode,coachOn}=useGame();
+  const [humanAct,room,advice,mode,coachOn]=useGame(useShallow(state=>[
+    state.humanAct,state.room,state.advice,state.mode,state.coachOn,
+  ] as const));
   const legal=legalActions(game);
   const menu=actionMenu(game);
   const [raise,openRaise]=useState(false);

@@ -122,6 +122,7 @@ export function Arcade({children}:{children:ReactNode}) {
   function save(next:typeof defaults){
     setOptions(next);
     configureAudio(next.sound,next.mix);
+    if(next.sound && !options.sound) unlockAudio();
     try {localStorage.setItem("pixel-settings",JSON.stringify(next));} catch {}
   }
   function toggle(key:Setting) {

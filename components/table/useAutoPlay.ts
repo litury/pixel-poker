@@ -1,4 +1,5 @@
 import {useState,useEffect} from "react";
+import {useShallow} from "zustand/react/shallow";
 import {useGame} from "@/store/game";
 
 const NEXT_HAND_MS=2600;
@@ -6,7 +7,11 @@ const DECISION_MS=2350;
 const BOT_MS=700;
 
 export function useAutoPlay(connected:boolean,ranked:boolean,blocked:boolean){
-  const {game,heroId,room,kind,setAutoPlay,advice,mode,coachOn,suspended,manualPause,botDelayMs}=useGame();
+  const [game,heroId,room,kind,setAutoPlay,advice,mode,coachOn,suspended,manualPause,botDelayMs]=useGame(useShallow(state=>[
+    state.game,state.heroId,state.room,state.kind,state.setAutoPlay,
+    state.advice,state.mode,state.coachOn,state.suspended,state.manualPause,
+    state.botDelayMs,
+  ] as const));
   const [requested,changeAuto]=useState(false);
   function setAuto(on:boolean){
     if(room) setAutoPlay(on);

@@ -1,4 +1,5 @@
 "use client";
+import {useShallow} from "zustand/react/shallow";
 import {useState,useEffect,type ReactNode} from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -18,7 +19,10 @@ const Analysis = dynamic(()=>import("./parts/Analysis"));
 export function TableScreen({management,connected=true,league}:{management?:ReactNode;connected?:boolean;league?:{exit:()=>void;rating:number;rounds:number;friendly?:boolean}}) {
   const {settings,toggle}=useTableOptions();
   const {t,en}=useText();
-  const {game,room,heroId,kind,newSession,practice,reward}=useGame();
+  const [game,room,heroId,kind,newSession,practice,reward]=useGame(useShallow(state=>[
+    state.game,state.room,state.heroId,state.kind,state.newSession,
+    state.practice,state.reward,
+  ] as const));
   const done=practice.hands===SERIES_LENGTH;
   const fresh=done && !game?.handOver;
   const progress=fresh?0:practice.hands;

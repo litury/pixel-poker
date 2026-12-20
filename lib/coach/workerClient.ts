@@ -1,10 +1,18 @@
 import {calculate} from "./calculation";
 import {redactGame} from "../room/protocol";
 
+let worker:Worker|undefined;
+let idleTimer:ReturnType<typeof setTimeout>|undefined;
 let cancel:(()=>void)|undefined;
+
+function releaseWorker(){
+  clearTimeout(idleTimer);
+  worker?.terminate();
+  worker=undefined;
+}
+
 export function cancelCalculation(){
   cancel?.();
-  cancel=undefined;
 }
 
 export function calculateAsync(...inputs:Parameters<typeof calculate>){
@@ -12,18 +20,30 @@ export function calculateAsync(...inputs:Parameters<typeof calculate>){
   const [game,seat,reads]=inputs;
   const visible=redactGame(game,game.players[seat].id);
   return new Promise<ReturnType<typeof calculate>|null>(resolve=>{
-    let worker:Worker|undefined;
+    clearTimeout(idleTimer);
+    let active=true;
     function finish(result:ReturnType<typeof calculate>|null){
-      worker?.terminate();
+      if(!active) return;
+      active=false;
       cancel=undefined;
+      if(worker){
+        worker.onmessage=null;
+        worker.onerror=null;
+        idleTimer=setTimeout(releaseWorker,60_000);
+      }
       resolve(result);
     }
     function fallback(){
+      if(!active) return;
+      releaseWorker();
       finish(calculate(visible,seat,reads));
     }
     try{
-      worker=new Worker(new URL("./coach.worker.ts",import.meta.url),{type:"module"});
-      cancel=()=>finish(null);
+      worker??=new Worker(new URL("./coach.worker.ts",import.meta.url),{type:"module"});
+      cancel=()=>{
+        releaseWorker();
+        finish(null);
+      };
       worker.onmessage=event=>finish(event.data);
       worker.onerror=fallback;
       worker.postMessage([visible,seat,reads]);

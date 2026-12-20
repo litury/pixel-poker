@@ -91,6 +91,11 @@ try{
     await page.goto(base);
     await page.locator(".lobby").waitFor();
     await capture(page,"lobby");
+    const artwork=await page.evaluate(()=>performance.getEntriesByType("resource")
+      .filter(entry=>entry.decodedBodySize>0).map(entry=>new URL(entry.name).pathname));
+    const background=await page.evaluate(()=>matchMedia("(max-aspect-ratio: 4/5)").matches?"portrait":"lake");
+    assert.ok(artwork.some(path=>path==="/pixel/"+background+".avif"||path==="/pixel/"+background+".webp"),"Missing lobby background");
+    assert.ok(!artwork.some(path=>path.startsWith("/voice/")),"Unexpected lobby voice download");
     await page.goto(base+"/solo");
     await page.locator(".seat.mine .pocket").waitFor();
     await page.locator(".coach .radio-prompt").waitFor();

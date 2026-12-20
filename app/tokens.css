@@ -18,7 +18,5 @@
   --aqua:#77f9d1;
   --gold:#ffe18a;
   --pixel:"Press Start 2P",monospace;
-  --land:url(/pixel/lake.webp);
   color-scheme:dark;
 }
-@media (max-aspect-ratio: 4/5) { :root { --land:url(/pixel/portrait.webp) } }

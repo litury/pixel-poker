@@ -123,13 +123,18 @@ export function whenAudioReady(start:()=>void){
 }
 
 export function unlockAudio(){
-  if(!window.AudioContext || paused) return;
+  if(!window.AudioContext || paused || !enabled) return;
   try {
     if(!mixer){
       mixer=createMixer();
-      for(const name of ["cardPlace1","cardSlide1","chipsCollide1","chipsCollide2"]) void loadSample(mixer.context,name);
-      sync();
-      window.dispatchEvent(new Event("pixel-audio-ready"));
+      const {context,master,effects}=mixer;
+      master.gain.value=1;
+      effects.gain.value=mix.effects/100;
+      setTimeout(()=>{
+        sync();
+        window.dispatchEvent(new Event("pixel-audio-ready"));
+        for(const name of ["cardPlace1","cardSlide1","chipsCollide1","chipsCollide2"]) void loadSample(context,name);
+      },0);
     }
     if(mixer.context.state!=="running") void mixer.context.resume().catch(()=>{});
   } catch {}

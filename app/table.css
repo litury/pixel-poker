@@ -1,4 +1,4 @@
-.lab::before {background-image:linear-gradient(#110e2a99,#090a25c9),var(--land)}
+.lab::before {--shade:linear-gradient(#110e2a99,#090a25c9)}
 .game-shell {display:flex;flex-direction:column;align-items:center;gap:12px;--card:clamp(42px,min(7.7dvh,6vw),78px)}
 .toolbar,.console {display:flex;align-items:center;gap:10px;width:min(100%,1080px)}
 .table-title {font:clamp(12px,1.35vw,19px) var(--pixel);color:var(--gold);text-shadow:2px 3px #15142f;margin-right:auto}

@@ -1,4 +1,5 @@
 import {createContext,useContext,useEffect,useState} from "react";
+import {useShallow} from "zustand/react/shallow";
 import {positionName,type ActionEvent} from "@/lib/game";
 import {TURN_SECONDS} from "@/lib/room/protocol";
 import {useGame} from "@/store/game";
@@ -30,7 +31,9 @@ export function useTableOptions(){
 
 export function TableSettings({toggle}:{toggle:(key:keyof Settings)=>void}){
   const {t}=useText();
-  const {kind,botDelayMs,setTempo}=useGame();
+  const [kind,botDelayMs,setTempo]=useGame(useShallow(state=>[
+    state.kind,state.botDelayMs,state.setTempo,
+  ] as const));
   const settings=useContext(TableOptions);
   const delays=[1550,900,440,0];
   return <Disclosure label={t("За столом")} icon="cards" initial>
@@ -83,7 +86,10 @@ export function TurnMeter({deadline,paused}:{deadline?:number|null;paused:boolea
 
 export function MoveFeed(){
   const {en,t,playerName}=useText();
-  const {game,heroId,kind,manualPause,togglePause,room,react}=useGame();
+  const [game,heroId,kind,manualPause,togglePause,room,react]=useGame(useShallow(state=>[
+    state.game,state.heroId,state.kind,state.manualPause,state.togglePause,
+    state.room,state.react,
+  ] as const));
   const [open,expand]=useState(false);
   if(!game) return null;
   const seat=game.players.findIndex(player=>player.id===heroId);

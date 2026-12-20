@@ -1,4 +1,5 @@
 "use client";
+import {useShallow} from "zustand/react/shallow";
 import {useText} from "@/components/locale";
 import {useContext,useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from "react";
 import {describeMove,pocketName,TableOptions,TurnMeter} from "./TableTools";
@@ -79,8 +80,12 @@ function Assistance({mode}:{mode:keyof typeof assistance}){
 export function PokerTable({automatic=false}:{automatic?:boolean}) {
   const {t,en,playerName}=useText();
   const {timer,blinds}=useContext(TableOptions);
-  const {manualPause,suspended,coachOn,advice}=useGame();
-  const {game,room,heroId,stats,seats,avatar,practice,reward,decisions,mode,clockSkew,skipped} = useGame();
+  const [manualPause,suspended,coachOn,advice,game,room,heroId,stats,seats,avatar,practice,reward,decisions,mode,clockSkew,skipped]=useGame(useShallow(state=>[
+    state.manualPause,state.suspended,state.coachOn,state.advice,state.game,
+    state.room,state.heroId,state.stats,state.seats,state.avatar,
+    state.practice,state.reward,state.decisions,state.mode,state.clockSkew,
+    state.skipped,
+  ] as const));
   const [detail,inspect] = useState("");
   const hand = game?.handNumber;
   const over = game?.handOver;

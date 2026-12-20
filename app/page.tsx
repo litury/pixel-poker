@@ -8,8 +8,10 @@ import {useGame} from "@/store/game";
 import { useRouter } from "next/navigation";
 import { makeRoomCode } from "@/lib/room/protocol";
 import { Controls, Icon, Popup } from "@/components/arcade";
-import {Guide} from "./Guide";
+import dynamic from "next/dynamic";
 import {HistoryButton} from "@/components/HistoryButton";
+
+const Guide=dynamic(()=>import("./Guide").then(module=>module.Guide));
 
 export default function Lobby() {
   const router = useRouter();
@@ -29,18 +31,18 @@ export default function Lobby() {
   const [mode,setMode] = useState<"friends"|"rules"|"online"|null>(null);
   return <main className="lobby">
     <div aria-hidden className="night-air"><i/><i/><i/><i/><i/><i/></div>
-    <nav><Link className="square" aria-label="Профиль" href="/profile"><span className="avatar portrait"/></Link><Controls/></nav>
+    <nav><Link className="square" aria-label={t("Профиль")} href="/profile" prefetch={false}><span className="avatar portrait"/></Link><Controls/></nav>
     <section className="attract">
       <h1 className="logo" aria-label="Pixel Poker"/>
-      <div className="subtitle">{player.xp || player.rating?<Link href="/profile">{player.name.slice(0,10) || t("Профиль")} · {player.xp} XP{player.rating?" · "+player.rating+" Elo":""}</Link>:t("Техасский холдем")}</div>
+      <div className="subtitle">{player.xp || player.rating?<Link href="/profile" prefetch={false}>{player.name.slice(0,10) || t("Профиль")} · {player.xp} XP{player.rating?" · "+player.rating+" Elo":""}</Link>:t("Техасский холдем")}</div>
       <div className="lobby-menu">
         <Link href="/solo" className="key gold"><Icon name="play"/>{resume?(en?"Continue":"Продолжить")+" · "+player.hands%SERIES_LENGTH+"/"+SERIES_LENGTH:t("Играть с AI-тренером")}</Link>
         <button className="key mint" onClick={()=>setMode("online")}><Icon name="duel"/>{en?"Play online":"Играть онлайн"}</button>
         <div className="menu-links lobby-secondary">
-          <Link href="/daily"><Icon name="sun"/>{t("Раздача дня")}</Link>
+          <Link href="/daily" prefetch={false}><Icon name="sun"/>{t("Раздача дня")}</Link>
           <button onClick={()=>setMode("friends")}><Icon name="friends"/>{t("Стол с друзьями")}</button>
         </div>
-        <div className="menu-links lobby-tools"><Link href="/ranking"><Icon name="trophy"/>{t("Рейтинг")}</Link><HistoryButton/><button onClick={()=>setMode("rules")}><Icon name="book"/>{t("Как играть?")}</button></div>
+        <div className="menu-links lobby-tools"><Link href="/ranking" prefetch={false}><Icon name="trophy"/>{t("Рейтинг")}</Link><HistoryButton/><button onClick={()=>setMode("rules")}><Icon name="book"/>{t("Как играть?")}</button></div>
       </div>
     </section>
     {mode && <Popup menu title={mode==="online"?en?"Play online":"Играть онлайн":mode==="friends"?t("Стол с друзьями"):t("Как играть?")} close={()=>setMode(null)}>

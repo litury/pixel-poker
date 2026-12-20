@@ -1,4 +1,5 @@
 "use client";
+import {useShallow} from "zustand/react/shallow";
 import {useEffect,useRef,useState} from "react";
 import {useGame,type DecisionRecord} from "@/store/game";
 import {actionTitle} from "./ActionBar";
@@ -42,7 +43,10 @@ function CoachLine({text,animate}:{text:string;animate:boolean}){
 
 export function Coach({ranked,auto,setAuto}:{ranked:boolean;auto:boolean;setAuto:(on:boolean)=>void}) {
   const {en,t,playerName}=useText();
-  const {game,mode,advice,coachOn,setMode,heroId,setCoach,room,decisions,seats}=useGame();
+  const [game,mode,advice,coachOn,setMode,heroId,setCoach,room,decisions,seats]=useGame(useShallow(state=>[
+    state.game,state.mode,state.advice,state.coachOn,state.setMode,
+    state.heroId,state.setCoach,state.room,state.decisions,state.seats,
+  ] as const));
   const {options,adjust}=useArcade();
   const speaking=options.sound && !!options.mix.speech && options.mix.mode!=="off";
   const [detail,setDetail]=useState(false);
