@@ -81,6 +81,7 @@ export function newLeague(): LeagueState {
 }
 
 export interface LeagueView {
+  visibilityRevision?:number;
   testLeague?:boolean;
   finalHand?:GameState;
   social?:SocialView;

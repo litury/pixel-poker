@@ -10,15 +10,18 @@ import {Playback} from "./Playback";
 import {combinationOf} from "./feedback";
 import {coachStatus} from "@/lib/coach/status";
 import {plusRequest} from "@/components/plusClient";
+import {useText} from "@/components/locale";
+import {signed} from "@/lib/room/progress";
 import {clearArchive,readArchive,type HandRecord} from "@/lib/training/archive";
 
 const grades={Best:"Точно",Good:"Хорошо",Questionable:"Спорно",Mistake:"Проверить"};
-const signed=(value:number)=>value>0?"+"+value:String(value);
 const tone=(value:number)=>value>0?"profit":value<0?"loss":"flat";
 const missed=(record:DecisionRecord)=>record.grade==="Mistake" || record.grade==="Questionable";
 
 function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(records:DecisionRecord[])=>void}){
   const [available,enable]=useState(false);
+  const {en}=useText();
+  const [remaining,setRemaining]=useState<number>();
   const [access,setAccess]=useState<"demo"|"plus"|"owner">("owner");
   const [pending,wait]=useState(false);
   const [review,show]=useState("");
@@ -27,6 +30,7 @@ function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(rec
     void plusRequest({action:"status"}).then(status=>{
       if(!status.until || !status.reviews) return;
       setAccess(status.sandbox?"demo":"plus");
+      setRemaining(status.remaining);
       enable(true);
     }).catch(()=>{}).finally(()=>void coachStatus().then(data=>{if(data.review) enable(true);}));
   },[]);
@@ -39,16 +43,22 @@ function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(rec
     warn("");
     try {
       const sample=decisions.slice(-12).map(({street,chosen,coachChoice,equity,potOdds})=>({street,chosen,coachChoice,equity,potOdds}));
+      const language=en?"en":"ru";
       if(access!=="owner"){
-        const result=await plusRequest<{text:string}>({action:"review",decisions:sample});
+        const result=await plusRequest<{text:string}>({action:"review",decisions:sample,language});
         show(result.text);
         return;
       }
-      const response=await fetch("/api/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(sample)});
+      const response=await fetch("/api/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decisions:sample,language})});
       if(!response.ok) throw new Error();
       show((await response.json()).text);
-    }catch(error){warn(error instanceof Error && error.message==="429"?"Лимит разборов исчерпан. Обновится в 00:00 UTC.":"Разбор недоступен. Повторите через минуту.");}
-    finally{wait(false);}
+    }catch(error){
+      if(error instanceof Error && error.message==="429") setRemaining(0);
+      else warn(en?"Review unavailable. Try again later.":"Разбор недоступен. Повторите позже.");
+    }finally{
+      if(access!=="owner") void plusRequest({action:"status"}).then(status=>setRemaining(status.remaining)).catch(()=>{});
+      wait(false);
+    }
   }
   if(!decisions.length) return <p className="history-empty">Здесь появятся ходы с оценкой тренера.</p>;
   return <>
@@ -73,7 +83,8 @@ function TrainingReview({decisions,start}:{decisions:DecisionRecord[];start:(rec
       })}
     </section>}
     <button className="key gold" onClick={()=>start(decisions.slice().reverse())}>Проверить себя</button>
-    {review?<p>{review}</p>:available && <button className="key" disabled={pending} onClick={ask}>{pending?"Разбираю…":access==="demo"?"Тестовый разбор":"Разбор DeepSeek"}</button>}
+    {remaining!=null && <small>{en?"Reviews left: ":"Осталось разборов: "}{remaining} · {en?"Resets":"Обновление"} 00:00 UTC</small>}
+    {review?<p>{review}</p>:available && <button className="key" disabled={pending || remaining===0} onClick={ask}>{pending?(en?"Reviewing…":"Разбираю…"):access==="demo"?(en?"Demo review":"Тестовый разбор"):(en?"DeepSeek review":"Разбор DeepSeek")}</button>}
     {error && <small>{error}</small>}
   </>;
 }

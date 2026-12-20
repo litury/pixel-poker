@@ -45,8 +45,10 @@ export async function wallet(pool:Pool,player?:string):Promise<Wallet>{
 
 export async function chipBoard(pool:Pool,player:string|undefined,ids:string[],weekly=false):Promise<ChipBoard>{
   const {rows}=await pool.query<ChipRank & {own:boolean}>(`WITH scores AS (
-    SELECT player,sum(net) AS profit FROM poker_quick_results
-      WHERE $2 AND NOT automatic AND played_at>=date_trunc('week',now(),'UTC') GROUP BY player
+    SELECT result.player,sum(result.net) AS profit FROM poker_quick_results result
+      JOIN poker_chip_log start_log ON start_log.player=result.player AND start_log.kind='start'
+      WHERE $2 AND NOT result.automatic AND result.played_at>=date_trunc('week',now(),'UTC')
+        AND result.played_at>=start_log.created_at GROUP BY result.player
     UNION ALL SELECT player,manual_net FROM poker_wallets WHERE NOT $2 AND manual_hands>0
   ), ranked AS (
     SELECT coalesce(p.id,w.public_id) AS id,coalesce(p.name,w.name) AS name,p.avatar,p.form,

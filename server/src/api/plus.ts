@@ -27,7 +27,7 @@ export function plusHandler(pool:Pool,databaseUrl:string,changed:()=>void){
       if(!account.active || (!sandbox && !key)) return new Response(null,{status:403});
       let day:string;
       return review(new Request(request.url,{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(body.decisions??null)}),key??"",{
+        body:JSON.stringify({decisions:body.decisions,language:body.language})}),key??"",{
         async reserve(){
           const result=await pool.query(`INSERT INTO poker_review_usage AS usage(player,demo) VALUES($1,$2)
             ON CONFLICT(player,day,demo) DO UPDATE SET attempts=usage.attempts+1

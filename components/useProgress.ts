@@ -14,8 +14,9 @@ export async function requestProgress<Data>(query:Query,signal?:AbortSignal):Pro
   return response.json();
 }
 
-export function useProgress<Data>(query:Query,refreshKey=false){
-  const key=JSON.stringify(query);
+export function useProgress<Data>(query:Query,refreshKey=false,revision=0){
+  const body=JSON.stringify(query);
+  const key=revision+":"+body;
   const [result,update]=useState<{key:string;data:Data|null}>();
   useEffect(()=>{
     let active:AbortController|undefined;
@@ -25,22 +26,29 @@ export function useProgress<Data>(query:Query,refreshKey=false){
       const request=new AbortController();
       active=request;
       try{
-        const data=await requestProgress<Data>(JSON.parse(key),request.signal);
+        const data=await requestProgress<Data>(JSON.parse(body),request.signal);
         if(!request.signal.aborted) update({key,data});
       }catch{
         if(!request.signal.aborted) update({key,data:null});
       }
     }
-    const events=["focus","pixel-account-linked","pixel-platform-ready","pixel-progress-changed"];
-    const resume=()=>{if(!document.hidden) void refresh();};
+    const events=["pixel-account-linked","pixel-platform-ready","pixel-progress-changed"];
+    let timer:number|undefined;
+    const resume=()=>{
+      window.clearTimeout(timer);
+      if(!document.hidden) timer=window.setTimeout(refresh,100);
+    };
+    window.addEventListener("focus",resume);
     document.addEventListener("visibilitychange",resume);
     for(const event of events) window.addEventListener(event,refresh);
     void refresh();
     return ()=>{
       active?.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("focus",resume);
       document.removeEventListener("visibilitychange",resume);
       for(const event of events) window.removeEventListener(event,refresh);
     };
-  },[key,refreshKey]);
+  },[body,key,refreshKey]);
   return result?.key===key?result.data:undefined;
 }

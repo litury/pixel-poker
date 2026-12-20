@@ -42,6 +42,7 @@ export class PokerRoom {
   private results:QuickResult[]=[];
   private wallets=new Map<string,{balance:number;bonus:number}>();
   private visibilityRevision=-1;
+  private boardVersion=0;
   private privateProfiles=new Map<string,number>();
   private league?: LeagueState;
   private leagueStore?:Awaited<ReturnType<Database["loadLeagueAsync"]>>;
@@ -60,6 +61,11 @@ export class PokerRoom {
   get quick(){return this.name.startsWith("quick:");}
   get deep(){return this.name.startsWith("quick:deep:");}
   ready(){return this.queue;}
+  refreshVisibility(){
+    this.enqueue(async()=>{
+      if(this.league && this.visibilityRevision!==this.database.visibilityRevision) await this.saveLeagueAsync(this.league);
+    });
+  }
   hasPlace(token:string){return !!this.room.tokens[token] || this.reservations.has(token);}
   hasSpace(){return Object.keys(this.room.tokens).length+this.reservations.size<MAX_SEATS;}
   activePeople(){return this.room.seats.filter(seat=>seat && !seat.isBot && seat.connected && !seat.away && !seat.leaving).length+this.reservations.size;}
@@ -432,24 +438,29 @@ export class PokerRoom {
     const next = Number.isFinite(deadline) ? deadline : null;
     await this.leagueStore!.saveAsync();
     this.flushCounters();
-    this.schedule(next);
     const connections = [...this.clients];
     const profiles=new Map(connections.map(client=>[state.users.get(client.token)?.id,client.profile]));
     const online=new Set(connections.map(conn=>conn.token)).size;
     const month=new Date().toISOString().slice(0,7);
     if(this.visibilityRevision!==this.database.visibilityRevision){
+      this.boardVersion++;
       this.visibilityRevision=this.database.visibilityRevision;
       this.privateProfiles=await this.database.privateProfiles();
       this.ranking=undefined;
     }
-    if(!this.ranking || this.ranking.revision!==state.revision || this.ranking.month!==month || this.ranking.expires<=Date.now()){
+    const expired=this.ranking && this.ranking.expires<=Date.now();
+    if(expired) this.boardVersion++;
+    if(!this.ranking || this.ranking.revision!==state.revision || this.ranking.month!==month || expired){
       this.ranking=boards(state,month,this.privateProfiles);
       audience=undefined;
     }
+    const wake=Math.min(next??Infinity,this.ranking.expires);
+    this.schedule(Number.isFinite(wake)?Math.min(wake,Date.now()+2147483647):null);
     for(const conn of connections) {
       const token=conn.token;
       if(!token || (!due && audience && !audience.includes(token))) continue;
       const view=leagueView(state,token,online,this.ranking,finalHand);
+      view.visibilityRevision=this.boardVersion;
       for(const seat of view.table?.seats??[]) if(seat) seat.profile=profiles.get(seat.seatId);
       if(process.env.TEST_LEAGUE==="true") view.testLeague=true;
       this.send(conn,view);

@@ -14,7 +14,7 @@ export function Leaderboard({view,send,select}:Props){
   const [period,choose]=useState(0);
   const tab=favorites?"friends":(["top","chips","season"] as const)[index];
   const ids=[...new Set([...view.top,...view.season??[],...view.friends??[]].map(row=>row.id))].sort();
-  const data=useProgress<ChipBoard|{disabled:true}>({chipBoard:ids,weekly:tab==="chips" && period===1},tab==="chips");
+  const data=useProgress<ChipBoard|{disabled:true}>({chipBoard:ids,weekly:tab==="chips" && period===1},tab==="chips",view.visibilityRevision);
   const disabled=data && "disabled" in data;
   const board=data && "disabled" in data?undefined:data;
   const rows:Rank[]=tab==="chips"?board?.rows??[]:view[tab]??[];

@@ -10,7 +10,7 @@ import {plusHandler} from "../api/plus";
 import {INITIAL_CHIPS} from "../../../lib/room/progress";
 import {LEAGUE} from "../../../lib/room/league";
 
-export async function connectAsync(_url: string, _onFailure: (error: Error) => void) {
+export async function connectAsync(_url: string, _onFailure: (error: Error) => void,notifyVisibility?:()=>void) {
   const pool = new Pool({ connectionString: _url, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
   pool.on("error", _onFailure);
   const lock = await pool.connect();
@@ -25,10 +25,14 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     throw error;
   }
   let visibilityRevision=0;
+  function visibilityChanged(){
+    visibilityRevision++;
+    notifyVisibility?.();
+  }
   return {
     loadLeagueAsync:()=>leagueRepository(pool),
-    progress:progressHandler(pool,()=>{visibilityRevision++;}),
-    plus:plusHandler(pool,_url,()=>{visibilityRevision++;}),
+    progress:progressHandler(pool,visibilityChanged),
+    plus:plusHandler(pool,_url,visibilityChanged),
     get visibilityRevision(){return visibilityRevision;},
     async privateProfiles(){
       const {rows}=await pool.query<{player:string;premium_until:Date}>("SELECT * FROM poker_private_profiles");

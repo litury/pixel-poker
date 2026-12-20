@@ -16,7 +16,9 @@ export async function review(request:Request,key:string,usage?:{
   record:(ok:boolean,cost?:number)=>Promise<void>;
 }){
   if(request.headers.get("content-type")!=="application/json") return new Response(null,{status:415});
-  const data=await request.json().catch(()=>null);
+  const body=await request.json().catch(()=>null);
+  const english=body?.language==="en";
+  const data=Array.isArray(body)?body:body?.decisions;
   if(!Array.isArray(data) || !data.length || data.length>12) return new Response(null,{status:400});
   const decisions=[];
   for(const entry of data){
@@ -30,7 +32,9 @@ export async function review(request:Request,key:string,usage?:{
     if(!await usage.reserve()) return new Response(null,{status:429});
     if(!key){
       await usage.record(true,0);
-      return Response.json({text:"Демо без AI. Ходов в разборе: "+decisions.length+". Совпало с выбором тренера: "+decisions.filter(item=>item.chosen===item.coachChoice).length+"."});
+      const matches=decisions.filter(item=>item.chosen===item.coachChoice).length;
+      return Response.json({text:english?"Demo without AI. Coach matches: "+matches+"/"+decisions.length+".":
+        "Демо без AI. Ходов в разборе: "+decisions.length+". Совпало с выбором тренера: "+matches+"."});
     }
   }else{
     if(nextReview>Date.now()) return new Response(null,{status:429});
@@ -43,7 +47,7 @@ export async function review(request:Request,key:string,usage?:{
       method:"POST",signal:AbortSignal.timeout(15000),
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
       body:JSON.stringify({model:"deepseek/deepseek-v4-flash",max_tokens:450,
-        messages:[{role:"system",content:"Ты тренер по учебному холдему. По последним решениям дай один пример и одно упражнение на русском. До трёх коротких предложений без разметки и тире. chosen: ход ученика, coachChoice: совет тренера, equity и potOdds: доли. Не выдумывай карты и результаты. Не обещай выигрыш."},
+        messages:[{role:"system",content:"Ты тренер по учебному холдему. По последним решениям дай один пример и одно упражнение. Отвечай только на "+(english?"английском":"русском")+" языке. До трёх коротких предложений без разметки и тире. chosen: ход ученика, coachChoice: совет тренера, equity и potOdds: доли. Не выдумывай карты и результаты. Не обещай выигрыш."},
           {role:"user",content:JSON.stringify(decisions)}]})
     });
     if(!response.ok) throw new Error();

@@ -33,6 +33,7 @@ export function useLeague(token:string){
       const data=JSON.parse(event.data);
       if(data.type==="error") return warn(data.message);
       if(data.type!=="league") return;
+      if(view && data.visibilityRevision!==view.visibilityRevision) selectPlayer(undefined);
       if(data.table && !view?.table){
         markPlayed(true);
         if(location.hash==="#friends") {

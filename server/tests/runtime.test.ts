@@ -124,7 +124,7 @@ test("возврат в комнату и лигу после перезапус
     const buyer=randomUUID();
     const order={id:randomUUID(),days:30};
     const checkout=(action:string)=>post("plus",buyer,{...order,action});
-    const review=()=>post("plus",buyer,{action:"review",decisions:[
+    const review=()=>post("plus",buyer,{action:"review",language:"en",decisions:[
       {street:"turn",chosen:"check",coachChoice:"check",equity:0.5,potOdds:null}]});
     assert.equal((await checkout("create")).status,200);
     assert.equal((await review()).status,403);
@@ -135,6 +135,7 @@ test("возврат в комнату и лигу после перезапус
     assert.ok(Math.abs(expiry-Date.now()-30*86400000)<60000);
     const requests=await Promise.all(Array.from({length:11},review));
     assert.equal(requests.filter(response=>response.ok).length,10);
+    assert.match((await requests.find(response=>response.ok)!.json()).text,/Coach matches: 1\/1/);
     assert.equal(requests.filter(response=>response.status===429).length,1);
     assert.equal((await (await checkout("status")).json()).remaining,0);
     await Promise.all([checkout("refund"),checkout("refund")]);
@@ -164,6 +165,12 @@ test("возврат в комнату и лигу после перезапус
     const statsClient=new pg.Client({connectionString:DATABASE});
     await statsClient.connect();
     try{
+      const legacySession=randomUUID();
+      await statsClient.query(`INSERT INTO poker_quick_results(session_id,hand,player,net,automatic,played_at)
+        SELECT $1,1,player,900,false,created_at-interval '1 millisecond' FROM poker_chip_log
+        WHERE kind='start' AND player=(SELECT player FROM poker_wallets WHERE public_id=$2)`,[legacySession,board.mine.id]);
+      assert.equal((await (await post("progress",first,{chipBoard:[],weekly:true})).json()).mine.profit,12);
+      await statsClient.query("DELETE FROM poker_quick_results WHERE session_id=$1",[legacySession]);
       await statsClient.query(`UPDATE poker_play_stats SET hands=50 WHERE NOT automatic AND player=
         (SELECT player FROM poker_wallets WHERE public_id=$1)`,[board.mine.id]);
       assert.equal((await report()).stats.hands,50);
@@ -267,6 +274,18 @@ test("возврат в комнату и лигу после перезапус
     const result = await winner.waitAsync(packet => packet.type === "league" && !!packet.result);
     assert.ok(result.type === "league");
     assert.equal(result.me?.rating,1016);
+    const visibilityClient=new pg.Client({connectionString:DATABASE});
+    await visibilityClient.connect();
+    try{
+      await visibilityClient.query(`UPDATE poker_players SET premium_until=now()+interval '1 hour'
+        WHERE id=(SELECT player FROM poker_profiles WHERE id=$1)`,[result.me!.id]);
+      assert.equal((await post("progress",first,{privateProfile:true})).status,200);
+      await loser.waitAsync(packet=>packet.type==="league" && packet.visibilityRevision!==result.visibilityRevision &&
+        !packet.top.some(entry=>entry.id===result.me!.id));
+      assert.equal((await post("progress",first,{privateProfile:false})).status,200);
+      await loser.waitAsync(packet=>packet.type==="league" && packet.top.some(entry=>entry.id===result.me!.id));
+      await visibilityClient.query("UPDATE poker_players SET premium_until=NULL WHERE id=(SELECT player FROM poker_profiles WHERE id=$1)",[result.me!.id]);
+    }finally{await visibilityClient.end();}
     await stopAsync();
     stopAsync = await startAsync();
     const reloaded = await connectAsync(PORT,LEAGUE,first);

@@ -8,6 +8,8 @@ import { playerToken,savedName } from "@/lib/room/identity";
 import { type ClientMessage, type ServerMessage } from "@/lib/room/protocol";
 import { useGame } from "@/store/game";
 import {TableIdentity} from "@/components/platform/TableIdentity";
+import {useText} from "@/components/locale";
+import {deepTable} from "@/lib/room/progress";
 
 export default function RoomPage() {
   const { code } = useParams<{ code: string }>();
@@ -27,6 +29,13 @@ function Room({ code, token }: { code: string; token: string }) {
   const room = useGame((s) => s.room);
   const [connected, setConnected] = useState(false);
   const joining=useRef(false);
+  const {en}=useText();
+  const [restored,setRestored]=useState("");
+  useEffect(()=>{
+    if(!restored) return;
+    const timer=setTimeout(()=>setRestored(""),4500);
+    return ()=>clearTimeout(timer);
+  },[restored]);
   const [error, setError] = useState<string | null>(null);
 
   const transmit = useRoomSocket({
@@ -39,6 +48,10 @@ function Room({ code, token }: { code: string; token: string }) {
       if (msg.type === "state") {
         if(joining.current){
           joining.current=false;
+          const game=msg.view.game;
+          if(msg.view.mySeatId && game && (code==="QUICK-DEEP")!==(game.bb===deepTable.bb)){
+            setRestored((en?"Rejoined your previous table: ":"Вернулись за прежний стол ")+game.sb+"/"+game.bb);
+          }
           if(!msg.view.mySeatId && !msg.view.waitingForSeat) send({type:"sit",name:savedName() || "P"+crypto.randomUUID().slice(0,3).toUpperCase()});
         }
         applyRoomView(msg.view);
@@ -58,6 +71,7 @@ function Room({ code, token }: { code: string; token: string }) {
 
   return <>
     {error && <div role="alert" className="notice">{error}</div>}
+    {!error && restored && <div role="status" className="notice">{restored}</div>}
     <TableScreen
       connected={connected && !!room}
       management={room && connected ? <RoomPanel send={send}/> : <span>Подключение…</span>}

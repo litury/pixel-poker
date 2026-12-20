@@ -9,6 +9,7 @@ import {collect,counters} from "./api/metrics";
 import { connectAsync } from "./database";
 import { PokerRoom } from "./rooms";
 import { messageLimit } from "../../lib/room/limits";
+import {LEAGUE} from "../../lib/room/league";
 
 async function mainAsync() {
   const port = Number(process.env.API_PORT ?? 8790);
@@ -16,8 +17,8 @@ async function mainAsync() {
   const origins = new Set((process.env.APP_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000").split(",").map(value => value.trim()));
   if (!process.env.DATABASE_URL) throw new Error("Не задан DATABASE_URL");
   if (process.env.NODE_ENV === "production" && !process.env.APP_ORIGINS) throw new Error("Не задан APP_ORIGINS");
-  const database = await connectAsync(process.env.DATABASE_URL, fail);
   const rooms = new Map<string, PokerRoom>();
+  const database = await connectAsync(process.env.DATABASE_URL, fail,()=>rooms.get(LEAGUE)?.refreshVisibility());
   const tickets = createTickets(database);
   const photos=portraits();
   const sockets = new WebSocketServer({noServer:true, maxPayload:4096, perMessageDeflate:false});
