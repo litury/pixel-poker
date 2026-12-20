@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {useGame} from "../../store/game";
-import {archiveHand,readArchive} from "../training/archive";
+import {archiveHand,clearArchive,readArchive} from "../training/archive";
 import {applyAction,newHand} from "../game";
 import { emptyPractice, newProfile, readPractice, readProfile, recordTrainingHand, saveProfile, trainingTip } from "../training";
 
@@ -17,11 +17,13 @@ afterEach(() => {
 it("после пропуска десятой раздачи показывает итог до начала новой серии",()=>{
   const entries=new Map<string,string>();
   vi.stubGlobal("localStorage",{
+    removeItem:(key:string)=>entries.delete(key),
     getItem:(key:string)=>entries.get(key)??null,
     setItem:(key:string,value:string)=>entries.set(key,value),
   });
   const online=new Map<string,string>();
   vi.stubGlobal("sessionStorage",{
+    removeItem:(key:string)=>online.delete(key),
     getItem:(key:string)=>online.get(key)??null,
     setItem:(key:string,value:string)=>online.set(key,value),
   });
@@ -42,7 +44,16 @@ it("после пропуска десятой раздачи показывае
     expect(readArchive("solo")[0].hand).toBe(11);
     expect(readArchive("room")).toEqual([]);
     archiveHand("room",record);
+    online.clear();
     expect(readArchive("room")).toHaveLength(1);
+    entries.set("pixel-archive-owner","second");
+    expect(readArchive("room")).toHaveLength(0);
+    entries.delete("pixel-archive-owner");
+    expect(clearArchive("room")).toBe(true);
+    expect(readArchive("room")).toHaveLength(0);
+    online.set("pixel-hands-v1",JSON.stringify([record]));
+    expect(readArchive("room")).toHaveLength(1);
+    expect(online.size).toBe(0);
     expect(readArchive("solo")).toHaveLength(50);
   } finally {
     useGame.setState(initial);
@@ -56,6 +67,13 @@ it("автоход не меняет серию и не приносит наг�
   const result=recordTrainingHand(practice,{net:200,category:4,decisions:[{street:"flop",grade:"Best",automatic:true}]});
   expect(result).toEqual({practice,reward:""});
   expect(setItem).not.toHaveBeenCalled();
+});
+
+it("считает опыт и решения только в пределах ручной серии",()=>{
+  vi.stubGlobal("localStorage",undefined);
+  const moves=[{street:"flop",grade:"Best" as const},{street:"turn",grade:"Mistake" as const}];
+  const result=recordTrainingHand(emptyPractice,{net:0,category:0,decisions:moves});
+  expect(result.practice).toMatchObject({decisions:2,accurate:1,xp:5});
 });
 
 it("сохраняет серию и награду за один и тот же результат", () => {

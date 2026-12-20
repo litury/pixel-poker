@@ -1,9 +1,10 @@
 export const metrics=["visit","solo_start","first_action","hand_end","skip","queue","duel","duel_end","coach_detail"] as const;
 export type Metric=typeof metrics[number];
 export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy"] as const;
-export type CounterEvent=typeof counterEvents[number];
-const host=process.env.NEXT_PUBLIC_GAME_PLATFORM;
-const platform=host==="telegram" || host==="vk"?host:"web";
+type CounterEvent=typeof counterEvents[number];
+import {gamePlatform} from "./platform";
+const host=gamePlatform();
+const platform=host==="yandex"?"web":host;
 
 let opened=false;
 let counted=false;

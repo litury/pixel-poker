@@ -23,7 +23,10 @@ export function readPractice():Practice {
   try {
     const data=JSON.parse(localStorage.getItem(SERIES_KEY)??"null");
     if(data && [data.hands,data.net,data.completed,data.best??0].every(Number.isSafeInteger) &&
-      data.hands>=0 && data.hands<=SERIES_LENGTH) return data;
+      data.hands>=0 && data.hands<=SERIES_LENGTH) {
+      const count=(value:number)=>Number.isSafeInteger(value) && value>=0?value:0;
+      return {...data,xp:count(data.xp),accurate:count(data.accurate),decisions:count(data.decisions)};
+    }
   } catch {}
   return emptyPractice;
 }

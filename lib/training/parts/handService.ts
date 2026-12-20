@@ -16,9 +16,11 @@ export function recordTrainingHand(_previous: Practice, _hand: TrainingHand) {
   const before = readProfile();
   const after = progress(before, _hand.net, _hand.category, seriesWon, _hand.decisions);
   saveProfile(after);
-  savePractice(practice);
-
   const gain = after.xp - before.xp;
+  practice.xp+=gain;
+  practice.decisions+=_hand.decisions.length;
+  practice.accurate+=_hand.decisions.filter(move=>move.grade==="Best" || move.grade==="Good").length;
+  savePractice(practice);
   const newAvatar = avatarCosts.some(cost => cost > before.xp && cost <= after.xp);
   const badge = after.earned.slice(before.earned.length).at(-1);
   const title = newAvatar ? "Новый аватар" : badge !== undefined ? badges[badge] : gain >= 25 ? "Задание дня" : "";

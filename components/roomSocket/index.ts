@@ -1,7 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef } from "react";
 import { loginProof } from "../platform";
+import {archivePlatform} from "@/lib/platform";
 export {ConnectionIssue} from "./ConnectionIssue";
+
+const CONNECT_TIMEOUT_MS=8000;
+const INITIAL_RETRY_MS=500;
+const MAX_RETRY_MS=10000;
 
 interface SocketOptions {
   room: string;
@@ -19,17 +24,17 @@ export function useRoomSocket(_options: SocketOptions) {
   useEffect(() => {
     let active = true;
     let retry: ReturnType<typeof setTimeout>;
-    let delay = 500;
+    let delay = INITIAL_RETRY_MS;
     let controller:AbortController|undefined;
     function reconnect() {
       if (!active) return;
       callbacks.current.onClose();
       retry = setTimeout(connectAsync, delay);
-      delay = Math.min(delay * 2, 10000);
+      delay = Math.min(delay * 2, MAX_RETRY_MS);
     }
     async function connectAsync() {
       controller=new AbortController();
-      const requestTimeout=setTimeout(()=>controller?.abort(),8000);
+      const requestTimeout=setTimeout(()=>controller?.abort(),CONNECT_TIMEOUT_MS);
       try {
         const response = await fetch("/api/ticket", {
           method:"POST", headers:{"Content-Type":"application/json"},
@@ -42,19 +47,23 @@ export function useRoomSocket(_options: SocketOptions) {
           }
           return reconnect();
         }
-        const {ticket} = await response.json();
+        const {ticket,archiveOwner} = await response.json();
         if (!active) return;
+        try{
+          const storage=archivePlatform()==="web"?localStorage:sessionStorage;
+          if(archiveOwner) storage.setItem("pixel-archive-owner",archiveOwner);
+        }catch{}
         const url = new URL("/ws/" + room, location.origin);
         url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
         if (process.env.NODE_ENV === "development") url.port = "8790";
         url.searchParams.set("ticket", ticket);
         const socket = new WebSocket(url);
-        const timeout=setTimeout(()=>socket.close(),8000);
+        const timeout=setTimeout(()=>socket.close(),CONNECT_TIMEOUT_MS);
         current.current = socket;
         socket.onopen = () => {
           clearTimeout(timeout);
           if (!active) return socket.close();
-          delay = 500;
+          delay = INITIAL_RETRY_MS;
           callbacks.current.onOpen();
         };
         socket.onmessage = event => { if (active) callbacks.current.onMessage(event); };

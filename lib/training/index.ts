@@ -1,4 +1,4 @@
-export { avatarCosts, badges, newProfile, progress, trainingTip, type Profile } from "./parts/profile";
+export { avatarCosts, badges, newProfile, progress, trainingTip } from "./parts/profile";
 export { SERIES_LENGTH, emptyPractice, updatePractice, type Practice } from "./parts/series";
 export { readPractice, readProfile, saveProfile } from "./parts/storage";
 export { recordTrainingHand } from "./parts/handService";
