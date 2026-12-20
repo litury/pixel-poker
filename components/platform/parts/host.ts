@@ -1,25 +1,29 @@
+import {setHostLanguage} from "@/lib/language";
+
 interface TelegramApp {
   ready(): void;
   expand(): void;
-  initDataUnsafe?: { start_param?: string };
+  initDataUnsafe?: { start_param?: string; user?:{language_code?:string} };
   initData?: string;
   HapticFeedback?: { impactOccurred(_style: string): void };
 }
 
 interface YandexSdk {
+  environment?:{i18n?:{lang?:string}};
   features?: { LoadingAPI?: { ready(): void } };
   on?(_event: string, _callback: () => void): void;
 }
 
 interface HostWindow {
-  location?:{hash:string};
+  location?:{hash:string;search?:string};
   dispatchEvent?(_event: Event): boolean;
   Telegram?: { WebApp: TelegramApp };
   vkBridge?: { send(_method: string): Promise<unknown> };
   YaGames?: { init(): Promise<YandexSdk> };
 }
 
-const PLATFORM = process.env.NEXT_PUBLIC_GAME_PLATFORM;
+import {gamePlatform} from "@/lib/platform";
+const PLATFORM = gamePlatform();
 const TELEGRAM_BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT;
 const VK_PARAMS = PLATFORM === "vk" && typeof window !== "undefined" ? window.location.search : "";
 
@@ -53,15 +57,18 @@ export function impact(_strong: boolean) {
 export async function initializeHostAsync(_host: HostWindow): Promise<string | undefined> {
   if (PLATFORM === "telegram" && _host.Telegram) {
     const app = _host.Telegram.WebApp;
+    setHostLanguage(app.initDataUnsafe?.user?.language_code);
     app.ready();
     app.expand();
     return app.initDataUnsafe?.start_param?.match(/^room_([A-Z0-9]{5})$/)?.[1];
   }
   if (PLATFORM === "vk") {
+    setHostLanguage(new URLSearchParams(_host.location?.search || VK_PARAMS).get("vk_language")??undefined);
     await _host.vkBridge?.send("VKWebAppInit");
     return _host.location?.hash.match(/^#room_([A-Z0-9]{5})$/)?.[1];
   } else if (PLATFORM === "yandex") {
     const sdk = await _host.YaGames?.init();
+    setHostLanguage(sdk?.environment?.i18n?.lang);
     sdk?.on?.("game_api_pause", () => _host.dispatchEvent?.(new Event("pixel-pause")));
     sdk?.on?.("game_api_resume", () => _host.dispatchEvent?.(new Event("pixel-resume")));
     sdk?.features?.LoadingAPI?.ready();

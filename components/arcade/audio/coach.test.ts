@@ -1,6 +1,7 @@
 import {existsSync} from "node:fs";
 import {expect,it} from "vitest";
 import lines from "../../../scripts/voice-lines.json";
+import english from "../../../scripts/voice-lines.en.json";
 import {clip,counts,topicFor,type Topic} from "./coach";
 
 it("keeps ordinary hands quiet in important mode",()=>{
@@ -15,6 +16,17 @@ it("matches the advice to the action and pot odds",()=>{
   expect(topicFor("all","check",.2,null,"flop",false,false)).toBe("free");
   expect(topicFor("all","raise_big",.8,null,"river",false,true)).toBe("bet");
   expect(topicFor("all","raise_big",.8,.4,"river",false,false)).toBe("raise");
+});
+
+it("ships the same topics and variants in English and Russian",()=>{
+  expect(Object.keys(english).sort()).toEqual(Object.keys(lines).sort());
+  for(const [topic,phrases] of Object.entries(english)){
+    expect(phrases).toHaveLength(lines[topic as keyof typeof lines].length);
+    phrases.forEach((text,index)=>{
+      expect(text).toMatch(/[a-z]/i);
+      expect(existsSync(`public/voice/en/${topic}-${index}.mp3`)).toBe(true);
+    });
+  }
 });
 
 it("ships every clip and avoids consecutive repeats",()=>{

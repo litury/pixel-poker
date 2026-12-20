@@ -1,0 +1,155 @@
+{
+  "suitedPass": [
+    "They're suited, but still too weak. Fold.",
+    "Being suited isn't enough here.",
+    "A flush is possible, but I'd fold.",
+    "Same suit, still a fold."
+  ],
+  "opening": [
+    "We can open with a raise.",
+    "This hand is worth a raise.",
+    "I'd open for a raise.",
+    "Let's raise it up.",
+    "Good spot for an opening raise."
+  ],
+  "drawCheck": [
+    "Take the free card.",
+    "Check. We could still improve.",
+    "Let's see another card for free."
+  ],
+  "preview": [
+    "Let's look at your cards. I'd play this one a little slower."
+  ],
+  "fold": [
+    "Better to fold.",
+    "Let's sit this one out.",
+    "I'd fold here.",
+    "This one's a fold.",
+    "Let's save our chips.",
+    "Let this one go.",
+    "I'd lay it down.",
+    "Not worth the risk.",
+    "My pick is a fold.",
+    "Wait for a better hand."
+  ],
+  "price": [
+    "Too expensive. I'd fold.",
+    "The odds aren't there. Fold.",
+    "That's too much to call.",
+    "I'd fold at this price.",
+    "It's not worth paying to stay in.",
+    "The price is too high.",
+    "Bad odds. Let's fold.",
+    "That bet's too big to call.",
+    "Save your chips. It's too pricey.",
+    "I wouldn't pay that much."
+  ],
+  "check": [
+    "We can check.",
+    "Let's check here.",
+    "No need to bet.",
+    "Hold off on betting.",
+    "Just check.",
+    "I'd check this one.",
+    "Let's keep the pot small.",
+    "A tap on the table will do.",
+    "Leave the pot as it is.",
+    "Checking looks good here."
+  ],
+  "free": [
+    "Let's see the next card for free.",
+    "We can take a free card.",
+    "No rush. Just check.",
+    "Keep your chips for now.",
+    "We can stay in without betting.",
+    "We can wait here.",
+    "Let's see what comes next.",
+    "Take it easy. Check."
+  ],
+  "call": [
+    "We can call.",
+    "I'd make the call.",
+    "I like a call here.",
+    "Match the bet.",
+    "Stay in without raising.",
+    "Let's match that bet.",
+    "Just call.",
+    "Calling works here.",
+    "No raise. Just a call.",
+    "I'd call, not raise."
+  ],
+  "odds": [
+    "The odds are good. Call.",
+    "Good price for a call.",
+    "The pot odds favor a call.",
+    "I'd call at this price.",
+    "We can afford to call here.",
+    "At that price, let's stay in.",
+    "The numbers favor a call.",
+    "We've got the odds to call."
+  ],
+  "raise": [
+    "Let's raise.",
+    "I'd raise here.",
+    "Try a raise.",
+    "Good spot to raise.",
+    "Come back with a raise.",
+    "Let's bump it up.",
+    "Time to raise.",
+    "I like a raise here.",
+    "We can raise this bet.",
+    "Apply some pressure. Raise."
+  ],
+  "bet": [
+    "Time to bet.",
+    "I'd bet here.",
+    "Let's put out a bet.",
+    "This spot calls for a bet.",
+    "Take the lead. Bet.",
+    "I'd put some chips in.",
+    "Let's take the initiative.",
+    "I like a bet here.",
+    "We can open the betting.",
+    "Make the first move. Bet."
+  ],
+  "all": [
+    "I'd go all in.",
+    "We can move all in here.",
+    "I'd put the whole stack in.",
+    "All in. It's a big risk.",
+    "Bet the entire stack.",
+    "I like going all in here."
+  ],
+  "risk": [
+    "Calling means going all in.",
+    "Think carefully. It's an all-in call.",
+    "I'd call for the whole stack.",
+    "That call takes every chip."
+  ],
+  "good": [
+    "Good decision, even if you lost the pot.",
+    "The math was on your side.",
+    "A good play doesn't always win.",
+    "Well played. Tough luck this time."
+  ],
+  "preflop": [
+    "Before the flop, remember your position.",
+    "How many players act after you?",
+    "Position matters before the flop."
+  ],
+  "flop": [
+    "On the flop, weigh the price against the odds.",
+    "Compare the bet to the pot.",
+    "On the flop, check the cost of staying in."
+  ],
+  "turn": [
+    "On the turn, there's one card left.",
+    "Only the river comes after the turn.",
+    "On the turn, count your outs again."
+  ],
+  "river": [
+    "No more cards after the river.",
+    "On the river, assess your final hand.",
+    "Last card's out. How strong is your hand?"
+  ]
+}

@@ -1,9 +1,11 @@
 import {score,type Scene} from "./music";
+import {currentLanguage} from "@/lib/language";
 
 export const initialMix={music:32,effects:75,speech:80,mode:"all" as "off"|"important"|"all"};
 export type Mix=typeof initialMix;
 
 const motifs={
+  series:[392,494,587,784,988],
   allIn:[147,110,73],raise:[165,220],river:[523,392],
   tap:[247],open:[392,523],close:[523,392],on:[659,880],off:[523,349],avatar:[523,784,988],
   turn:[659,988],warning:[880,660,880],match:[392,523,784,1047],
@@ -11,7 +13,7 @@ const motifs={
   loss:[330,247],split:[392,523],reward:[988,1319,1568],record:[659,784,1047,1319,1568],
   duelWin:[392,523,659,784,659,1047,1319],promotion:[523,659,784,988,1047,1319,1568,2093],
 };
-export type Cue=keyof typeof motifs;
+type Cue=keyof typeof motifs;
 
 function createMixer(){
   const context=new AudioContext();
@@ -256,7 +258,8 @@ export async function playVoice(file:string,preview=false){
   const token=request;
   const {context,speech}=mixer;
   try {
-    const response=await fetch("/voice/"+file+".mp3",{cache:"force-cache"});
+    const folder=currentLanguage()==="en"?"/voice/en/":"/voice/";
+    const response=await fetch(folder+file+".mp3",{cache:"force-cache"});
     if(!response.ok || token!==request) return;
     const buffer=await context.decodeAudioData(await response.arrayBuffer());
     if(token!==request) return;
