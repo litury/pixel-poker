@@ -1,0 +1,12 @@
+.stage .avatar.seat-portrait::before,.stage .avatar.seat-portrait::after {display:none}
+.seat-portrait picture,.seat-portrait img {position:absolute;inset:0;width:100%;height:100%}
+.seat-portrait img {
+  object-fit:cover;image-rendering:auto;outline:2px solid #ffdf97;outline-offset:-2px;
+  clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px))
+}
+.avatar .host-mark {
+  position:absolute;bottom:-1px;right:-2px;width:clamp(12px,40%,18px);aspect-ratio:1;
+  border-radius:50%;background:#494775;box-shadow:0 0 0 1.5px #11132e;padding:1px;shape-rendering:geometricPrecision
+}
+.host-mark.telegram {background:#1484ba}
+.host-mark.vk {background:#0768d9}

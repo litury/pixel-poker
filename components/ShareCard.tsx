@@ -4,6 +4,7 @@ import {createPortal} from "react-dom";
 import {Icon,Popup} from "@/components/arcade";
 import {useText} from "@/components/locale";
 import {copyLink,shareLink} from "./share";
+import {gamePlatform} from "@/lib/platform";
 
 async function makeCard(title:string,detail:string){
   const canvas=document.createElement("canvas");
@@ -37,6 +38,7 @@ export function ShareCard({title,detail,path}:{title:string;detail:string;path:s
   const card=useRef<File|null>(null);
   const url=typeof window==="undefined"?"":location.origin+path;
   useEffect(()=>{
+    if(gamePlatform()==="yandex") return;
     let active=true;
     card.current=null;
     void makeCard(title,detail).then(file=>{if(active) card.current=file}).catch(()=>{});
@@ -64,6 +66,7 @@ export function ShareCard({title,detail,path}:{title:string;detail:string;path:s
     }catch{setNote(url);}
   }
   const label=t("Поделиться");
+  if(gamePlatform()==="yandex") return null;
   return <>
     <button className="small-link share-button" onClick={share}><Icon name="share"/>{label}</button>
     {open && createPortal(<Popup menu title={label} close={()=>show(false)}>

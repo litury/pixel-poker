@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { loginProof } from "../platform";
 import {archivePlatform} from "@/lib/platform";
+import {telegramSharing} from "../platform/TableIdentity";
+import {readProfile} from "@/lib/training";
 export {ConnectionIssue} from "./ConnectionIssue";
 
 const CONNECT_TIMEOUT_MS=8000;
@@ -36,9 +38,10 @@ export function useRoomSocket(_options: SocketOptions) {
       controller=new AbortController();
       const requestTimeout=setTimeout(()=>controller?.abort(),CONNECT_TIMEOUT_MS);
       try {
+        const login=loginProof(token);
         const response = await fetch("/api/ticket", {
           method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({room, ...loginProof(token)}), signal:controller.signal,
+          body:JSON.stringify({room,...login,...telegramSharing(login.proof),avatar:readProfile().avatar}), signal:controller.signal,
         });
         if (!response.ok) {
           if (response.status === 401 || response.status === 400) {

@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {PlayingCard} from "@/components/cards";
 import {copyLink,shareLink} from "./share";
+import {gamePlatform} from "@/lib/platform";
 import {useText} from "./locale";
 import {Icon,useArcade} from "@/components/arcade";
 import {playVoice,stopVoice} from "@/components/arcade/audio";
@@ -33,7 +34,7 @@ export function DuelReview({review}:{review:Review}){
     <p>{t(tips[street])}</p>
     <div className="paired-actions">
       <button className="small-link" disabled={!options.sound || !options.mix.speech} onClick={()=>playVoice(clip(streets[street]),true)}><Icon name="voice"/>{t("Озвучить")}</button>
-      <button className="small-link share-button" onClick={share}><Icon name={typeof navigator!=="undefined" && !!navigator.share?"share":"copy"}/>{t("Поделиться")}</button>
+      {gamePlatform()!=="yandex" && <button className="small-link share-button" onClick={share}><Icon name={typeof navigator!=="undefined" && !!navigator.share?"share":"copy"}/>{t("Поделиться")}</button>}
     </div>
     <small role="status">{t(notice||"Без имён и карманных карт")}</small>
   </div>;

@@ -1,3 +1,3 @@
 "use client";
 export { default as Platform } from "./Platform";
-export { impact, invitation, loginProof } from "./parts/host";
+export { impact, invitation, loginProof, shareVKRoom } from "./parts/host";
