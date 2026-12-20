@@ -8,8 +8,8 @@ Ranked matches do not provide live advice.
 ## Run locally
 
 Use Node.js 22 and PostgreSQL 16. Run `npm ci`, set `DATABASE_URL` in
-`.env.local` for a dedicated database, then start `npm run dev:api` and
-`npm run dev` in separate terminals. Open http://127.0.0.1:3000.
+`.env.local` for a dedicated local database, then run `npm run dev:local`.
+Open http://127.0.0.1:3392.
 For Docker, voice credits and artwork see [LOCAL.md](LOCAL.md) and [ART.md](ART.md).
 
 ## Delivery
@@ -45,4 +45,4 @@ See [staging](deploy/STAGING.md) for private test environments.
 | `components/table/` | Table, action bar, coach panel and hand review |
 | `components/cards/`, `components/arcade/`, `components/platform/` | Card artwork, controls and host SDK integration |
 
-Play-money practice only. Don't use real-time assistance tools on real-money poker sites.
+Use the coach for training in Pixel Poker. Respect the fair play rules of other platforms.
