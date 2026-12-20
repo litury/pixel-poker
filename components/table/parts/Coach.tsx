@@ -12,14 +12,14 @@ import {useText} from "@/components/locale";
 import {positions} from "@/lib/coach/preflop";
 import type {HandRecord} from "@/lib/training/archive";
 import {playVoice,stopVoice,watchVoice,whenAudioReady} from "@/components/arcade/audio";
-const percent=(value:number)=>Math.round(value*100)+"%";
+import {percent,signed} from "@/lib/room/progress";
 
 function sessionNote(history:HandRecord[],en:boolean){
   const hands=history.slice(-20).filter(record=>!record.decisions.some(move=>move.automatic));
   if(hands.length<5) return;
   const folds=hands.filter(record=>record.replay.outcome==="Пас").length;
   const net=hands.reduce((total,record)=>total+record.net,0);
-  const change=(net>0?"+":"")+net;
+  const change=signed(net);
   if(hands.at(-1)?.replay.outcome==="Пас"){
     const position=hands.at(-1)?.decisions[0]?.position;
     const similar=position?hands.filter(record=>record.decisions[0]?.position===position):[];

@@ -7,6 +7,7 @@ import {positions} from "@/lib/coach/preflop";
 import {decisionGrade,grade} from "@/lib/coach/analysis";
 import {actionTitle} from "./ActionBar";
 import {stages} from "./TableTools";
+import {percent} from "@/lib/room/progress";
 
 export function Faces({hole,board}:{hole:number[];board:number[]}){
   return <div className="review-cards">
@@ -34,7 +35,7 @@ export function DecisionMetrics({record,label}:{record:DecisionRecord;label:stri
   return <dl className="metric-row">
     <div><dt>Ваш ход</dt><dd>{actionTitle(label)}</dd></div>
     <div><dt>Совет</dt><dd className="profit">{actionTitle(record.coachLabel)}</dd></div>
-    <div><dt>Эквити</dt><dd>≈{Math.round(record.equity*100)}%</dd></div>
+    <div><dt>Эквити</dt><dd>≈{percent(record.equity)}</dd></div>
   </dl>;
 }
 

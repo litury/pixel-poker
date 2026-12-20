@@ -2,6 +2,7 @@ import {roomView,type RoomData,type SeatRecord} from "./roomView";
 import {addBot,freeSeat,sit} from "./seating";
 import {fillTable,SEAT_GRACE_MS} from "./quickTable";
 import {deepTable} from "../../../lib/room/progress";
+import {TableWallets} from "./tableWallets";
 import {handResults,progressEnabled,type QuickResult} from "../progression";
 import {NEXT_HAND_DELAY_MS,TurnTimer} from "./turnTimer";
 import { WebSocket } from "ws";
@@ -40,7 +41,7 @@ export const emptyRoom = (): RoomData => ({
 export class PokerRoom {
   private room = emptyRoom();
   private results:QuickResult[]=[];
-  private wallets=new Map<string,{balance:number;bonus:number}>();
+  private readonly wallets:TableWallets;
   private visibilityRevision=-1;
   private boardVersion=0;
   private privateProfiles=new Map<string,number>();
@@ -60,6 +61,7 @@ export class PokerRoom {
 
   get quick(){return this.name.startsWith("quick:");}
   get deep(){return this.name.startsWith("quick:deep:");}
+  private get buyIn(){return this.deep?deepTable.stack:START_STACK;}
   ready(){return this.queue;}
   refreshVisibility(){
     this.enqueue(async()=>{
@@ -88,6 +90,7 @@ export class PokerRoom {
     private idle: () => void,
     private failed: (error: Error) => void,
   ) {
+    this.wallets=new TableWallets(database.balanceAsync);
     this.enqueue(() => this.restoreAsync());
   }
 
@@ -165,9 +168,7 @@ export class PokerRoom {
     }
     const seat = this.seatByToken(token);
     if (seat) {
-      if(this.quick && progressEnabled && !this.wallets.has(token)){
-        this.wallets.set(token,{balance:await this.database.balanceAsync(token),bonus:0});
-      }
+      if(this.quick && progressEnabled) await this.wallets.restore(token);
       seat.connected = true;
       delete seat.expires;
       if (seat.away && !seat.timeouts) seat.away = false;
@@ -362,7 +363,7 @@ export class PokerRoom {
   }
 
   private async dealHand() {
-    if(this.quick) fillTable(this.room,this.waiting,this.reservations,true,this.deep?deepTable.stack:START_STACK);
+    if(this.quick) fillTable(this.room,this.waiting,this.reservations,true,this.buyIn);
     this.room.reactions={};
     const eligible = this.room.seats
       .map((s, i) => ({ s, i }))
@@ -372,17 +373,9 @@ export class PokerRoom {
       this.room.nextHandAt = null;
       return;
     }
-    if(this.quick && progressEnabled){
-      for(const [player,id] of Object.entries(this.room.tokens)){
-        const seat=this.seatById(id);
-        if(!seat || seat.isBot) continue;
-        const balance=this.wallets.get(player)?.balance??await this.database.balanceAsync(player);
-        this.wallets.set(player,{balance,bonus:0});
-        seat.stack=Math.min(balance,seat.stack>0?seat.stack:this.deep?deepTable.stack:START_STACK);
-      }
-    }
+    if(this.quick && progressEnabled) await this.wallets.prepare(this.room,this.buyIn);
     for (const { s } of eligible) {
-      if (s.stack <= 0) s.stack = this.deep?deepTable.stack:START_STACK;
+      if (s.stack <= 0) s.stack = this.buyIn;
       delete s.usedAuto;
       delete s.forced;
     }
@@ -477,14 +470,12 @@ export class PokerRoom {
         if(this.room.game && !this.room.game.handOver && this.room.game.players.some(player=>player.id===seat.seatId)) seat.leaving=true;
         else this.removeSeat(seat.seatId);
       }
-      fillTable(this.room,this.waiting,this.reservations,false,this.deep?deepTable.stack:START_STACK);
+      fillTable(this.room,this.waiting,this.reservations,false,this.buyIn);
     }
     const due=Math.min(this.clock.scheduleNext(this.room,this.quick)??Infinity,expiry);
     const at=Number.isFinite(due)?due:null;
     const updates=await this.database.saveAsync(this.name, this.room, at,this.results);
-    for(const {player,balance,bonus} of updates){
-      if(this.room.tokens[player]) this.wallets.set(player,{balance,bonus});
-    }
+    this.wallets.settle(this.room,updates);
     this.results=[];
     this.flushCounters();
     this.schedule(at);

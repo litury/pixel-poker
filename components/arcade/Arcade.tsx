@@ -254,7 +254,7 @@ export function Disclosure({label,icon,count,children,open:external,onToggle,ini
 
 export function Segments({labels,index,select,label}:{labels:string[];index:number;select:(index:number)=>void;label:string}){
   return <div className="segments" role="group" aria-label={label}>
-    <span aria-hidden style={{width:100/labels.length+"%",transform:"translateX("+index*100+"%)"}}/>
+    {index>=0 && <span aria-hidden style={{width:100/labels.length+"%",transform:"translateX("+index*100+"%)"}}/>}
     {labels.map((title,position)=><button type="button" key={title} aria-pressed={index===position} onClick={()=>select(position)}>{title}</button>)}
   </div>;
 }

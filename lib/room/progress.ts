@@ -9,6 +9,7 @@ export type ChipRank=Rank & {balance:number;profit:number;guest:boolean};
 export type ChipBoard={rows:ChipRank[];mine?:ChipRank;balances:Record<string,number>};
 
 export const chips=(amount:number)=>amount.toLocaleString("ru-RU");
+export const percent=(value:number)=>Math.round(value*100)+"%";
 
 export type QuickStats={
   hands:number;

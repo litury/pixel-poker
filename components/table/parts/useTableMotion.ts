@@ -1,0 +1,107 @@
+import {useEffect,useLayoutEffect,useRef,type RefObject} from "react";
+import type {GameState} from "@/lib/game";
+import {cashAt,collectAt} from "./feedback";
+
+export function useTableMotion(game:GameState|null,animate:boolean,lastBoard:RefObject<number>){
+  const stageRef=useRef<HTMLElement>(null);
+  const hand=game?.handNumber;
+  const over=game?.handOver;
+  const event=game?.history.at(-1);
+  const actionKey=hand+":"+game?.history.length;
+  const actorId=event?.playerId;
+  const added=event?.added??0;
+  const previousDeal=useRef<number|undefined>(undefined);
+  const dealerSeat=useRef<HTMLElement|null>(null);
+  useLayoutEffect(()=>{
+    const stageNode=stageRef.current;
+    const dealer=stageNode?.querySelector<HTMLElement>(".dealer");
+    const former=dealerSeat.current;
+    dealerSeat.current=dealer?.parentElement??null;
+    if(!animate || !dealer || !former?.isConnected || former===dealer.parentElement) return;
+    const start=former.getBoundingClientRect();
+    const end=dealer.getBoundingClientRect();
+    const flight=dealer.animate([
+      {translate:(start.right-end.right+end.width*.4-2)+"px "+(start.top-end.top-end.height*.66+2)+"px",rotate:"-270deg"},
+      {translate:"0 0",rotate:"0deg"}
+    ],{duration:380,easing:"cubic-bezier(.22,.7,.25,1)"});
+    return ()=>flight.cancel();
+  },[animate,hand,game?.button]);
+  useLayoutEffect(()=>{
+    const stageNode=stageRef.current;
+    const previous=previousDeal.current;
+    previousDeal.current=hand;
+    if(!stageNode || !animate || !hand) return;
+    const origin=stageNode.getBoundingClientRect();
+    const sweep=previous!==undefined && previous!==hand;
+    const backs:HTMLElement[]=[];
+    if(sweep){
+      for(let index=0;index<lastBoard.current;index++){
+        const back=document.createElement("span");
+        back.className="back-card swept-card";
+        back.style.left=50+(index-2)*9+"%";
+        stageNode.appendChild(back);
+        backs.push(back);
+        const slide=back.animate([{opacity:.7},{translate:(2-index)*85+"% -50%",scale:.45,rotate:"13deg",opacity:0}],{duration:145,easing:"ease-in"});
+        slide.onfinish=()=>back.remove();
+      }
+    }
+    const flights=Array.from(stageNode.querySelectorAll<HTMLElement>(".seat:not(.folded) .pocket .pc")).map((card,index)=>{
+      const target=card.getBoundingClientRect();
+      const left=origin.left+origin.width*.5-target.left-target.width/2;
+      const top=origin.top+origin.height*.43-target.top-target.height/2;
+      return card.animate([
+        {translate:left+"px "+top+"px",scale:.48,opacity:0},
+        {opacity:1,offset:.35},
+        {translate:"0px 0px",scale:1,opacity:1}
+      ],{delay:(sweep?85:0)+(index%2*6+Math.floor(index/2))*25,duration:210,easing:"ease-out",fill:"backwards"});
+    });
+    return ()=>{
+      flights.forEach(flight=>flight.cancel());
+      backs.forEach(back=>back.remove());
+    };
+  },[animate,hand,lastBoard]);
+  useEffect(()=>{
+    if(!animate || !stageRef.current || (!added && !over)) return;
+    const stageNode=stageRef.current;
+    const bank=stageNode.querySelector<HTMLElement>(".bank");
+    if(!bank) return;
+    const flights:Animation[]=[];
+    const chips:HTMLElement[]=[];
+    const boundary=stageNode.getBoundingClientRect();
+    const target=bank.getBoundingClientRect();
+    const centerX=target.left+target.width/2;
+    const centerY=target.top+target.height/2;
+    for(const seat of stageNode.querySelectorAll<HTMLElement>("[data-player]")){
+      const amount=over?Number(seat.dataset.paid):seat.dataset.player===actorId?added:0;
+      if(!amount) continue;
+      const source=seat.getBoundingClientRect();
+      const offsetX=source.left+source.width/2-centerX;
+      const offsetY=source.top+source.height/2-centerY;
+      const side=offsetX<0?-1:1;
+      const launch=over?side*Math.min(boundary.width*.36,bank.offsetWidth/2+22):0;
+      const major=over && amount>=50;
+      const total=major?10:Math.min(over?7:5,1+Math.floor(Math.log2(amount)));
+      for(let index=0;index<total;index++){
+        const chip=document.createElement("span");
+        chip.className="chip flying";
+        chip.style.left=centerX-boundary.left-11+"px";
+        chip.style.top=centerY-boundary.top-11+"px";
+        stageNode.appendChild(chip);
+        chips.push(chip);
+        const trail=chip.animate([
+          {transform:"translate("+offsetX+"px,"+offsetY+"px) scale(.7)",opacity:0},
+          {transform:"translate("+((over && Math.abs(offsetX)<15?launch:offsetX*.54)+Math.sin(index*2)*(major?24:9))+"px,"+(offsetY*.54-25-index*3)+"px) rotate(120deg) scale(1.1)",opacity:1},
+          {transform:"translate("+launch+"px,0) rotate(240deg)",opacity:.95}
+        ],{duration:over?cashAt-collectAt:225,delay:over?collectAt+index*26:index*17,direction:over?"reverse":"normal",easing:"ease-in-out"});
+        flights.push(trail);
+        trail.onfinish=()=>chip.remove();
+      }
+    }
+    if(!over) flights.push(bank.animate([{scale:1},{scale:1.08},{scale:1}],{delay:200,duration:155}));
+    return ()=>{
+      flights.forEach(flight=>flight.cancel());
+      chips.forEach(chip=>chip.remove());
+    };
+  },[actionKey,actorId,added,animate,over]);
+  return stageRef;
+}
