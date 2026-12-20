@@ -15,7 +15,7 @@ export interface SocialView {
   contacts:Rank[];
   pending:Rank[];
   sent:string[];
-  blocked:Rank[];
+  blocked:Pick<Rank,"id"|"name">[];
   recent:(Rank & {meeting:Meeting})[];
   incoming:Rank[];
   outgoing?:Rank;
@@ -127,13 +127,14 @@ export function socialView(state:LeagueState,user:Rank,byId:Map<string,Rank>,now
   let rematchReady=false;
   const available=[...state.connected].flatMap(token=>{
     const id=state.users.get(token)?.id;
-    if(!id || state.network.get(id)?.hidden || state.matches.has(id) || state.waiting.has(token) || blocked(state,user.id,id)) return [];
+    if(!id || !byId.has(id) || state.network.get(id)?.hidden || state.matches.has(id) || state.waiting.has(token) || blocked(state,user.id,id)) return [];
     if(id===rival && !self.hidden && !outgoing && !incoming.length && (state.cooldown.get(user.id)??0)<=now) rematchReady=true;
     return self.contacts.includes(id)?[id]:[];
   });
   const sent=[...state.network].flatMap(([id,entry])=>entry.pending.includes(user.id)?[id]:[]);
   return {sent,rematchReady,contacts:lookup(self.contacts).sort((left,right)=>right.rating-left.rating),pending:lookup(self.pending),
-    blocked:lookup(self.blocked),hidden:self.hidden,available,incoming:lookup(incoming),outgoing,
+    blocked:self.blocked.map(id=>({id,name:byId.get(id)?.name??"#"+id.slice(0,6)})),
+    hidden:self.hidden,available,incoming:lookup(incoming),outgoing,
     recent:self.recent.flatMap(entry=>{
       const player=byId.get(entry.id);
       return player && !blocked(state,user.id,entry.id)?[{...player,meeting:entry}]:[];

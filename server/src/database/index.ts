@@ -5,6 +5,9 @@ import {progressHandler,type QuickResult} from "../progression";
 import {leagueRepository} from "./league";
 import {trainingHandler} from "./training";
 import {saveCounts} from "./playStats";
+import {settleChips} from "./chips";
+import {plusHandler} from "../api/plus";
+import {INITIAL_CHIPS} from "../../../lib/room/progress";
 import {LEAGUE} from "../../../lib/room/league";
 
 export async function connectAsync(_url: string, _onFailure: (error: Error) => void) {
@@ -21,9 +24,20 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     await pool.end();
     throw error;
   }
+  let visibilityRevision=0;
   return {
     loadLeagueAsync:()=>leagueRepository(pool),
-    progress:progressHandler(pool),
+    progress:progressHandler(pool,()=>{visibilityRevision++;}),
+    plus:plusHandler(pool,_url,()=>{visibilityRevision++;}),
+    get visibilityRevision(){return visibilityRevision;},
+    async privateProfiles(){
+      const {rows}=await pool.query<{player:string;premium_until:Date}>("SELECT * FROM poker_private_profiles");
+      return new Map(rows.map(row=>[row.player,row.premium_until.getTime()]));
+    },
+    async balanceAsync(player:string){
+      const {rows:[row]}=await pool.query("SELECT balance FROM poker_wallets WHERE player=$1",[player]);
+      return row?Number(row.balance):INITIAL_CHIPS;
+    },
     training:trainingHandler(pool),
     async dailyAsync(day:string,player:string,choice?:number){
       if(choice!==undefined){
@@ -74,24 +88,28 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
       return result.rows[0]?.state;
     },
     async saveAsync(_code: string, _state: unknown, _deadline: number | null,results:QuickResult[]=[]) {
+      const saveRoom=`INSERT INTO poker_rooms(code,state,deadline) VALUES($1,$2,$3)
+        ON CONFLICT(code) DO UPDATE SET state=excluded.state,deadline=excluded.deadline,updated_at=now()`;
+      const values=[_code,JSON.stringify(_state),_deadline];
       if(!results.length){
-        await pool.query(`INSERT INTO poker_rooms(code,state,deadline) VALUES($1,$2,$3)
-          ON CONFLICT(code) DO UPDATE SET state=excluded.state,deadline=excluded.deadline,updated_at=now()`,
-          [_code,JSON.stringify(_state),_deadline]);
-        return;
+        await pool.query(saveRoom,values);
+        return [];
       }
       const client=await pool.connect();
       try{
         await client.query("BEGIN");
-        for(const {session_id,hand,player,net,automatic,counts} of results){
+        const updates=[];
+        for(const result of results){
+          const {session_id,hand,player,net,automatic,counts}=result;
           const recorded=await client.query(`INSERT INTO poker_quick_results(session_id,hand,player,net,automatic)
             VALUES($1,$2,$3,$4,$5) ON CONFLICT(session_id,hand) DO NOTHING`,[session_id,hand,player,net,automatic]);
-          if(recorded.rowCount && counts) await saveCounts(client,"quick",{player,automatic,counts});
+          if(!recorded.rowCount) continue;
+          if(counts) await saveCounts(client,"quick",{player,automatic,counts});
+          updates.push({player,...await settleChips(client,result)});
         }
-        await client.query(`INSERT INTO poker_rooms(code,state,deadline) VALUES($1,$2,$3)
-          ON CONFLICT(code) DO UPDATE SET state=excluded.state,deadline=excluded.deadline,updated_at=now()`,
-          [_code,JSON.stringify(_state),_deadline]);
+        await client.query(saveRoom,values);
         await client.query("COMMIT");
+        return updates;
       }catch(error){
         await client.query("ROLLBACK");
         throw error;

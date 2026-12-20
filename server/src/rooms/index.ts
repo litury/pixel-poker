@@ -1,7 +1,8 @@
 import {roomView,type RoomData,type SeatRecord} from "./roomView";
 import {addBot,freeSeat,sit} from "./seating";
 import {fillTable,SEAT_GRACE_MS} from "./quickTable";
-import {handResults,type QuickResult} from "../progression";
+import {deepTable} from "../../../lib/room/progress";
+import {handResults,progressEnabled,type QuickResult} from "../progression";
 import {NEXT_HAND_DELAY_MS,TurnTimer} from "./turnTimer";
 import { WebSocket } from "ws";
 import type { Database } from "../database";
@@ -10,6 +11,7 @@ import {botDecision,PROFILES,rivals} from "../../../lib/game/bots";
 import { LEAGUE, advanceLeague, leagueView, leagueMessage, presence, boards, findDuel, type LeagueState } from "../../../lib/room/league";
 import {
   ClientMessage,
+  TableProfile,
   MAX_SEATS,
   react,
   ServerMessage,
@@ -17,6 +19,7 @@ import {
 } from "../../../lib/room/protocol";
 
 interface Connection {
+  profile?:TableProfile;
   socket: WebSocket;
   token: string;
 }
@@ -37,6 +40,9 @@ export const emptyRoom = (): RoomData => ({
 export class PokerRoom {
   private room = emptyRoom();
   private results:QuickResult[]=[];
+  private wallets=new Map<string,{balance:number;bonus:number}>();
+  private visibilityRevision=-1;
+  private privateProfiles=new Map<string,number>();
   private league?: LeagueState;
   private leagueStore?:Awaited<ReturnType<Database["loadLeagueAsync"]>>;
   private ranking?: ReturnType<typeof boards>;
@@ -52,6 +58,7 @@ export class PokerRoom {
   private clock=new TurnTimer();
 
   get quick(){return this.name.startsWith("quick:");}
+  get deep(){return this.name.startsWith("quick:deep:");}
   ready(){return this.queue;}
   hasPlace(token:string){return !!this.room.tokens[token] || this.reservations.has(token);}
   hasSpace(){return Object.keys(this.room.tokens).length+this.reservations.size<MAX_SEATS;}
@@ -152,6 +159,9 @@ export class PokerRoom {
     }
     const seat = this.seatByToken(token);
     if (seat) {
+      if(this.quick && progressEnabled && !this.wallets.has(token)){
+        this.wallets.set(token,{balance:await this.database.balanceAsync(token),bonus:0});
+      }
       seat.connected = true;
       delete seat.expires;
       if (seat.away && !seat.timeouts) seat.away = false;
@@ -207,6 +217,13 @@ export class PokerRoom {
       msg = JSON.parse(raw);
     } catch {
       return;
+    }
+    if(msg?.type==="sit" && this.deep && this.reservations.has(token)){
+      if(!progressEnabled || await this.database.balanceAsync(token)<deepTable.unlock){
+        this.reservations.delete(token);
+        this.send(conn,{type:"error",message:"Для стола 2/5 нужно "+deepTable.unlock+" фишек"});
+        return;
+      }
     }
     try {
       this.handle(token, msg);
@@ -304,7 +321,7 @@ export class PokerRoom {
         const action = msg.action;
         if (!action || !["fold","check","call","allin","raise","bet"].includes(action.type) ||
           (["bet","raise"].includes(action.type) && !Number.isSafeInteger(action.amount))) throw new Error("Неверный ход");
-        this.apply(action,msg.automatic?me:undefined);
+        this.apply(action,msg.automatic || me.auto?me:undefined);
         me.timeouts = 0;
         break;
       }
@@ -338,8 +355,8 @@ export class PokerRoom {
     this.room.nextHandAt = Date.now() + NEXT_HAND_DELAY_MS;
   }
 
-  private dealHand() {
-    if(this.quick) fillTable(this.room,this.waiting,this.reservations,true);
+  private async dealHand() {
+    if(this.quick) fillTable(this.room,this.waiting,this.reservations,true,this.deep?deepTable.stack:START_STACK);
     this.room.reactions={};
     const eligible = this.room.seats
       .map((s, i) => ({ s, i }))
@@ -349,9 +366,17 @@ export class PokerRoom {
       this.room.nextHandAt = null;
       return;
     }
-    // Cash game: busted players auto-rebuy
+    if(this.quick && progressEnabled){
+      for(const [player,id] of Object.entries(this.room.tokens)){
+        const seat=this.seatById(id);
+        if(!seat || seat.isBot) continue;
+        const balance=this.wallets.get(player)?.balance??await this.database.balanceAsync(player);
+        this.wallets.set(player,{balance,bonus:0});
+        seat.stack=Math.min(balance,seat.stack>0?seat.stack:this.deep?deepTable.stack:START_STACK);
+      }
+    }
     for (const { s } of eligible) {
-      if (s.stack <= 0) s.stack = START_STACK;
+      if (s.stack <= 0) s.stack = this.deep?deepTable.stack:START_STACK;
       delete s.usedAuto;
       delete s.forced;
     }
@@ -366,7 +391,7 @@ export class PokerRoom {
     this.room.game = newHand(
       eligible.map(({ s }) => ({ id: s.seatId, name: s.name, stack: s.stack, isHuman: !s.isBot })),
       button,
-      { handNumber: this.room.handNumber }
+      { handNumber:this.room.handNumber,...(this.deep?{sb:deepTable.sb,bb:deepTable.bb}:{}) }
     );
     this.room.nextHandAt = null;
     this.room.turnKey = null;
@@ -394,7 +419,7 @@ export class PokerRoom {
         this.apply({ type: legalActions(g).canCheck ? "check" : "fold" });
       }
     } else if (r.started && r.nextHandAt !== null && now >= r.nextHandAt - 50) {
-      this.dealHand();
+      await this.dealHand();
     }
     await this.commitAsync();
   }
@@ -409,16 +434,23 @@ export class PokerRoom {
     this.flushCounters();
     this.schedule(next);
     const connections = [...this.clients];
+    const profiles=new Map(connections.map(client=>[state.users.get(client.token)?.id,client.profile]));
     const online=new Set(connections.map(conn=>conn.token)).size;
     const month=new Date().toISOString().slice(0,7);
-    if(!this.ranking || this.ranking.revision!==state.revision || this.ranking.month!==month){
-      this.ranking=boards(state,month);
+    if(this.visibilityRevision!==this.database.visibilityRevision){
+      this.visibilityRevision=this.database.visibilityRevision;
+      this.privateProfiles=await this.database.privateProfiles();
+      this.ranking=undefined;
+    }
+    if(!this.ranking || this.ranking.revision!==state.revision || this.ranking.month!==month || this.ranking.expires<=Date.now()){
+      this.ranking=boards(state,month,this.privateProfiles);
       audience=undefined;
     }
     for(const conn of connections) {
       const token=conn.token;
       if(!token || (!due && audience && !audience.includes(token))) continue;
       const view=leagueView(state,token,online,this.ranking,finalHand);
+      for(const seat of view.table?.seats??[]) if(seat) seat.profile=profiles.get(seat.seatId);
       if(process.env.TEST_LEAGUE==="true") view.testLeague=true;
       this.send(conn,view);
     }
@@ -434,11 +466,14 @@ export class PokerRoom {
         if(this.room.game && !this.room.game.handOver && this.room.game.players.some(player=>player.id===seat.seatId)) seat.leaving=true;
         else this.removeSeat(seat.seatId);
       }
-      fillTable(this.room,this.waiting,this.reservations);
+      fillTable(this.room,this.waiting,this.reservations,false,this.deep?deepTable.stack:START_STACK);
     }
     const due=Math.min(this.clock.scheduleNext(this.room,this.quick)??Infinity,expiry);
     const at=Number.isFinite(due)?due:null;
-    await this.database.saveAsync(this.name, this.room, at,this.results);
+    const updates=await this.database.saveAsync(this.name, this.room, at,this.results);
+    for(const {player,balance,bonus} of updates){
+      if(this.room.tokens[player]) this.wallets.set(player,{balance,bonus});
+    }
     this.results=[];
     this.flushCounters();
     this.schedule(at);
@@ -448,13 +483,21 @@ export class PokerRoom {
   private broadcastState() {
     for (const conn of this.clients) {
       const token = conn.token;
-      this.send(conn, { type: "state", view: {...roomView(this.room,this.name,this.quick,this.room.tokens[token]??null),waitingForSeat:this.waiting.has(token)} });
+      this.send(conn, { type: "state", view: {...roomView(this.room,this.name,this.quick,this.room.tokens[token]??null),wallet:this.wallets.get(token),waitingForSeat:this.waiting.has(token)} });
     }
   }
 
   private send(conn: Connection, msg: ServerMessage | ReturnType<typeof leagueView>) {
     if (conn.socket.readyState !== WebSocket.OPEN) return;
     if (conn.socket.bufferedAmount > 512 * 1024) return conn.socket.terminate();
+    const view=msg.type==="state"?msg.view:undefined;
+    if(view?.mySeatId){
+      for(const client of this.clients){
+        const id=this.room.tokens[client.token];
+        const seat=id && view.seats.find(item=>item?.seatId===id);
+        if(seat && !seat.isBot) seat.profile=client.profile;
+      }
+    }
     conn.socket.send(JSON.stringify(msg));
   }
 
@@ -475,7 +518,10 @@ export class PokerRoom {
     const idx = this.room.seats.findIndex((s) => s?.seatId === seatId);
     if (idx < 0) return;
     this.room.seats[idx] = null;
-    for (const [t, id] of Object.entries(this.room.tokens)) if (id === seatId) delete this.room.tokens[t];
+    for (const [token,id] of Object.entries(this.room.tokens)) if(id===seatId){
+      this.wallets.delete(token);
+      delete this.room.tokens[token];
+    }
     if (this.room.hostSeatId === seatId) {
       // Hand host to the next human at the table
       this.room.hostSeatId = this.room.seats.find((s) => s && !s.isBot)?.seatId ?? null;

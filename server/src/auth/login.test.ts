@@ -1,8 +1,51 @@
 import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { createTickets, verifyLogin } from "./index";
+import {portraits,tableIdentity} from "./portrait";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {vi.unstubAllEnvs();vi.unstubAllGlobals();});
+
+it("показывает только подтверждённое имя и временное фото по выбору игрока",async()=>{
+  vi.stubEnv("TELEGRAM_BOT_TOKEN","bot-test");
+  const source="https://t.me/i/userpic/320/abc_1.jpg";
+  const user=JSON.stringify({id:42,first_name:"Ира",last_name:"Иванова",username:"ira_test",photo_url:source});
+  const timestamp=String(Math.floor(Date.now()/1000));
+  const secret=createHmac("sha256","WebAppData").update("bot-test").digest();
+  const hash=createHmac("sha256",secret).update("auth_date="+timestamp+"\nuser="+user).digest("hex");
+  const proof=new URLSearchParams({user,hash,auth_date:timestamp}).toString();
+  const tickets=createTickets({playerAsync:async()=>"internal"});
+  const issue=(shareTelegram:boolean,auth=proof,shareFullName=false,shareLink=false)=>tickets.issueAsync(new Request("http://localhost/api/ticket",{
+    method:"POST",body:JSON.stringify({provider:"telegram",proof:auth,room:"ABCDE",shareTelegram,shareFullName,shareLink,displayName:"Подмена",telegramUsername:"fake_user"}),
+  }));
+  try{
+    expect((await issue(true,proof+"&user=other")).status).toBe(401);
+    const privateEntry=tickets.consume((await (await issue(false,proof,true,true)).json()).ticket,"ABCDE");
+    expect(privateEntry?.identity).toEqual({profile:{platform:"telegram"}});
+    const full=tickets.consume((await (await issue(true,proof,true)).json()).ticket,"ABCDE")!;
+    expect(full.identity.profile.displayName).toBe("Ира Иванова");
+    expect(full.identity.profile.telegramUsername).toBeUndefined();
+    const linked=tickets.consume((await (await issue(true,proof,true,true)).json()).ticket,"ABCDE")!;
+    expect(linked.identity.profile.telegramUsername).toBe("ira_test");
+    const entry=tickets.consume((await (await issue(true)).json()).ticket,"ABCDE")!;
+    const {profile}=entry.identity;
+    expect(profile).toEqual({platform:"telegram",displayName:"Ира",photo:expect.stringMatching(/^\/api\/portrait\//)});
+    const fetchPhoto=vi.fn(async()=>new Response(new Uint8Array([255,216,255,217]),{headers:{"Content-Type":"image/jpeg"}}));
+    vi.stubGlobal("fetch",fetchPhoto);
+    const photos=portraits();
+    const close=photos.register(entry.identity)!;
+    expect(await photos.read(profile.photo!)).toHaveLength(4);
+    await photos.read(profile.photo!);
+    expect(fetchPhoto).toHaveBeenCalledTimes(1);
+    close();
+    expect(await photos.read(profile.photo!)).toBeUndefined();
+  }finally{tickets.dispose();}
+});
+
+it("не принимает произвольные адреса фото и данные Telegram от гостей",()=>{
+  const proof=new URLSearchParams({user:JSON.stringify({id:1,first_name:"Аня",photo_url:"https://t.me.evil.org/i/userpic/a.jpg"})}).toString();
+  expect(tableIdentity({provider:"telegram",proof,shareTelegram:true}).source).toBeUndefined();
+  expect(tableIdentity({provider:"web",proof,shareTelegram:true,avatar:88}).profile).toEqual({platform:"web"});
+});
 
 it("проверяет подпись, время и уникальность параметров Telegram", () => {
   vi.stubEnv("TELEGRAM_BOT_TOKEN","bot-test");
@@ -40,7 +83,7 @@ it("ограничивает гостевой вход и выдаёт одно�
     const issueAsync = async () => (await (await tickets.issueAsync(request())).json()).ticket;
     expect(tickets.consume(await issueAsync(),"OTHER")).toBeUndefined();
     const ticket = await issueAsync();
-    expect(tickets.consume(ticket,"ABCDE")).toBe("guest");
+    expect(tickets.consume(ticket,"ABCDE")).toMatchObject({player:"guest",identity:{profile:{platform:"web"}}});
     expect(tickets.consume(ticket,"ABCDE")).toBeUndefined();
   } finally {
     tickets.dispose();

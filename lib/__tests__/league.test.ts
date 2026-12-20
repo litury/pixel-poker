@@ -10,26 +10,40 @@ function pair(){
 }
 
 describe("league",()=>{
-  it("не смешивает учебную очередь с рейтингом и сохраняет реванш для новичков",()=>{
+  it("скрывает профиль только на срок Premium, не меняя Elo",()=>{
     const state=newLeague();
-    for(const name of ["Ada","Ben","Cat"]){
-      presence(state,name,true,0);
-      leagueMessage(state,name,{type:"queue",name,practice:name!=="Ben"},1);
+    const month="2026-01";
+    for(const name of ["Ada","Ben"]){
+      state.users.set(name,{id:name,name,games:1,wins:1,rating:name==="Ada"?1100:1000,month,points:3});
     }
-    expect([...state.waiting]).toEqual([["Ben","ranked"]]);
-    expect(findDuel(state,"Ada")?.friendly).toBe(true);
-    expect(leagueView(state,"Cat",3).table?.seats.filter(seat=>seat?.coached)).toHaveLength(2);
-    leagueMessage(state,"Cat",{type:"leave"},2);
-    expect(state.users.get("Cat")).toMatchObject({rating:1000,games:0});
-    expect(leagueView(state,"Ada",3).social?.recent[0].name).toBe("Cat");
-    expect(standings(state)).toHaveLength(0);
-    leagueMessage(state,"Cat",{type:"queue",name:"Cat",practice:true},3);
-    presence(state,"Cat",false,4);
-    expect(state.waiting.has("Cat")).toBe(false);
-    leagueMessage(state,"Ada",{type:"queue",name:"Ada"},5);
-    expect(findDuel(state,"Ada")?.friendly).toBe(false);
+    state.follows=new Map([["Ben",["Ada"]]]);
+    const hidden=boards(state,month,new Map([["Ada",Date.now()+60000]]));
+    expect(hidden.top.map(entry=>[entry.id,entry.place])).toEqual([["Ben",1]]);
+    expect(hidden.season.map(entry=>entry.id)).toEqual(["Ben"]);
+    expect(leagueView(state,"Ben",2,hidden).friends).toEqual([]);
+    expect(leagueView(state,"Ada",2,hidden).me?.rating).toBe(1100);
+    const expired=boards(state,month,new Map([["Ada",Date.now()-1]]));
+    expect(expired.top[0].id).toBe("Ada");
+    expect(leagueView(state,"Ben",2,expired).friends?.[0].name).toBe("Ada");
   });
-  it("даёт советы обоим игрокам в рейтинге, но разрешает автоход только без Elo",()=>{
+  it("не отправляет старый запрос дружеской игры в рейтинг",()=>{
+    const state=newLeague();
+    expect(()=>leagueMessage(state,"Ada",{type:"queue",name:"Ada",practice:true},1)).toThrow();
+    expect(state.waiting.size).toBe(0);
+  });
+  it("принимает автоход в рейтинге только после включения",()=>{
+    const state=pair();
+    const duel=findDuel(state,"Ada")!;
+    const game=duel.game;
+    const token=duel.ids.find(id=>state.users.get(id)?.id===game.players[game.toAct].id)!;
+    const action={type:"act",action:{type:"fold"},hand:game.handNumber,step:game.history.length,automatic:true} as const;
+    expect(()=>leagueMessage(state,token,action,1)).toThrow("Автоход недоступен");
+    leagueMessage(state,token,{type:"auto",on:true},2);
+    leagueMessage(state,token,action,3);
+    expect(duel.usedAuto).toContain(token);
+    expect(duel.friendly).toBe(false);
+  });
+  it("показывает автоход сопернику и выключает вместе с тренером",()=>{
     const state=pair();
     const coached=()=>leagueView(state,"Ada",2,boards(state,"2026-01")).table!.seats.flatMap(seat=>seat?[seat.coached]:[]);
     expect(coached()).toEqual([true,true]);
@@ -37,8 +51,6 @@ describe("league",()=>{
     expect(coached().sort()).toEqual([false,true]);
     leagueMessage(state,"Ada",{type:"coach",on:true},1);
     expect(coached()).toEqual([true,true]);
-    expect(()=>leagueMessage(state,"Ada",{type:"auto",on:true},1)).toThrow();
-    findDuel(state,"Ada")!.friendly=true;
     leagueMessage(state,"Ada",{type:"auto",on:true},1);
     const visible=()=>leagueView(state,"Ben",2,boards(state,"2026-01")).table!.seats.find(seat=>seat?.name==="Ada")?.auto;
     expect(visible()).toBe(true);

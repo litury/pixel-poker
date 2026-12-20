@@ -24,12 +24,27 @@ WITH calendar AS (
 )
 SELECT json_agg(summary ORDER BY age) AS report FROM (
   SELECT totals.*, COALESCE(counters,'{}'::jsonb) AS counters, browsers, CASE WHEN age>1 THEN d1 END AS returned1,
-    CASE WHEN age>7 THEN d7 END AS returned7
+    CASE WHEN age>7 THEN d7 END AS returned7,
+    plus.attempts,plus.completed,plus.known_cost_usd,plus.unpriced,
+    sandbox.started,sandbox.activated,sandbox.refunded,sandbox.simulated_rubles,
+    chips.credits,chips.played,
+    CASE WHEN age=0 THEN (SELECT count(*) FROM poker_wallet_discrepancies) END AS discrepancies
   FROM totals LEFT JOIN poker_retention ON cohort=day
   LEFT JOIN (
     SELECT day,jsonb_object_agg(platform||':'||event,hits) AS counters
     FROM poker_daily WHERE day>=(SELECT today-29 FROM calendar) GROUP BY day
   ) daily USING(day)
+  LEFT JOIN (SELECT * FROM poker_review_daily WHERE NOT demo) plus USING(day)
+  LEFT JOIN (
+    SELECT day,sum(started) started,sum(activated) activated,sum(refunded) refunded,
+      sum(simulated_rubles) simulated_rubles FROM poker_demo_daily GROUP BY day
+  ) sandbox USING(day)
+  LEFT JOIN (
+    SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
+      sum(amount) FILTER(WHERE kind NOT IN ('auto','manual')) credits,
+      sum(amount) FILTER(WHERE kind IN ('auto','manual')) played
+    FROM poker_chip_log WHERE created_at>=date_trunc('day',now(),'UTC')-interval '29 days' GROUP BY 1
+  ) chips USING(day)
 ) AS summary`;
 
 async function loadReport(){
@@ -43,7 +58,7 @@ async function loadReport(){
 }
 
 const days=await loadReport();
-const sum=key=>days.reduce((total,row)=>total+Number(row[key]),0);
+const sum=key=>days.reduce((total,row)=>total+Number(row[key]??0),0);
 const platforms=["web","telegram","vk"];
 const count=(row,event,hosts=platforms)=>hosts.reduce((total,host)=>total+(row.counters[host+":"+event]??0),0);
 const total=(event,hosts)=>days.reduce((value,row)=>value+count(row,event,hosts),0);
@@ -80,6 +95,17 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
 </style><h1>Pixel Poker · 30 дней</h1>
 <p>Снимок на ${new Date().toISOString().slice(0,16).replace("T"," ")} UTC. Счётчики событий, не уникальные игроки.</p>
 <section>${general.map(([label,value])=>`<article>${label}<b>${value}</b></article>`).join("")}</section>
+<h2>Plus · разборы и фишки</h2>
+<section>
+  <article>Разборов Plus<b>${sum("completed")} / ${sum("attempts")}</b></article>
+  <article>Известные расходы Plus<b>$${sum("known_cost_usd").toFixed(6)}</b></article>
+  <article>Без цены от API<b>${sum("unpriced")}</b></article>
+  <article>Начислено фишек<b>${sum("credits")}</b></article>
+  <article>За столами<b>${sum("played")}</b></article>
+  <article>Балансы с расхождением<b>${days[0].discrepancies}</b></article>
+</section>
+${sum("started")?`<h2>Песочница · не выручка</h2>
+<p>Создано: ${sum("started")} · Активировано: ${sum("activated")} · Возвращено: ${sum("refunded")} · Условно: ${sum("simulated_rubles")} ₽</p>`:""}
 <h2>Telegram · источники запусков</h2>
 <main><table><thead><tr><th>Источник</th><th>Запуски</th><th>С ручным ходом</th><th>Доля</th></tr></thead>
 <tbody>${Object.entries(sources).map(([source,label])=>{

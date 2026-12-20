@@ -20,6 +20,9 @@ const turnMs = TURN_SECONDS * 1000;
 const graceMs = 45000;
 
 export interface Rank {
+  balance?:number;
+  profit?:number;
+  guest?:boolean;
   avatar?:number;
   form?:number[];
   id: string;
@@ -68,7 +71,7 @@ export interface LeagueState {
   revision?:number;
   follows?:Map<string,string[]>;
   users: Map<string, Rank>;
-  waiting: Map<string,"ranked" | "practice">;
+  waiting: Map<string,"ranked">;
   matches: Map<string, Duel>;
   results: Map<string, Outcome>;
 }
@@ -168,7 +171,7 @@ function startMatch(state:LeagueState,ids:string[],now:number,friendly:boolean){
 
 export function leagueMessage(state:LeagueState,token:string,message:LeagueMessage,now:number) {
   const duel = findDuel(state,token);
-  if(message.type==="auto" && duel?.friendly && typeof message.on==="boolean"){
+  if(message.type==="auto" && duel && typeof message.on==="boolean"){
     const id=state.users.get(token)!.id;
     if(message.on && duel.coaching?.[id]===false) throw new Error("Включите тренера");
     (duel.auto??={})[id]=message.on;
@@ -210,6 +213,7 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     return;
   }
   if(message.type==="queue" && !duel && !state.waiting.has(token)) {
+    if(message.practice) throw new Error("Обновите игру для поиска соперника");
     const name=message.name.trim().slice(0,16);
     if(!name) throw new Error("Укажите имя");
     const player=state.users.get(token) ?? {id:crypto.randomUUID(),rating:1000,games:0,wins:0,name};
@@ -223,19 +227,17 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     state.onChange?.(token);
     state.results.delete(player.id);
     clearChallenges(state,player.id);
-    const practice=message.practice===true;
-    const mode=practice?"practice":"ranked";
-    for(const [rival,queuedMode] of state.waiting){
-      if(mode!==queuedMode || blocked(state,player.id,state.users.get(rival)!.id)) continue;
+    for(const rival of state.waiting.keys()){
+      if(blocked(state,player.id,state.users.get(rival)!.id)) continue;
       state.waiting.delete(rival);
-      startMatch(state,[rival,token],now,practice);
+      startMatch(state,[rival,token],now,false);
       return;
     }
-    state.waiting.set(token,mode);
+    state.waiting.set(token,"ranked");
     return;
   }
   if(!duel || message.type!=="act") throw new Error("Действие недоступно в лиге");
-  if(message.automatic && (!duel.friendly || !duel.auto?.[state.users.get(token)!.id])) throw new Error("Автоход недоступен");
+  if(message.automatic && !duel.auto?.[state.users.get(token)!.id]) throw new Error("Автоход недоступен");
   const {game}=duel;
   const {action}=message;
   if(game.handOver || now>=duel.deadline || game.players[game.toAct]?.id!==state.users.get(token)?.id ||
@@ -298,26 +300,35 @@ export function advanceLeague(state:LeagueState,now:number) {
   return next;
 }
 
-export function standings(state:LeagueState) {
-  return [...state.users.values()].filter(player=>player.games>0)
+export function standings(state:LeagueState,hidden?:ReadonlySet<string>) {
+  return [...state.users.values()].filter(player=>player.games>0 && !hidden?.has(player.id))
     .sort((left,right)=>right.rating-left.rating || right.wins-left.wins || left.id.localeCompare(right.id))
     .map((player,index)=>({...player,place:index+1,form:state.network.get(player.id)?.form}));
 }
 
-export function boards(state:LeagueState,month=new Date().toISOString().slice(0,7)){
-  const ranking=standings(state);
+export function boards(state:LeagueState,month=new Date().toISOString().slice(0,7),privateProfiles:ReadonlyMap<string,number>=new Map()){
+  const hidden=new Set<string>();
+  let expires=Infinity;
+  const now=Date.now();
+  for(const [token,until] of privateProfiles){
+    if(until<=now) continue;
+    const user=state.users.get(token);
+    if(user) hidden.add(user.id);
+    expires=Math.min(expires,until);
+  }
+  const ranking=standings(state,hidden);
   const season=ranking.filter(entry=>entry.month===month)
     .sort((left,right)=>(right.points??0)-(left.points??0)).slice(0,50)
     .map((entry,index)=>({...entry,place:index+1}));
   const byId=new Map<string,Rank>(ranking.map(entry=>[entry.id,entry]));
-  for(const player of state.users.values()) if(!player.games) byId.set(player.id,player);
-  return {month,revision:state.revision,season,top:ranking.slice(0,50),byId};
+  for(const player of state.users.values()) if(!player.games && !hidden.has(player.id)) byId.set(player.id,player);
+  return {month,revision:state.revision,season,top:ranking.slice(0,50),byId,expires};
 }
 
 export function leagueView(state:LeagueState,token:string,online:number,ranking=boards(state),finalHand?:GameState):LeagueView {
   const user=state.users.get(token);
   const duel=findDuel(state,token);
-  const view:LeagueView={type:"league",online,waiting:state.waiting.has(token),friendly:state.waiting.get(token)==="practice",
+  const view:LeagueView={type:"league",online,waiting:state.waiting.has(token),friendly:false,
     me:user && (ranking.byId.get(user.id)??user),top:duel?[]:ranking.top,result:user&&state.results.get(user.id)};
   if(!duel){
     if(user && finalHand?.handOver && finalHand.players.some(player=>player.id===user.id)){

@@ -5,12 +5,12 @@ import type { ServerMessage } from "../../lib/room/protocol";
 
 type Packet = ServerMessage | LeagueView;
 
-export async function connectAsync(_port: number, _room: string, _proof = randomUUID()) {
+export async function connectAsync(_port: number, _room: string, _proof:string = randomUUID(), provider:"web"|"vk"="web") {
   const origin = "http://127.0.0.1:" + _port;
   const response = await fetch(origin + "/api/ticket", {
     method: "POST",
     headers: {origin, "content-type":"application/json"},
-    body: JSON.stringify({room:_room, proof:_proof, provider:"web"}),
+    body: JSON.stringify({room:_room, proof:_proof, provider}),
   });
   if (!response.ok) throw new Error("Ticket: " + response.status);
   const {ticket} = await response.json();

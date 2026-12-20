@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { createTickets } from "./auth";
 import {accountLink} from "./auth/link";
+import {portraits} from "./auth/portrait";
 import {daily} from "./api/daily";
 import { apiHandler } from "./api";
 import {collect,counters} from "./api/metrics";
@@ -18,6 +19,7 @@ async function mainAsync() {
   const database = await connectAsync(process.env.DATABASE_URL, fail);
   const rooms = new Map<string, PokerRoom>();
   const tickets = createTickets(database);
+  const photos=portraits();
   const sockets = new WebSocketServer({noServer:true, maxPayload:4096, perMessageDeflate:false});
   const alive = new WeakSet<WebSocket>();
   const limited = messageLimit();
@@ -25,7 +27,8 @@ async function mainAsync() {
   const api = apiHandler(tickets.issueAsync, async () => {
     await database.healthAsync();
     return Response.json({ok:true,rooms:rooms.size,connections:sockets.clients.size});
-  },collect(database.metricAsync),counters(database.countAsync),accountLink(database),daily(database),database.progress,database.training);
+  },collect(database.metricAsync),counters(database.countAsync),accountLink(database),daily(database),database.progress,database.training,
+  request=>database.plus(request,database.playerAsync));
   const limits = new Map<string,number>();
   const heartbeat = setInterval(() => {
     limits.clear();
@@ -44,6 +47,13 @@ async function mainAsync() {
     const hits = (limits.get(key) ?? 0) + 1;
     if (hits > (key.endsWith(":unlock") ? 8 : 240) || limits.size > 20000) return response.writeHead(429).end();
     limits.set(key,hits);
+    if(request.method==="GET" && request.url?.startsWith("/api/portrait/")){
+      void photos.read(request.url).then(image=>{
+        if(!image) return response.writeHead(404).end();
+        response.writeHead(200,{"content-type":"image/jpeg","cache-control":"private, no-store","x-content-type-options":"nosniff"}).end(image);
+      });
+      return;
+    }
     void api(request,response).catch(error => {
       if (!response.headersSent) response.writeHead(error instanceof SyntaxError ? 400 : 500);
       response.end();
@@ -57,18 +67,19 @@ async function mainAsync() {
     }
     return room;
   }
-  function quickTable(token:string){
+  function quickTable(token:string,deep:boolean){
     const tables=[...rooms.values()].filter(room=>room.quick);
     let target=tables.find(room=>room.hasPlace(token));
     if(!target){
       for(const table of tables){
-        if(table.hasSpace() && (!target || table.activePeople()>target.activePeople())) target=table;
+        if(table.deep===deep && table.hasSpace() && (!target || table.activePeople()>target.activePeople())) target=table;
       }
     }
     if(!target){
       let index=1;
-      while(rooms.has("quick:"+index)) index++;
-      target=getRoom("quick:"+index);
+      const prefix=deep?"quick:deep:":"quick:";
+      while(rooms.has(prefix+index)) index++;
+      target=getRoom(prefix+index);
     }
     target.reserve(token);
     return target;
@@ -77,13 +88,16 @@ async function mainAsync() {
     socket.on("error", () => socket.destroy());
     if (stopping || !origins.has(request.headers.origin ?? "")) return socket.destroy();
     const url = new URL("http://localhost" + request.url);
-    const code = url.pathname.match(/^\/ws\/([A-Z0-9]{5}|ranked-v1|QUICK-PLAY)$/)?.[1];
+    const code = url.pathname.match(/^\/ws\/([A-Z0-9]{5}|ranked-v1|QUICK-PLAY|QUICK-DEEP)$/)?.[1];
     if (!code) return socket.destroy();
-    const token = tickets.consume(url.searchParams.get("ticket") ?? "", code);
-    if (!token) return socket.destroy();
+    const entry = tickets.consume(url.searchParams.get("ticket") ?? "", code);
+    if (!entry) return socket.destroy();
+    const {player:token,identity}=entry;
     sockets.handleUpgrade(request, socket, head, client => {
-      const room = code==="QUICK-PLAY"?quickTable(token):getRoom(code);
-      const connection = {token, socket:client};
+      const room = code.startsWith("QUICK-")?quickTable(token,code==="QUICK-DEEP"):getRoom(code);
+      const connection = {token, socket:client,profile:identity.profile};
+      const release=photos.register(identity);
+      if(release) client.once("close",release);
       alive.add(client);
       client.on("pong", () => alive.add(client));
       client.on("error", () => client.terminate());

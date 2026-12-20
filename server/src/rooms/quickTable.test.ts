@@ -1,9 +1,11 @@
 import {expect,it} from "vitest";
-import {newHand} from "../../../lib/game";
+import {applyAction,newHand} from "../../../lib/game";
 import {emptyRoom} from "./index";
 import {fillTable} from "./quickTable";
 import {handResults} from "../progression";
 import {roomView} from "./roomView";
+import {TurnTimer} from "./turnTimer";
+import {TURN_SECONDS} from "../../../lib/room/protocol";
 
 it("keeps personal quick results separate and uses the stack before blinds",()=>{
   const room=emptyRoom();
@@ -29,8 +31,28 @@ it("keeps personal quick results separate and uses the stack before blinds",()=>
   expect(view.session).toEqual({hands:1,manual:0,auto:40,lastAuto:true});
   expect(view.seats[1]).not.toHaveProperty("session");
   expect(roomView(room,"quick:1",true,null).session).toBeUndefined();
+  first.usedAuto=false;
   first.forced=true;
-  expect(handResults(room)[0].counts).toBeUndefined();
+  const timedOut=handResults(room)[0];
+  expect(timedOut.counts).toBeUndefined();
+  expect(timedOut.automatic).toBe(true);
+});
+
+it("preserves the turn deadline through reconnects and resets it on the next action",()=>{
+  const room=emptyRoom();
+  fillTable(room,new Map([["first","Ada"],["second","Ben"]]),new Set());
+  const seats=room.seats.filter(seat=>seat && !seat.isBot);
+  room.game=newHand(seats.map(seat=>({id:seat!.seatId,name:seat!.name,stack:seat!.stack,isHuman:true})),0);
+  const timer=new TurnTimer();
+  const actor=seats[room.game.toAct]!;
+  const deadline=1000+TURN_SECONDS*1000;
+  expect(timer.scheduleNext(room,true,1000)).toBe(deadline);
+  actor.connected=false;
+  expect(timer.scheduleNext(room,true,2000)).toBe(deadline);
+  actor.connected=true;
+  expect(timer.scheduleNext(room,true,3000)).toBe(deadline);
+  room.game=applyAction(room.game,{type:"call"});
+  expect(timer.scheduleNext(room,true,4000)).toBe(deadline+3000);
 });
 
 it("replaces a bot only when the next hand is dealt",()=>{

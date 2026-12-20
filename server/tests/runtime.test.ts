@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { randomUUID } from "node:crypto";
+import { createHmac,randomUUID } from "node:crypto";
 import pg from "pg";
 import { makeRoomCode } from "../../lib/room/protocol";
 import { LEAGUE } from "../../lib/room/league";
@@ -13,10 +13,10 @@ import {verifyLogin} from "../src/auth";
 const PORT = 18791;
 const DATABASE = process.env.TEST_DATABASE_URL;
 
-async function startAsync(progress=true) {
+async function startAsync(progress=true,sandbox=false) {
   const child = spawn(process.execPath, ["--import","tsx","server/src/index.ts"], {
-    env: {...process.env, DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",
-      APP_ORIGINS:"http://127.0.0.1:" + PORT, ALLOW_GUESTS:"true",QUICK_PROGRESS:String(progress)},
+    env: {...process.env, DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",PLUS_SANDBOX:String(sandbox),POKER_REVIEW_KEY:"",
+      VK_APP_ID:"123",VK_APP_SECRET:"vk-test",APP_ORIGINS:"http://127.0.0.1:" + PORT, ALLOW_GUESTS:"true",QUICK_PROGRESS:String(progress)},
     stdio:["ignore","pipe","inherit"],
   });
   const ready = await Promise.race([once(child.stdout,"data"), once(child,"exit")]);
@@ -27,6 +27,35 @@ async function startAsync(progress=true) {
     assert.equal((await done)[0], 0);
   };
 }
+
+test("клиент VK и веб-гость играют за одним столом с закрытыми картами",async()=>{
+  assert.ok(DATABASE && new URL(DATABASE).pathname.endsWith("_test"));
+  const stop=await startAsync();
+  const room=makeRoomCode();
+  const fields="vk_app_id=123&vk_ts="+Math.floor(Date.now()/1000)+"&vk_user_id=42";
+  const proof=fields+"&sign="+createHmac("sha256","vk-test").update(fields).digest("base64url");
+  const players:Awaited<ReturnType<typeof connectAsync>>[]=[];
+  try{
+    for(const provider of ["web","vk"] as const){
+      const client=await connectAsync(PORT,room,provider==="vk"?proof:randomUUID(),provider);
+      players.push(client);
+      await client.waitAsync(message=>message.type==="state");
+      client.send({type:"sit",name:provider});
+      await client.waitAsync(message=>message.type==="state" && !!message.view.mySeatId);
+    }
+    players[0].send({type:"start"});
+    for(const [index,client] of players.entries()){
+      const packet=await client.waitAsync(message=>message.type==="state" && !!message.view.game);
+      assert.ok(packet.type==="state" && packet.view.game);
+      assert.deepEqual(packet.view.seats.filter(Boolean).map(seat=>seat?.profile?.platform),["web","vk"]);
+      assert.deepEqual(packet.view.game.players[1-index].hole,[-1,-1]);
+      assert.ok(packet.view.game.players[index].hole.every(card=>card>=0));
+    }
+  }finally{
+    for(const player of players) player.socket.close();
+    await stop();
+  }
+});
 
 test("возврат в комнату и лигу после перезапуска", {timeout:30000}, async () => {
   assert.ok(DATABASE && new URL(DATABASE).pathname.endsWith("_test"), "Укажите отдельную TEST_DATABASE_URL с суффиксом _test");
@@ -39,6 +68,7 @@ test("возврат в комнату и лигу после перезапус
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider:"web",proof,...body}),
     });
     const {day}=await (await post("daily",first,{})).json();
+    assert.equal((await post("plus",first,{action:"create",days:30,id:randomUUID()})).status,403);
     assert.equal((await post("progress","bad",{})).status,401);
     assert.equal((await (await post("progress",first,{net:900})).json()).manual.hands,0);
     const vote=await (await post("daily",first,{day,choice:1})).json();
@@ -62,7 +92,7 @@ test("возврат в комнату и лигу после перезапус
     const database=await connectDatabase(DATABASE,error=>{throw error;});
     try{
       const player=await database.playerAsync("web",verifyLogin({provider:"web",proof:first})!);
-      const record={player,session_id:randomUUID(),hand:1,net:30,automatic:false,
+      const record={player,session_id:randomUUID(),hand:1,net:30,automatic:false,biggestPot:65,
         counts:{hands:1,folds:0,entries:1,raises:1,shows:0,wins:0,steals:1}};
       const key="quick:test:"+randomUUID();
       await database.saveAsync(key,{hand:1},null,[record]);
@@ -72,12 +102,45 @@ test("возврат в комнату и лигу после перезапус
       await assert.rejects(database.saveAsync(key,{hand:4},null,[{...record,player:randomUUID(),hand:4}]));
       assert.deepEqual(await database.loadAsync(key),{hand:3});
       await database.saveAsync(key,{hand:5},null,[{...record,session_id:randomUUID(),hand:5,net:-8}]);
+      const another=await database.playerAsync("web",randomUUID());
+      const sample={...record,session_id:randomUUID(),player:another,automatic:true};
+      const saveHand=(hand:number,net:number)=>database.saveAsync(key,{hand},null,[{...sample,hand,net}]);
+      for(let hand=1;hand<=4;hand++) await saveHand(hand,-200);
+      assert.deepEqual(await saveHand(5,-200),[{player:another,balance:200,bonus:200}]);
+      const client=new pg.Client({connectionString:DATABASE});
+      await client.connect();
+      try{
+        await client.query("UPDATE poker_wallets SET bonus_day=bonus_day-1 WHERE player=$1",[another]);
+      }finally{await client.end();}
+      assert.deepEqual(await saveHand(6,-1),[{player:another,balance:299,bonus:100}]);
+      assert.deepEqual(await saveHand(6,-1),[]);
+      assert.deepEqual(await saveHand(7,0),[{player:another,balance:299,bonus:0}]);
     }finally{await database.closeAsync();}
     stopAsync=await startAsync(false);
     assert.deepEqual(await (await post("training",device,{action:"read"})).json(),{profile,series});
     assert.deepEqual(await (await post("progress",first,{})).json(),{rating:1000,games:0,name:null});
     await stopAsync();
-    stopAsync=await startAsync();
+    stopAsync=await startAsync(true,true);
+    const buyer=randomUUID();
+    const order={id:randomUUID(),days:30};
+    const checkout=(action:string)=>post("plus",buyer,{...order,action});
+    const review=()=>post("plus",buyer,{action:"review",decisions:[
+      {street:"turn",chosen:"check",coachChoice:"check",equity:0.5,potOdds:null}]});
+    assert.equal((await checkout("create")).status,200);
+    assert.equal((await review()).status,403);
+    assert.equal((await post("plus",first,{...order,action:"activate"})).status,404);
+    assert.equal((await post("plus",buyer,{...order,action:"activate",days:365})).status,404);
+    await Promise.all([checkout("activate"),checkout("activate")]);
+    const expiry=Date.parse((await (await checkout("status")).json()).until);
+    assert.ok(Math.abs(expiry-Date.now()-30*86400000)<60000);
+    const requests=await Promise.all(Array.from({length:11},review));
+    assert.equal(requests.filter(response=>response.ok).length,10);
+    assert.equal(requests.filter(response=>response.status===429).length,1);
+    assert.equal((await (await checkout("status")).json()).remaining,0);
+    await Promise.all([checkout("refund"),checkout("refund")]);
+    assert.equal((await (await checkout("activate")).json()).active,false);
+    assert.equal((await (await checkout("status")).json()).until,null);
+    assert.equal((await review()).status,403);
     const results=await (await post("progress",device,{})).json();
     const comparisons=await (await post("progress",device,{comparison:true})).json();
     assert.equal(comparisons.find((row:{automatic:boolean})=>row.automatic).mine.hands,1);
@@ -85,6 +148,50 @@ test("возврат в комнату и лигу после перезапус
     assert.ok(comparisons.every((row:{everyone:unknown})=>row.everyone===null));
     assert.deepEqual(results.manual,{hands:3,net:12,today:12,week:12,best:20,last:-8,lastHands:1,trend:[0,30,20,12]});
     assert.equal(results.auto.net,70);
+    assert.equal(results.wallet.balance,1082);
+    assert.equal(results.wallet.peak,1090);
+    assert.equal(results.wallet.biggestPot,65);
+    const weekly=await (await post("progress",first,{chipBoard:[],weekly:true})).json();
+    assert.equal(weekly.mine.profit,12);
+    assert.equal(results.wallet.today,82);
+    assert.equal(results.wallet.played,82);
+    assert.deepEqual(results.wallet.entries.map((entry:{amount:number})=>entry.amount),[-8,70,-10,30,1000]);
+    const board=await (await post("progress",device,{chipBoard:[]})).json();
+    assert.equal(board.mine.profit,12);
+    assert.equal(board.mine.balance,1082);
+    const report=async()=> (await post("progress",device,{publicStyle:board.mine.id})).json();
+    assert.deepEqual(await report(),{});
+    const statsClient=new pg.Client({connectionString:DATABASE});
+    await statsClient.connect();
+    try{
+      await statsClient.query(`UPDATE poker_play_stats SET hands=50 WHERE NOT automatic AND player=
+        (SELECT player FROM poker_wallets WHERE public_id=$1)`,[board.mine.id]);
+      assert.equal((await report()).stats.hands,50);
+      const hidden=randomUUID();
+      assert.equal((await post("progress",device,{privateProfile:true,premium:true})).status,403);
+      assert.equal((await post("progress",device,{privateProfile:"false"})).status,400);
+      await statsClient.query(`INSERT INTO poker_profiles(id,player,name,hidden)
+        SELECT $1,player,name,true FROM poker_wallets WHERE public_id=$2`,[hidden,board.mine.id]);
+      try{
+        const visible=await (await post("progress",second,{chipBoard:[hidden]})).json();
+        assert.equal(visible.balances[hidden],1082);
+        assert.equal((await (await post("progress",second,{publicStyle:hidden})).json()).stats.hands,50);
+        const premium=async(until:string)=>statsClient.query(`UPDATE poker_players SET premium_until=$1
+          WHERE id=(SELECT player FROM poker_profiles WHERE id=$2)`,[until,hidden]);
+        await premium(new Date(Date.now()+60000).toISOString());
+        assert.equal((await post("progress",device,{privateProfile:true})).status,200);
+        const privateBoard=await (await post("progress",device,{chipBoard:[hidden]})).json();
+        assert.equal(privateBoard.mine,undefined);
+        assert.deepEqual(privateBoard.balances,{});
+        assert.deepEqual(await (await post("progress",device,{publicStyle:hidden})).json(),{});
+        assert.equal((await post("progress",device,{privateProfile:false})).status,200);
+        assert.equal((await (await post("progress",device,{chipBoard:[]})).json()).mine.balance,1082);
+        assert.equal((await post("progress",device,{privateProfile:true})).status,200);
+        await premium(new Date(Date.now()-1000).toISOString());
+        assert.equal((await post("progress",device,{privateProfile:true})).status,403);
+        assert.equal((await (await post("progress",second,{chipBoard:[hidden]})).json()).balances[hidden],1082);
+      }finally{await statsClient.query("DELETE FROM poker_profiles WHERE id=$1",[hidden]);}
+    }finally{await statsClient.end();}
     assert.equal((await (await post("progress",second,{})).json()).manual.net,0);
     const metric=(body:unknown)=>fetch("http://127.0.0.1:"+PORT+"/api/metrics",{
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
@@ -116,6 +223,7 @@ test("возврат в комнату и лигу после перезапус
     const host = await connectAsync(PORT, code, first);
     await host.waitAsync(packet => packet.type === "state");
     host.send({type:"sit", name:"Ada"});
+    await host.waitAsync(packet=>packet.type==="state" && packet.view.seats[0]?.profile?.platform==="web");
     host.send({type:"auto",on:true});
     await host.waitAsync(packet=>packet.type==="state" && !!packet.view.seats[0]?.auto);
     host.send({type:"allowAuto",on:false});
@@ -141,6 +249,7 @@ test("возврат в комнату и лигу после перезапус
     }
     const original = await players[0].waitAsync(packet => packet.type === "league" && !!packet.table);
     assert.ok(original.type === "league" && original.table);
+    assert.equal(original.table.seats.filter(seat=>seat?.profile?.platform==="web").length,2);
     await stopAsync();
     stopAsync = await startAsync();
     const returned = await connectAsync(PORT,code,first);
@@ -166,6 +275,35 @@ test("возврат в комнату и лигу после перезапус
     assert.equal(final.me?.rating,1016);
     assert.equal(final.me?.games,1);
     assert.deepEqual(await (await post("progress",device,{summaryOnly:true})).json(),{rating:1016,games:1,name:"Guest0"});
+    const denied=await connectAsync(PORT,"QUICK-DEEP",first);
+    await denied.waitAsync(packet=>packet.type==="state");
+    denied.send({type:"sit",name:"Guest"});
+    await denied.waitAsync(packet=>packet.type==="error" && packet.message.includes("2500"));
+    denied.socket.terminate();
+    const deepProof=randomUUID();
+    await post("daily",deepProof,{day,choice:1});
+    const deepClient=new pg.Client({connectionString:DATABASE});
+    await deepClient.connect();
+    try{
+      await deepClient.query(`INSERT INTO poker_wallets(player,name,balance,peak)
+        SELECT player,'Deep',2500,2500 FROM poker_logins WHERE provider='web' AND subject=$1`,
+        [verifyLogin({provider:"web",proof:deepProof})]);
+    }finally{await deepClient.end();}
+    const deep=await connectAsync(PORT,"QUICK-DEEP",deepProof);
+    await deep.waitAsync(packet=>packet.type==="state");
+    deep.send({type:"sit",name:"Deep"});
+    const dealt=await deep.waitAsync(packet=>packet.type==="state" && !!packet.view.game);
+    assert.ok(dealt.type==="state" && dealt.view.game);
+    assert.equal(dealt.view.game.bb,5);
+    assert.equal(dealt.view.game.sb,2);
+    assert.ok(dealt.view.game.players.every(player=>player.stack+player.totalCommitted===500));
+    deep.socket.terminate();
+    const resumed=await connectAsync(PORT,"QUICK-PLAY",deepProof);
+    const same=await resumed.waitAsync(packet=>packet.type==="state");
+    assert.ok(same.type==="state" && same.view.game);
+    assert.equal(same.view.mySeatId,dealt.view.mySeatId);
+    assert.equal(same.view.game.bb,5);
+    resumed.socket.terminate();
     const guests=await Promise.all(Array.from({length:7},()=>connectAsync(PORT,"QUICK-PLAY")));
     for(const [index,guest] of guests.entries()){
       await guest.waitAsync(packet=>packet.type==="state" && !!packet.view.quick);

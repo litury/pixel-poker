@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Database } from "../database";
+import {tableIdentity} from "./portrait";
 
 type Provider = "web" | "telegram" | "vk";
 
@@ -48,7 +49,7 @@ export function verifyLogin(_login: Login, _now = Date.now()) {
 }
 
 export function createTickets(_database: Pick<Database, "playerAsync">) {
-  const pending = new Map<string, {player: string; room: string; expires: number}>();
+  const pending = new Map<string, {player: string; room: string; expires: number; identity:ReturnType<typeof tableIdentity>}>();
   const sweep = setInterval(() => {
     for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key);
   }, 30000);
@@ -58,19 +59,19 @@ export function createTickets(_database: Pick<Database, "playerAsync">) {
       const data = await _request.json();
       const subject = verifyLogin(data);
       if (!subject) return new Response(null, {status:401});
-      if (typeof data.room !== "string" || !/^(?:[A-Z0-9]{5}|ranked-v1|QUICK-PLAY)$/.test(data.room)) {
+      if (typeof data.room !== "string" || !/^(?:[A-Z0-9]{5}|ranked-v1|QUICK-PLAY|QUICK-DEEP)$/.test(data.room)) {
         return new Response(null, {status:400});
       }
       if (pending.size >= 10000) return new Response(null, {status:429});
       const player = await _database.playerAsync(data.provider, subject);
       const ticket = randomBytes(32).toString("base64url");
-      pending.set(ticket, {player, room:data.room, expires:Date.now()+30000});
+      pending.set(ticket, {player, room:data.room, expires:Date.now()+30000, identity:tableIdentity(data)});
       return Response.json({ticket,archiveOwner:createHash("sha256").update("archive:"+player).digest("hex")});
     },
     consume(_ticket: string, _room: string) {
       const entry = pending.get(_ticket);
       pending.delete(_ticket);
-      if (entry && entry.room === _room && entry.expires > Date.now()) return entry.player;
+      if (entry && entry.room === _room && entry.expires > Date.now()) return entry;
     },
     dispose() {
       clearInterval(sweep);

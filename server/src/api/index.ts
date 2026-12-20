@@ -7,12 +7,13 @@ import { POST as unlock, DELETE as logout } from "./unlock";
 
 type Handler = (_request: Request) => Promise<Response>;
 
-export function apiHandler(_ticket: Handler, _health: Handler, metrics:Handler, counters:Handler, link:Handler, daily:Handler,progress:Handler,training:Handler) {
+export function apiHandler(_ticket: Handler, _health: Handler, metrics:Handler, counters:Handler, link:Handler, daily:Handler,progress:Handler,training:Handler,plus:Handler) {
   const routes = new Map<string, Handler>([
     ["POST /api/ticket", _ticket],
     ["POST /api/account/link",link],
     ["POST /api/daily",daily],
     ["POST /api/progress",progress],
+    ["POST /api/plus",plus],
     ["POST /api/training",training],
     ["GET /health", _health],
     ["POST /api/metrics",metrics],

@@ -7,7 +7,16 @@ export const TURN_SECONDS = 30;
 /** Placeholder for a card the viewer isn't allowed to see. */
 const HIDDEN_CARD = -1;
 
+export interface TableProfile {
+  platform:"web"|"telegram"|"vk";
+  displayName?:string;
+  telegramUsername?:string;
+  photo?:string;
+  avatar?:number;
+}
+
 export interface RoomSeat {
+  profile?:TableProfile;
   /** Public seat id, also used as the engine player id. Never a secret. */
   seatId: string;
   name: string;
@@ -24,6 +33,7 @@ export interface RoomSeat {
 }
 
 export interface RoomView {
+  wallet?:{balance:number;bonus:number};
   session?:{manual:number;auto:number;hands:number;lastAuto:boolean};
   quick?:boolean;
   waitingForSeat?:boolean;

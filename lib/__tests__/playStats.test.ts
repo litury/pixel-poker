@@ -16,6 +16,14 @@ it("does not count the blinds as voluntary entries",()=>{
   expect(handCounts(game,"second")).toMatchObject({entries:0,steals:1,shows:0});
 });
 
+it("counts a shared or side pot once per showdown",()=>{
+  const game=applyAction(applyAction(deal(),{type:"allin"}),{type:"call"});
+  const pot=game.results![0];
+  game.results=[{...pot,winners:["second"]},{...pot,winners:["first","second"]}];
+  expect(handCounts(game,"first").wins).toBe(1);
+  expect(handCounts(game,"second").wins).toBe(1);
+});
+
 it("requires a sample and distinguishes table formats",()=>{
   const stats={...handCounts(deal(),"first"),hands:49,entries:14,raises:7};
   expect(playStyle(stats,"duel")).toBeUndefined();

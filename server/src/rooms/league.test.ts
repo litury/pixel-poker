@@ -3,7 +3,7 @@ import {leagueMessage, leagueView, newLeague, presence} from "../../../lib/room/
 
 it("сбрасывает автоход при потере связи",()=>{
   const state=newLeague();
-  for(const name of ["Ada","Ben"]) leagueMessage(state,name,{type:"queue",name,practice:true},1);
+  for(const name of ["Ada","Ben"]) leagueMessage(state,name,{type:"queue",name},1);
   leagueMessage(state,"Ada",{type:"auto",on:true},2);
   presence(state,"Ada",false,3);
   presence(state,"Ada",true,4);

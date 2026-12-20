@@ -21,8 +21,7 @@ export function handCounts(game:GameState,id:string):Counts{
   }
   const showdown=game.street==="showdown";
   const shown=showdown && game.players.some(player=>player.id===id && !player.folded && !player.sittingOut);
-  const main=game.results?.[0];
-  const won=main?.winners.length===1 && main.winners[0]===id;
+  const won=game.results?.some(pot=>pot.winners.includes(id))??false;
   return {hands:1,folds:Number(folds),entries:Number(enters),raises:Number(raises),shows:Number(shown),
     wins:Number(shown && won),steals:Number(!showdown && won)};
 }
