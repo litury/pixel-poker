@@ -1,7 +1,7 @@
-import { applyAction, newHand, type GameState, type PlayerAction } from "../game";
+import { applyAction, applyTimeout, newHand, type GameState, type PlayerAction } from "../game";
 import {publicReview,type Review} from "./review";
 import {blocked,clearChallenges,recordMeeting,socialAction,socialView,type Network,type SocialMessage,type SocialView} from "./social";
-import { MAX_SEATS, react, redactGame, START_STACK, TURN_SECONDS, type RoomView } from "./protocol";
+import { DUEL_SECONDS, MAX_SEATS, NEXT_HAND_MS, react, redactGame, START_STACK, type RoomView } from "./protocol";
 
 export const LEAGUE = "ranked-v1";
 export const ROUNDS = 6;
@@ -16,7 +16,7 @@ export function division(rating:number){
   const index=levels.findIndex(level=>rating<level);
   return divisions[index<0?levels.length:index];
 }
-const turnMs = TURN_SECONDS * 1000;
+const turnMs = DUEL_SECONDS * 1000;
 const graceMs = 45000;
 
 export interface Rank {
@@ -47,6 +47,7 @@ export interface Outcome {
 }
 
 export interface Duel {
+  missed?:Record<string,boolean>;
   id:string;
   usedAuto?:string[];
   auto?:Record<string,boolean>;
@@ -56,6 +57,7 @@ export interface Duel {
   ids: string[];
   game: GameState;
   deadline: number;
+  reconnectUntil?:number;
   offline: Record<string, number>;
 }
 
@@ -95,6 +97,7 @@ export interface LeagueView {
   waiting: boolean;
   online: number;
   result?: Outcome;
+  rivalPortrait?:import("./protocol").TableProfile;
   table?: RoomView;
 }
 
@@ -151,7 +154,8 @@ function settle(state:LeagueState, duel:Duel, now:number) {
     state.onEvent?.("league_hand");
     state.onHand?.(duel);
   }
-  duel.deadline = now + (game.handOver ? 4500 : turnMs);
+  delete duel.reconnectUntil;
+  duel.deadline = now + (game.handOver ? NEXT_HAND_MS : turnMs);
   if (!game.handOver || (game.handNumber<ROUNDS && game.players.every(player=>player.stack>0))) return;
   const [first,second] = game.players;
   finish(state,duel,first.stack===second.stack ? 0.5 : Number(first.stack>second.stack),"chips",now);
@@ -248,6 +252,7 @@ export function leagueMessage(state:LeagueState,token:string,message:LeagueMessa
     throw new Error("Ход недоступен");
   }
   duel.game=applyAction(game,action);
+  if(duel.missed) delete duel.missed[game.players[game.toAct].id];
   if(message.automatic && !duel.usedAuto?.includes(token)) (duel.usedAuto??=[]).push(token);
   settle(state,duel,now);
   if(duel.game.handOver && !findDuel(state,token)) return duel.game;
@@ -264,10 +269,18 @@ export function presence(state:LeagueState,token:string,connected:boolean,now:nu
   if(!connected && player) clearChallenges(state,player.id);
   if(!duel || !player) return;
   if(!connected && duel.auto) delete duel.auto[player.id];
-  if(connected) delete duel.offline[player.id];
+  if(connected){
+    if(duel.offline[player.id] && !duel.game.handOver && duel.game.players[duel.game.toAct]?.id===player.id){
+      duel.deadline=Math.min(duel.deadline,now+turnMs);
+    }
+    delete duel.offline[player.id];
+  }
   else if(!duel.offline[player.id]) {
     duel.offline[player.id]=now+graceMs;
-    if(duel.game.players[duel.game.toAct]?.id===player.id) duel.deadline=now+graceMs;
+    if(!duel.game.handOver && duel.game.players[duel.game.toAct]?.id===player.id){
+      duel.reconnectUntil??=Math.min(duel.deadline,now)+graceMs;
+      duel.deadline=duel.offline[player.id]=duel.reconnectUntil;
+    }
   }
 }
 
@@ -284,18 +297,33 @@ export function advanceLeague(state:LeagueState,now:number) {
   for(const duel of new Set(state.matches.values())) {
     const {game}=duel;
     const expired=game.players.findIndex(player=>duel.offline[player.id]<=now);
-    if(expired>=0 || (!game.handOver && now>=duel.deadline)) {
-      finish(state,duel,Number((expired<0?game.toAct:expired)===1),"timeout",now);
+    if(expired>=0) {
+      finish(state,duel,Number(expired===1),"timeout",now);
       continue;
     }
-    if(game.handOver && now>=duel.deadline) {
+    if(!game.handOver && now>=duel.deadline){
+      const actor=game.players[game.toAct];
+      if(duel.missed?.[actor.id]){
+        finish(state,duel,Number(game.toAct===1),"timeout",now);
+        continue;
+      }
+      (duel.missed??={})[actor.id]=true;
+      const token=duel.ids[game.toAct];
+      if(!duel.usedAuto?.includes(token)) (duel.usedAuto??=[]).push(token);
+      duel.game=applyTimeout(game);
+      settle(state,duel,now);
+      if(!state.matches.has(actor.id)) continue;
+    }else if(game.handOver && now>=duel.deadline) {
       duel.reactions={};
       duel.usedAuto=[];
       duel.game=newHand(game.players,1-game.button,{handNumber:game.handNumber+1});
       settle(state,duel,now);
     }
     const actor=duel.game.players[duel.game.toAct];
-    if(actor && duel.offline[actor.id]) duel.deadline=duel.offline[actor.id];
+    if(!duel.game.handOver && actor && duel.offline[actor.id]){
+      duel.reconnectUntil??=duel.offline[actor.id];
+      duel.deadline=duel.offline[actor.id]=duel.reconnectUntil;
+    }
     next=Math.min(next,duel.deadline,...Object.values(duel.offline));
   }
   return next;
@@ -350,6 +378,7 @@ export function leagueView(state:LeagueState,token:string,online:number,ranking=
       seats[index*3]={name:player.name,seatId:player.id,isBot:false,connected:!duel.offline[player.id],away:false,leaving:false,coached,auto:coached && !!duel.auto?.[player.id]};
     });
     view.table={reactions:duel.reactions,code:"Лига",seats,mySeatId:user.id,hostSeatId:null,started:true,game:redactGame(game,user.id),
+      turnSeconds:duel.offline[game.players[game.toAct]?.id]?graceMs/1000:DUEL_SECONDS,missedTurn:!!duel.missed?.[user.id],
       turnDeadline:game.handOver?null:duel.deadline,nextHandAt:game.handOver?duel.deadline:null,serverNow:Date.now()};
   }
   return view;

@@ -3,7 +3,10 @@ import type { Personality } from "../game/bots";
 
 export const MAX_SEATS = 6;
 export const START_STACK = 200;
-export const TURN_SECONDS = 30;
+export const TURN_SECONDS = 15;
+export const DUEL_SECONDS = 20;
+export const PRIVATE_SECONDS = 30;
+export const NEXT_HAND_MS = 3200;
 /** Placeholder for a card the viewer isn't allowed to see. */
 const HIDDEN_CARD = -1;
 
@@ -12,6 +15,7 @@ export interface TableProfile {
   displayName?:string;
   telegramUsername?:string;
   photo?:string;
+  monogram?:boolean;
   avatar?:number;
 }
 
@@ -33,6 +37,8 @@ export interface RoomSeat {
 }
 
 export interface RoomView {
+  turnSeconds?:number;
+  missedTurn?:boolean;
   wallet?:{balance:number;bonus:number};
   session?:{manual:number;auto:number;hands:number;lastAuto:boolean};
   quick?:boolean;
@@ -57,7 +63,7 @@ export interface RoomView {
 export type ClientMessage =
   | {type:"react";hand:number;face:number}
   | { type: "sit"; name: string; seatIndex?: number }
-  | { type: "leave" }
+  | { type: "leave"; afterHand?:boolean }
   | { type: "back" }
   | { type: "start" }
   | { type: "act"; action: PlayerAction; hand: number; step: number; automatic?:boolean }

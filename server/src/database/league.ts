@@ -10,8 +10,9 @@ const links:LinkKind[]=["contacts","pending","blocked","follows"];
 async function loadAsync(pool:Pool){
   const state=newLeague();
   const profiles=await pool.query<Rank & {player:string;hidden:boolean;form:number[]}>(`
-    SELECT p.*,r.games,r.wins,r.rating,s.month,s.points
+    SELECT p.id,p.player,p.name,p.hidden,p.form,coalesce(a.portrait_slot,p.avatar) AS avatar,r.games,r.wins,r.rating,s.month,s.points
     FROM poker_profiles p JOIN poker_ratings r ON r.profile=p.id
+    JOIN poker_players a ON a.id=p.player
     LEFT JOIN LATERAL (SELECT month,points FROM poker_seasons WHERE profile=p.id ORDER BY month DESC LIMIT 1) s ON true`);
   for(const {player,hidden,form,avatar,month,points,...rank} of profiles.rows){
     state.users.set(player,{...rank,avatar:avatar??undefined,month:month??undefined,points:points??undefined});
@@ -83,8 +84,8 @@ export async function leagueRepository(pool:Pool){
   async function saveAsync(){
     const updates=new Map<Duel,string>();
     for(const duel of new Set(state.matches.values())){
-      const {game,deadline,offline,auto,usedAuto,coaching,reactions}=duel;
-      const json=JSON.stringify({game,deadline,offline,auto,usedAuto,coaching,reactions});
+      const {game,deadline,reconnectUntil,offline,auto,usedAuto,coaching,reactions,missed}=duel;
+      const json=JSON.stringify({game,deadline,reconnectUntil,offline,auto,usedAuto,coaching,reactions,missed});
       if(json!==saved.get(duel.id)) updates.set(duel,json);
     }
     if(!changed.size && !updates.size && !completed.size && !samples.length) return;

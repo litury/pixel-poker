@@ -4,16 +4,17 @@ import {fillTable,SEAT_GRACE_MS} from "./quickTable";
 import {deepTable} from "../../../lib/room/progress";
 import {TableWallets} from "./tableWallets";
 import {handResults,progressEnabled,type QuickResult} from "../progression";
-import {NEXT_HAND_DELAY_MS,TurnTimer} from "./turnTimer";
+import {TurnTimer} from "./turnTimer";
 import { WebSocket } from "ws";
 import type { Database } from "../database";
-import { applyAction, GameState, legalActions, newHand, PlayerAction } from "../../../lib/game";
+import { applyAction, applyTimeout, GameState, legalActions, newHand, PlayerAction } from "../../../lib/game";
 import {botDecision,PROFILES,rivals} from "../../../lib/game/bots";
 import { LEAGUE, advanceLeague, leagueView, leagueMessage, presence, boards, findDuel, type LeagueState } from "../../../lib/room/league";
 import {
   ClientMessage,
   TableProfile,
   MAX_SEATS,
+  NEXT_HAND_MS,
   react,
   ServerMessage,
   START_STACK,
@@ -21,7 +22,9 @@ import {
 
 interface Connection {
   profile?:TableProfile;
-  socket: WebSocket;
+  socket: Pick<WebSocket, "readyState" | "bufferedAmount" | "terminate"> & {
+    send(_payload: string): void;
+  };
   token: string;
 }
 
@@ -63,6 +66,21 @@ export class PokerRoom {
   get deep(){return this.name.startsWith("quick:deep:");}
   private get buyIn(){return this.deep?deepTable.stack:START_STACK;}
   ready(){return this.queue;}
+  async refreshPortraitAsync(){
+    if(this.league) await this.saveLeagueAsync(this.league);
+    else this.broadcastState();
+  }
+  updateAvatar(token:string,slot:number){
+    this.enqueue(async()=>{
+      const state=this.league;
+      const user=state?.users.get(token);
+      if(!state || !user || user.avatar===slot) return;
+      user.avatar=slot;
+      state.revision=(state.revision??0)+1;
+      state.onChange?.(token);
+      await this.saveLeagueAsync(state);
+    });
+  }
   refreshVisibility(){
     this.enqueue(async()=>{
       if(this.league && this.visibilityRevision!==this.database.visibilityRevision) await this.saveLeagueAsync(this.league);
@@ -171,7 +189,7 @@ export class PokerRoom {
       if(this.quick && progressEnabled) await this.wallets.restore(token);
       seat.connected = true;
       delete seat.expires;
-      if (seat.away && !seat.timeouts) seat.away = false;
+      if (seat.away && !seat.timeouts && !seat.leaving) seat.away = false;
       await this.commitAsync();
     } else {
       this.send(conn, {type:"state",view:roomView(this.room,this.name,this.quick,null)});
@@ -197,7 +215,7 @@ export class PokerRoom {
     }
   }
 
-  async messageAsync(conn: Connection, raw: string) {
+  async messageAsync(conn: Connection, payload: ClientMessage | import("../../../lib/room/league").LeagueMessage) {
     const {token} = conn;
     if (!this.clients.has(conn)) return;
     if(this.league) {
@@ -207,7 +225,11 @@ export class PokerRoom {
       const due=[...this.league.matches.values()].some(match=>match.deadline<=now || Object.values(match.offline).some(at=>at<=now));
       if(due) advanceLeague(this.league,now);
       try {
-        const message=JSON.parse(raw);
+        const message=payload;
+        switch(message.type){
+          case "sit":case "back":case "start":case "allowAuto":case "addBot":case "removeBot":case "kick":
+            throw new Error("Недоступно в лиге");
+        }
         finalHand=leagueMessage(this.league,token,message,now);
         if(message.type==="act" || message.type==="react" || message.type==="auto" || message.type==="coach") audience=findDuel(this.league,token)?.ids;
         if(message.type==="follow") audience=[token];
@@ -219,11 +241,9 @@ export class PokerRoom {
       await this.saveLeagueAsync(this.league,due?undefined:audience,finalHand);
       return;
     }
-    let msg: ClientMessage;
-    try {
-      msg = JSON.parse(raw);
-    } catch {
-      return;
+    const msg=payload;
+    switch(msg.type){
+      case "queue":case "cancelQueue":case "social":case "follow":return;
     }
     if(msg?.type==="sit" && this.deep && this.reservations.has(token)){
       if(!progressEnabled || await this.database.balanceAsync(token)<deepTable.unlock){
@@ -269,6 +289,10 @@ export class PokerRoom {
         if (!me) return;
         if(this.quick && this.room.game && !this.room.game.handOver){
           me.leaving=true;
+          if(msg.afterHand!==true){
+            me.away=true;
+            me.auto=false;
+          }
         }else if (this.inHand(me.seatId)) {
           me.leaving = true;
           this.foldIfToAct(me.seatId);
@@ -276,7 +300,7 @@ export class PokerRoom {
         break;
       }
       case "back": {
-        if (!me) return;
+        if (!me || me.leaving) return;
         me.away = false;
         me.timeouts = 0;
         break;
@@ -324,6 +348,7 @@ export class PokerRoom {
         const g = this.room.game;
         if (!g || g.handOver) throw new Error("Дождитесь следующей раздачи");
         if (g.players[g.toAct]?.id !== me.seatId) throw new Error("Сейчас ход соперника");
+        if(this.room.turnDeadline!==null && Date.now()>=this.room.turnDeadline) throw new Error("Время вышло");
         if (msg.hand !== g.handNumber || msg.step !== g.history.length) throw new Error("Устаревший ход");
         const action = msg.action;
         if (!action || !["fold","check","call","allin","raise","bet"].includes(action.type) ||
@@ -359,7 +384,7 @@ export class PokerRoom {
     }
     for (const s of this.room.seats) if (s?.leaving) this.removeSeat(s.seatId);
     this.room.turnDeadline = null;
-    this.room.nextHandAt = Date.now() + NEXT_HAND_DELAY_MS;
+    this.room.nextHandAt = Date.now() + NEXT_HAND_MS;
   }
 
   private async dealHand() {
@@ -407,7 +432,7 @@ export class PokerRoom {
       const seat = this.seatById(actor.id)!;
       if (seat.isBot && this.clock.botAt<=now) {
         this.apply(botDecision(g, PROFILES[seat.personality!]));
-      } else if (r.turnDeadline !== null && now >= r.turnDeadline - 50) {
+      } else if (r.turnDeadline !== null && now >= r.turnDeadline) {
         seat.forced=true;
         // Timed out: check if possible, otherwise fold. Two timeouts in a row sits them out.
         if (!seat.away && !seat.leaving) {
@@ -415,7 +440,8 @@ export class PokerRoom {
           seat.timeouts++;
           if (seat.timeouts >= 2) seat.away = true;
         }
-        this.apply({ type: legalActions(g).canCheck ? "check" : "fold" });
+        r.game=applyTimeout(g);
+        if(r.game.handOver) this.endHand();
       }
     } else if (r.started && r.nextHandAt !== null && now >= r.nextHandAt - 50) {
       await this.dealHand();
@@ -454,6 +480,10 @@ export class PokerRoom {
       if(!token || (!due && audience && !audience.includes(token))) continue;
       const view=leagueView(state,token,online,this.ranking,finalHand);
       view.visibilityRevision=this.boardVersion;
+      const opponent=view.result?.opponentId;
+      if(opponent && !view.table && view.me && state.results.get(opponent)?.opponentId===view.me.id){
+        view.rivalPortrait=profiles.get(opponent);
+      }
       for(const seat of view.table?.seats??[]) if(seat) seat.profile=profiles.get(seat.seatId);
       if(process.env.TEST_LEAGUE==="true") view.testLeague=true;
       this.send(conn,view);
@@ -462,6 +492,12 @@ export class PokerRoom {
 
   private async commitAsync() {
     let expiry=Infinity;
+    while(this.room.game && !this.room.game.handOver){
+      const actor=this.room.game.players[this.room.game.toAct];
+      const seat=this.seatById(actor.id);
+      if(!seat?.leaving || (this.quick && !seat.away)) break;
+      this.foldIfToAct(actor.id);
+    }
     if(this.quick){
       for(const seat of this.room.seats){
         if(!seat?.expires) continue;

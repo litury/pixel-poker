@@ -64,6 +64,8 @@ it("preserves the turn deadline through reconnects and resets it on the next act
   const timer=new TurnTimer();
   const actor=seats[room.game.toAct]!;
   const deadline=1000+TURN_SECONDS*1000;
+  expect(deadline).toBe(16000);
+  expect(timer.scheduleNext({...room},false,1000)).toBe(31000);
   expect(timer.scheduleNext(room,true,1000)).toBe(deadline);
   actor.connected=false;
   expect(timer.scheduleNext(room,true,2000)).toBe(deadline);

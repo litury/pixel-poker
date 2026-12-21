@@ -73,6 +73,7 @@ function Room({ code, token }: { code: string; token: string }) {
     {error && <div role="alert" className="notice">{error}</div>}
     {!error && restored && <div role="status" className="notice">{restored}</div>}
     <TableScreen
+      leave={afterHand=>send({type:"leave",afterHand})}
       connected={connected && !!room}
       management={room && connected ? <RoomPanel send={send}/> : <span>Подключение…</span>}
     />

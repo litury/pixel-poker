@@ -135,16 +135,63 @@ describe("league",()=>{
     expect(findDuel(restored,"Cat")).toBe(findDuel(restored,"Dan"));
     expect(leagueView(restored,"Ada",4).result?.score).toBe(0);
   });
-  it("allows reconnect, then finishes on timeout",()=>{
+  it("shares one reconnect window across all disconnects on the same turn",()=>{
+    const state=pair();
+    const duel=findDuel(state,"Ada")!;
+    const actor=duel.ids[duel.game.toAct];
+    presence(state,actor,false,1000);
+    presence(state,actor,true,15000);
+    presence(state,actor,false,34000);
+    advanceLeague(state,34000);
+    expect(duel.deadline).toBe(46000);
+    presence(state,actor,true,45000);
+    expect(duel.deadline).toBe(46000);
+    advanceLeague(state,46000);
+    expect(duel.game.history.at(-1)?.timedOut).toBe(true);
+    expect(duel.reconnectUntil).toBeUndefined();
+  });
+  it("keeps a disconnected player in the match for 45 seconds",()=>{
     const state=pair();
     const duel=findDuel(state,"Ben")!;
     const actor=duel.ids[duel.game.toAct];
     presence(state,actor,false,1000);
     advanceLeague(state,32000);
-    presence(state,actor,true,33000);
     expect(leagueView(state,actor,2).table).toBeDefined();
     advanceLeague(state,46000);
     expect(leagueView(state,actor,2).result?.reason).toBe("timeout");
+  });
+  it("auto-folds once, then loses on the same player's second missed turn",()=>{
+    const state=pair();
+    const duel=findDuel(state,"Ada")!;
+    const actor=duel.ids[duel.game.toAct];
+    expect(duel.deadline).toBe(20000);
+    advanceLeague(state,19999);
+    expect(duel.game.history).toHaveLength(2);
+    advanceLeague(state,20000);
+    expect(duel.game.history.at(-1)).toMatchObject({type:"fold",timedOut:true,added:0});
+    expect(leagueView(state,actor,2).table?.missedTurn).toBe(true);
+    expect(standings(state)).toHaveLength(0);
+    advanceLeague(state,duel.deadline);
+    const opponent=duel.ids[duel.game.toAct];
+    expect(opponent).not.toBe(actor);
+    leagueMessage(state,opponent,{type:"act",hand:2,step:2,action:{type:"call"}},duel.deadline-1);
+    advanceLeague(state,duel.deadline);
+    expect(leagueView(state,actor,2).result).toMatchObject({reason:"timeout",score:0});
+  });
+  it("checks for free and clears the warning after a legal move",()=>{
+    const state=pair();
+    const duel=findDuel(state,"Ada")!;
+    leagueMessage(state,duel.ids[duel.game.toAct],{type:"act",hand:1,step:2,action:{type:"call"}},100);
+    const actor=duel.ids[duel.game.toAct];
+    advanceLeague(state,duel.deadline);
+    expect(duel.game.history.at(-1)).toMatchObject({type:"check",timedOut:true,added:0});
+    expect(duel.game.street).toBe("flop");
+    presence(state,actor,false,21000);
+    presence(state,actor,true,24000);
+    expect(duel.deadline).toBe(44000);
+    expect(leagueView(state,actor,2).table?.missedTurn).toBe(true);
+    leagueMessage(state,actor,{type:"act",hand:1,step:4,action:{type:"check"}},25000);
+    expect(leagueView(state,actor,2).table?.missedTurn).toBe(false);
   });
   it("keeps personal practice records across series",()=>{
     let practice=emptyPractice;
