@@ -17,6 +17,13 @@ services:
     build:
       context: .
       target: api
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://127.0.0.1:${POKER_PORT:-8080}}
+        NEXT_PUBLIC_GAME_PLATFORM: ${NEXT_PUBLIC_GAME_PLATFORM:-web}
+        NEXT_PUBLIC_TELEGRAM_BOT: ${NEXT_PUBLIC_TELEGRAM_BOT:-}
+        NEXT_PUBLIC_VK_APP_ID: ${NEXT_PUBLIC_VK_APP_ID:-}
+        NEXT_PUBLIC_YANDEX_HOSTED: ${NEXT_PUBLIC_YANDEX_HOSTED:-}
+        NEXT_PUBLIC_YANDEX_GAME_ID: ${NEXT_PUBLIC_YANDEX_GAME_ID:-}
     restart: unless-stopped
     stop_grace_period: 20s
     depends_on:
@@ -37,30 +44,16 @@ services:
       TYPESAFE_DEFAULT_MODEL: ${TYPESAFE_DEFAULT_MODEL:-jev-latest}
       POKER_REVIEW_KEY: ${POKER_REVIEW_KEY:-}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8790/health').then(res=>process.exit(res.ok?0:1))"]
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8790/health').then(res=>process.exit(res.ok?0:1))"]
       interval: 10s
       timeout: 5s
       retries: 5
-  web:
-    build:
-      context: .
-      target: web
-      args:
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://127.0.0.1:${POKER_PORT:-8080}}
-        NEXT_PUBLIC_GAME_PLATFORM: ${NEXT_PUBLIC_GAME_PLATFORM:-web}
-        NEXT_PUBLIC_TELEGRAM_BOT: ${NEXT_PUBLIC_TELEGRAM_BOT:-}
-        NEXT_PUBLIC_VK_APP_ID: ${NEXT_PUBLIC_VK_APP_ID:-}
-        NEXT_PUBLIC_YANDEX_HOSTED: ${NEXT_PUBLIC_YANDEX_HOSTED:-}
-        NEXT_PUBLIC_YANDEX_GAME_ID: ${NEXT_PUBLIC_YANDEX_GAME_ID:-}
-    restart: unless-stopped
   proxy:
     image: nginx:1.27-alpine
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy
-      web:
-        condition: service_started
     ports:
       - "127.0.0.1:${POKER_PORT:-8080}:80"
     volumes:

@@ -1,63 +1,97 @@
-import {useState,useEffect} from "react";
-import {useShallow} from "zustand/react/shallow";
-import {useGame} from "@/store/game";
-
-export const autoDelay={next:2100,decision:1800};
-const BOT_MS=700;
-
-export function useAutoPlay(connected:boolean,blocked:boolean){
-  const [game,heroId,room,kind,setAutoPlay,advice,mode,coachOn,suspended,manualPause,botDelayMs]=useGame(useShallow(state=>[
-    state.game,state.heroId,state.room,state.kind,state.setAutoPlay,
-    state.advice,state.mode,state.coachOn,state.suspended,state.manualPause,
-    state.botDelayMs,
-  ] as const));
-  const [requested,changeAuto]=useState(false);
-  function setAuto(on:boolean){
-    if(room) setAutoPlay(on);
+import { watch } from "@/client/reactivity";
+import { createSignal, createMemo } from "solid-js";
+import { useGame } from "@/store";
+export const autoDelay = {
+  next: 2100,
+  decision: 1800
+};
+const BOT_MS = 700;
+export function useAutoPlay(connected: () => boolean, blocked: () => boolean) {
+  const model = {
+    get game() {
+      return game();
+    },
+    get room() {
+      return room();
+    },
+    get advice() {
+      return advice();
+    },
+    get hand() {
+      return hand();
+    },
+    get step() {
+      return step();
+    },
+    get over() {
+      return over();
+    }
+  };
+  const game = createMemo(() => useGame(state => state.game)),
+    heroId = createMemo(() => useGame(state => state.heroId)),
+    room = createMemo(() => useGame(state => state.room)),
+    kind = createMemo(() => useGame(state => state.kind)),
+    setAutoPlay = createMemo(() => useGame(state => state.setAutoPlay)),
+    advice = createMemo(() => useGame(state => state.advice)),
+    mode = createMemo(() => useGame(state => state.mode)),
+    coachOn = createMemo(() => useGame(state => state.coachOn)),
+    suspended = createMemo(() => useGame(state => state.suspended)),
+    manualPause = createMemo(() => useGame(state => state.manualPause)),
+    botDelayMs = createMemo(() => useGame(state => state.botDelayMs));
+  const [requested, changeAuto] = createSignal(false);
+  function setAuto(on: boolean) {
+    if (model.room) setAutoPlay()(on);
     changeAuto(on);
   }
-  const [wasConnected,setConnected]=useState(connected);
-  if(connected!==wasConnected){
-    setConnected(connected);
-    changeAuto(false);
-  }
-  const confirmed=room?.seats.find(seat=>seat?.seatId===heroId)?.auto;
-  const enabled=requested && connected && (room?coachOn && !!confirmed:mode==="coach");
-  const online=kind==="room";
-  useEffect(()=>{
-    if(!requested || !online) return;
-    const stop=()=>{if(document.hidden){changeAuto(false);setAutoPlay(false);}};
-    document.addEventListener("visibilitychange",stop);
-    return ()=>document.removeEventListener("visibilitychange",stop);
-  },[requested,online,setAutoPlay]);
-  const hand=game?.handNumber;
-  const step=game?.history.length;
-  const over=game?.handOver;
-  const mine=game?.players[game.toAct]?.id===heroId;
-  useEffect(()=>{
-    if(!enabled || suspended || manualPause || blocked || !hand) return;
-    const solo=kind==="solo";
-    if(over ? !solo : mine ? !advice || advice.step!==step : !solo || botDelayMs!==0) return;
-    const timer=setTimeout(()=>{
-      const state=useGame.getState();
-      const current=state.game;
-      if(!current || state.kind!==kind || current.handNumber!==hand || current.history.length!==step ||
-        state.suspended || state.manualPause || state.heroId!==heroId) return;
-      if(!solo && !state.room?.seats.some(seat=>seat?.seatId===heroId && seat.auto && seat.coached)) return;
-      if(document.hidden || document.querySelector("dialog[open]")){
+  watch(() => [connected()], () => {
+    if (!connected()) changeAuto(false);
+  });
+  const confirmed = () => model.room?.seats.find(seat => seat?.seatId === heroId())?.auto;
+  const enabled = () => requested() && connected() && (model.room ? coachOn() && !!confirmed() : mode() === "coach");
+  const online = () => kind() === "room";
+  watch(() => [requested(), online(), setAutoPlay()], () => {
+    if (!requested() || !online()) return;
+    const stop = () => {
+      if (document.hidden) {
         changeAuto(false);
-        if(!solo) setAutoPlay(false);
+        setAutoPlay()(false);
+      }
+    };
+    document.addEventListener("visibilitychange", stop);
+    return () => document.removeEventListener("visibilitychange", stop);
+  });
+  const hand = () => model.game?.handNumber;
+  const step = () => model.game?.history.length;
+  const over = () => model.game?.handOver;
+  const mine = () => model.game?.players[model.game.toAct]?.id === heroId();
+  watch(() => [enabled(), suspended(), manualPause(), blocked(), model.hand, model.step, model.over, kind(), mine(), model.advice, botDelayMs(), heroId(), setAutoPlay()], () => {
+    if (!enabled() || suspended() || manualPause() || blocked() || !model.hand) return;
+    const solo = kind() === "solo";
+    if (model.over ? !solo : mine() ? !model.advice || model.advice.step !== model.step : !solo || botDelayMs() !== 0) return;
+    const timer = setTimeout(() => {
+      const state = useGame.getState();
+      const current = state.game;
+      if (!current || state.kind !== kind() || current.handNumber !== model.hand || current.history.length !== model.step || state.suspended || state.manualPause || state.heroId !== heroId()) return;
+      if (!solo && !state.room?.seats.some(seat => seat?.seatId === heroId() && seat.auto && seat.coached)) return;
+      if (document.hidden || document.querySelector("dialog[open]")) {
+        changeAuto(false);
+        if (!solo) setAutoPlay()(false);
         return;
       }
-      if(current.handOver && solo) state.startHand();
-      else if(current.players[current.toAct]?.id!==heroId && solo) state.nextBot();
-      else if(advice && state.advice===advice && current.players[current.toAct]?.id===heroId){
-        const best=advice.menu.find(option=>option.id===advice.decision.choice);
-        if(best) state.humanAct(best.action,best.id,true);
-        else {changeAuto(false);if(!solo) setAutoPlay(false);}
+      if (current.handOver && solo) state.startHand();else if (current.players[current.toAct]?.id !== heroId() && solo) state.nextBot();else if (model.advice && state.advice === model.advice && current.players[current.toAct]?.id === heroId()) {
+        const best = model.advice.menu.find(option => option.id === model.advice?.decision.choice);
+        if (best) state.humanAct(best.action, best.id, true);else {
+          changeAuto(false);
+          if (!solo) setAutoPlay()(false);
+        }
       }
-    },over?autoDelay.next:mine?autoDelay.decision:BOT_MS);
-    return ()=>clearTimeout(timer);
-  },[enabled,suspended,manualPause,blocked,hand,step,over,kind,mine,advice,botDelayMs,heroId,setAutoPlay]);
-  return {enabled,setAuto};
+    }, model.over ? autoDelay.next : mine() ? autoDelay.decision : BOT_MS);
+    return () => clearTimeout(timer);
+  });
+  return {
+    get enabled() {
+      return enabled();
+    },
+    setAuto
+  };
 }

@@ -2,7 +2,10 @@
 !package.json
 !package-lock.json
 !tsconfig.json
-!next.config.ts
+!vite.config.ts
+!index.html
+!deploy/frontend.conf
+!client/**
 !postcss.config.mjs
 !app/**
 !components/**

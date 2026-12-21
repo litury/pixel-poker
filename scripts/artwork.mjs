@@ -16,4 +16,4 @@ header.writeUInt16LE(1,10);
 header.writeUInt16LE(32,12);
 header.writeUInt32LE(icon.length,14);
 header.writeUInt32LE(header.length,18);
-await writeFile("app/favicon.ico",Buffer.concat([header,icon]));
+await writeFile("public/favicon.ico",Buffer.concat([header,icon]));

@@ -5,6 +5,7 @@ import {deepTable} from "../../../lib/room/progress";
 import {TableWallets} from "./tableWallets";
 import {handResults,progressEnabled,type QuickResult} from "../progression";
 import {TurnTimer} from "./turnTimer";
+import { RoomQueue } from "./roomQueue";
 import { WebSocket } from "ws";
 import type { Database } from "../database";
 import { applyAction, applyTimeout, GameState, legalActions, newHand, PlayerAction } from "../../../lib/game";
@@ -52,11 +53,7 @@ export class PokerRoom {
   private leagueStore?:Awaited<ReturnType<Database["loadLeagueAsync"]>>;
   private ranking?: ReturnType<typeof boards>;
   private clients = new Set<Connection>();
-  private timer?: ReturnType<typeof setTimeout>;
-  private deadline: number | null = null;
-  private queue = Promise.resolve();
-  private pending = 0;
-  private stopping = false;
+  private readonly queue: RoomQueue;
   private counters=new Map<string,number>();
   private reservations=new Set<string>();
   private waiting=new Map<string,string>();
@@ -65,7 +62,7 @@ export class PokerRoom {
   get quick(){return this.name.startsWith("quick:");}
   get deep(){return this.name.startsWith("quick:deep:");}
   private get buyIn(){return this.deep?deepTable.stack:START_STACK;}
-  ready(){return this.queue;}
+  ready(){return this.queue.ready();}
   async refreshPortraitAsync(){
     if(this.league) await this.saveLeagueAsync(this.league);
     else this.broadcastState();
@@ -105,43 +102,24 @@ export class PokerRoom {
   constructor(
     private name: string,
     private database: Database,
-    private idle: () => void,
-    private failed: (error: Error) => void,
+    _idle: () => void,
+    _failed: (_error: Error) => void,
   ) {
+    this.queue = new RoomQueue({
+      alarmAsync: () => this.alarmAsync(),
+      onIdle: () => { if (!this.clients.size) _idle(); },
+      onFailure: _failed
+    });
     this.wallets=new TableWallets(database.balanceAsync);
     this.enqueue(() => this.restoreAsync());
   }
 
   enqueue(_task: () => Promise<void>) {
-    if (this.stopping) return;
-    this.pending++;
-    this.queue = this.queue.then(async () => {
-      if (!this.stopping && this.deadline !== null && this.deadline <= Date.now()) await this.alarmAsync();
-      await _task();
-    }).catch(error => {
-      this.stopping = true;
-      this.failed(error);
-    }).finally(() => {
-      this.pending--;
-      if (!this.pending && !this.clients.size && this.deadline === null) this.idle();
-    });
+    this.queue.enqueue(_task);
   }
 
-  async shutdownAsync() {
-    this.stopping = true;
-    clearTimeout(this.timer);
-    await this.queue;
-  }
-
-  private schedule(_deadline: number | null) {
-    clearTimeout(this.timer);
-    this.deadline = _deadline;
-    if (_deadline === null || this.stopping) return;
-    this.timer = setTimeout(() => {
-      this.enqueue(async () => {
-        if (this.deadline === _deadline && this.deadline > Date.now()) this.schedule(this.deadline);
-      });
-    }, Math.max(1, _deadline - Date.now()));
+  shutdownAsync() {
+    return this.queue.shutdownAsync();
   }
 
   private async restoreAsync() {
@@ -474,7 +452,7 @@ export class PokerRoom {
       audience=undefined;
     }
     const wake=Math.min(next??Infinity,this.ranking.expires);
-    this.schedule(Number.isFinite(wake)?Math.min(wake,Date.now()+2147483647):null);
+    this.queue.schedule(Number.isFinite(wake)?Math.min(wake,Date.now()+2147483647):null);
     for(const conn of connections) {
       const token=conn.token;
       if(!token || (!due && audience && !audience.includes(token))) continue;
@@ -514,7 +492,7 @@ export class PokerRoom {
     this.wallets.settle(this.room,updates);
     this.results=[];
     this.flushCounters();
-    this.schedule(at);
+    this.queue.schedule(at);
     this.broadcastState();
   }
 

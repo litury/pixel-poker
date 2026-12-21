@@ -1,21 +1,21 @@
 @import "tailwindcss";
-@import "./table.css";
-@import "./menu.css";
-@import "./feedback.css";
-@import "./training.css";
-@import "./history.css";
-@import "./living.css";
-@import "./social.css";
-@import "./results.css";
-@import "./comfort.css";
-@import "./practice.css";
-@import "./tokens.css";
-@import "./tableStatus.css";
-@import "./controls.css";
-@import "./progress.css";
-@import "./insights.css";
-@import "./navigation.css";
-@import "./identity.css";
+@import "./styles/table/table.css";
+@import "./styles/menu/menu.css";
+@import "./styles/table/feedback.css";
+@import "./styles/training/training.css";
+@import "./styles/training/history.css";
+@import "./styles/table/living.css";
+@import "./styles/menu/social.css";
+@import "./styles/menu/results.css";
+@import "./styles/table/comfort.css";
+@import "./styles/training/practice.css";
+@import "./styles/menu/tokens.css";
+@import "./styles/table/tableStatus.css";
+@import "./styles/menu/controls.css";
+@import "./styles/training/progress.css";
+@import "./styles/training/insights.css";
+@import "./styles/menu/navigation.css";
+@import "./styles/table/identity.css";
 
 body { background:#151632; color:var(--paper); font:16px/1.35 "Russo One",sans-serif; margin:0; }
 button, a, summary { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent }

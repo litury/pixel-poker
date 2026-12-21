@@ -1,77 +1,98 @@
-import {useState} from "react";
-import {Icon,Segments} from "@/components/arcade";
-import {useText} from "@/components/locale";
-import {useProgress} from "@/components/useProgress";
-import {MyAvatar} from "@/components/platform/MyAvatar";
-import {Avatar} from "@/components/cards";
-import type {LeagueMessage,LeagueView,Rank} from "@/lib/room/league";
-import {chips,signed,type ChipBoard} from "@/lib/room/progress";
-
-type Props={view:LeagueView;send:(message:LeagueMessage)=>void;select:(player:Rank)=>void};
-const tabs=["top","chips","season"] as const;
-type Tab=typeof tabs[number] | "friends";
-
-function score(entry:Rank,tab:Tab){
-  if(tab==="season") return entry.points;
-  if(tab==="chips") return signed(entry.profit??0);
+import { For } from "solid-js";
+import { createSignal, Show } from "solid-js";
+import { Icon, Segments } from "@/components/arcade";
+import { useText } from "@/components/locale";
+import { useProgress } from "@/components/progress";
+import { MyAvatar } from "@/components/platform/MyAvatar";
+import { Avatar } from "@/components/cards";
+import type { LeagueMessage, LeagueView, Rank } from "@/lib/room/league";
+import { chips, signed, type ChipBoard } from "@/lib/room/progress";
+type Props = {
+  view: LeagueView;
+  send: (message: LeagueMessage) => void;
+  select: (player: Rank) => void;
+};
+const tabs = ["top", "chips", "season"] as const;
+type Tab = typeof tabs[number] | "friends";
+function score(entry: Rank, tab: Tab) {
+  if (tab === "season") return entry.points;
+  if (tab === "chips") return signed(entry.profit ?? 0);
   return entry.rating;
 }
-
-function RankFilters({tab,change}:{tab:Tab;change:(tab:Tab)=>void}){
-  const {en,t}=useText();
-  return <div className="rank-filters">
-    <Segments labels={[t("Лига"),en?"Chips":"Фишки",t("Сезон")]} label={t("Рейтинг")}
-      index={tabs.findIndex(item=>item===tab)} select={index=>change(tabs[index])}/>
-    <button className="follow" aria-label={t("Избранное")} aria-pressed={tab==="friends"}
-      onClick={()=>change(tab==="friends"?"top":"friends")}><Icon name="star"/></button>
+function RankFilters(_props: {
+  tab: Tab;
+  change: (tab: Tab) => void;
+}) {
+  const textState = useText();
+  return <div class="rank-filters">
+    <Segments labels={[textState.t("Лига"), textState.en ? "Chips" : "Фишки", textState.t("Сезон")]} label={textState.t("Рейтинг")} index={tabs.findIndex(item => item === _props.tab)} select={index => _props.change(tabs[index])} />
+    <button class="follow" aria-label={textState.t("Избранное")} aria-pressed={_props.tab === "friends"} onClick={() => _props.change(_props.tab === "friends" ? "top" : "friends")}><Icon name="star" /></button>
   </div>;
 }
-
-export function Leaderboard({view,send,select}:Props){
-  const {en,t}=useText();
-  const [tab,show]=useState<Tab>("top");
-  const favorites=tab==="friends";
-  const [period,choose]=useState(0);
-  const ids=[...new Set([...view.top,...view.season??[],...view.friends??[]].map(row=>row.id))].sort();
-  const data=useProgress<ChipBoard|{disabled:true}>({chipBoard:ids,weekly:tab==="chips" && period===1},tab==="chips",view.visibilityRevision);
-  const disabled=data && "disabled" in data;
-  const board=data && "disabled" in data?undefined:data;
-  const rows:Rank[]=tab==="chips"?board?.rows??[]:view[tab]??[];
-  const heading=tab==="chips"?(en?"Profit":"Прибыль"):tab==="season"?(en?"Points":"Очки"):"Elo";
+export function Leaderboard(_props: Props) {
+  const model = {
+    get tab() {
+      return tab();
+    },
+    get data() {
+      return data();
+    },
+    get board() {
+      return board();
+    }
+  };
+  const textState = useText();
+  const [tab, show] = createSignal<Tab>("top");
+  const favorites = () => model.tab === "friends";
+  const [period, choose] = createSignal(0);
+  const ids = () => [...new Set([..._props.view.top, ...(_props.view.season ?? []), ...(_props.view.friends ?? [])].map(row => row.id))].sort();
+  const data = useProgress<ChipBoard | {
+    disabled: true;
+  }>(() => ({
+    chipBoard: ids(),
+    weekly: model.tab === "chips" && period() === 1
+  }), () => model.tab === "chips", () => _props.view.visibilityRevision ?? 0);
+  const disabled = () => model.data && "disabled" in model.data;
+  const board = () => model.data && "disabled" in model.data ? undefined : model.data;
+  const rows = (): Rank[] => model.tab === "chips" ? model.board?.rows ?? [] : _props.view[model.tab] ?? [];
+  const heading = () => model.tab === "chips" ? textState.en ? "Profit" : "Прибыль" : model.tab === "season" ? textState.en ? "Points" : "Очки" : "Elo";
   return <>
-    <RankFilters tab={tab} change={show}/>
-    <div key={tab} className="rank-rows menu-enter">
-      {favorites && <strong>{t("Избранное")} · Elo</strong>}
-      {disabled && tab==="chips" && <small>{en?"Chip tracking is off":"Учёт фишек выключен"}</small>}
-      {!disabled && tab==="chips" && <>
-        <Segments label={en?"Period":"Период"} labels={en?["All time","This week"]:["За всё время","Эта неделя"]} index={period} select={choose}/>
-        <small>{en?"Quick table profit · No bonuses or autoplay":"Прибыль за быстрым столом · Без бонусов и автохода"}</small>
-        {!!period && <small>{en?"Resets Monday at 00:00 UTC":"Новый зачёт: пн, 00:00 UTC"}</small>}
+    <RankFilters tab={model.tab} change={show} />
+    <Show keyed when={String(model.tab)}>{_key => <div class="rank-rows menu-enter">
+      {favorites() && <strong>{textState.t("Избранное")} · Elo</strong>}
+      {disabled() && model.tab === "chips" && <small>{textState.en ? "Chip tracking is off" : "Учёт фишек выключен"}</small>}
+      {!disabled() && model.tab === "chips" && <>
+        <Segments label={textState.en ? "Period" : "Период"} labels={textState.en ? ["All time", "This week"] : ["За всё время", "Эта неделя"]} index={period()} select={choose} />
+        <small>{textState.en ? "Quick table profit · No bonuses or autoplay" : "Прибыль за быстрым столом · Без бонусов и автохода"}</small>
+        {!!period() && <small>{textState.en ? "Resets Monday at 00:00 UTC" : "Новый зачёт: пн, 00:00 UTC"}</small>}
       </>}
-      {tab==="season" && <small>{view.month} · {en?"Win +3 · Draw +1":"Победа +3 · Ничья +1"}</small>}
-      {board===null && <small role="status">{en?"Balances unavailable":"Балансы недоступны"}</small>}
-      {tab==="chips" && board?.mine && !rows.some(row=>row.id===board.mine?.id) &&
-        <strong>{en?"You":"Вы"} · № {board.mine.place} · {signed(board.mine.profit)}</strong>}
-      {!rows.length && <p className="note" role="status">{favorites?(en?"Star players in the league.":"Отметьте игроков звёздочкой в лиге."):
-        tab==="chips"?disabled?null:board===undefined?t("Загрузка…"):board?(en?"Play a quick hand manually.":"Сыграйте раздачу вручную за быстрым столом."):null:
-        tab==="season"?(en?"No duels this season.":"В этом сезоне ещё нет дуэлей."):(en?"Play a duel to get ranked.":"Сыграйте дуэль, чтобы получить место.")}</p>}
-      {!!rows.length && <table>
-        <thead><tr><th>№</th><th>{t("Игрок")}</th><th>{en?"Balance":"Баланс"}</th><th>{heading}</th><th/></tr></thead>
-        <tbody>{rows.map(entry=>{
-          const own=entry.id===view.me?.id || entry.id===board?.mine?.id;
-          const followed=!!view.friends?.some(friend=>friend.id===entry.id);
-          const balance=entry.balance??board?.balances[entry.id];
-          const value=balance!=null?chips(balance):data===undefined?"…":"";
-          return <tr key={entry.id} className={own?"mine":""}>
-            <td data-place={entry.place}>{entry.place && entry.place<=3 && <Icon name="medal"/>}{entry.place}</td>
-            <td className="player-cell">{own?<b className="rank-person"><MyAvatar/>{entry.name}</b>:<button className="rank-name rank-person" aria-haspopup="dialog" onClick={()=>select({...entry,balance})}><Avatar slot={entry.avatar??0}/>{entry.name}</button>}
-              <span className="compact-record">{value && <span className="chip"/>} {value}</span></td>
-            <td>{value}</td><td>{score(entry,tab)}</td>
-            <td>{view.me && !own && !entry.guest && <button className="follow" aria-label={(en?"Follow ":"Следить за ")+entry.name} aria-pressed={followed}
-              onClick={()=>send({type:"follow",id:entry.id,enabled:!followed})}><Icon name="star"/></button>}</td>
-          </tr>;
-        })}</tbody>
+      {model.tab === "season" && <small>{_props.view.month} · {textState.en ? "Win +3 · Draw +1" : "Победа +3 · Ничья +1"}</small>}
+      {model.board === null && <small role="status">{textState.en ? "Balances unavailable" : "Балансы недоступны"}</small>}
+      {model.tab === "chips" && model.board?.mine && !rows().some(row => row.id === model.board?.mine?.id) && <strong>{textState.en ? "You" : "Вы"} · № {model.board.mine.place} · {signed(model.board.mine.profit)}</strong>}
+      {!rows().length && <p class="note" role="status">{favorites() ? textState.en ? "Star players in the league." : "Отметьте игроков звёздочкой в лиге." : model.tab === "chips" ? disabled() ? null : model.board === undefined ? textState.t("Загрузка…") : model.board ? textState.en ? "Play a quick hand manually." : "Сыграйте раздачу вручную за быстрым столом." : null : model.tab === "season" ? textState.en ? "No duels this season." : "В этом сезоне ещё нет дуэлей." : textState.en ? "Play a duel to get ranked." : "Сыграйте дуэль, чтобы получить место."}</p>}
+      {!!rows().length && <table>
+        <thead><tr><th>№</th><th>{textState.t("Игрок")}</th><th>{textState.en ? "Balance" : "Баланс"}</th><th>{heading()}</th><th /></tr></thead>
+        <tbody>{<For each={rows()}>{entry => {
+                const own = entry.id === _props.view.me?.id || entry.id === model.board?.mine?.id;
+                const followed = () => !!_props.view.friends?.some(friend => friend.id === entry.id);
+                const balance = () => entry.balance ?? model.board?.balances[entry.id];
+                const value = () => balance() != null ? chips(balance()!) : model.data === undefined ? "…" : "";
+                return <Show keyed when={String(entry.id)}>{_key => <tr class={own ? "mine" : ""}>
+            <td data-place={entry.place}>{entry.place && entry.place <= 3 && <Icon name="medal" />}{entry.place}</td>
+            <td class="player-cell">{own ? <b class="rank-person"><MyAvatar />{entry.name}</b> : <button class="rank-name rank-person" aria-haspopup="dialog" onClick={() => _props.select({
+                        ...entry,
+                        balance: balance()
+                      })}><Avatar slot={entry.avatar ?? 0} />{entry.name}</button>}
+              <span class="compact-record">{value() && <span class="chip" />} {value()}</span></td>
+            <td>{value()}</td><td>{score(entry, model.tab)}</td>
+            <td>{_props.view.me && !own && !entry.guest && <button class="follow" aria-label={(textState.en ? "Follow " : "Следить за ") + entry.name} aria-pressed={followed()} onClick={() => _props.send({
+                        type: "follow",
+                        id: entry.id,
+                        enabled: !followed()
+                      })}><Icon name="star" /></button>}</td>
+          </tr>}</Show>;
+              }}</For>}</tbody>
       </table>}
-    </div>
+    </div>}</Show>
   </>;
 }

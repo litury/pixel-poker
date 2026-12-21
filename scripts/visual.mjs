@@ -5,7 +5,7 @@ import {chromium} from "playwright-core";
 const port=Number(process.argv[2]);
 assert.ok(Number.isInteger(port) && port>0 && port<=65535,"Use npm run test:visual");
 const base="http://127.0.0.1:"+port;
-const output=".visual";
+const output=process.env.PREVIEW_OUTPUT??".visual";
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??"chrome"});
 const deadline=setTimeout(()=>{
@@ -92,6 +92,8 @@ async function duel(viewport){
     await page.locator("form.join button").click();
   }
   for(const page of players) await page.locator(".seat.mine").waitFor();
+  await players[1].reload();
+  await players[1].locator(".seat.mine").waitFor();
   const dealer=await players[0].locator(".mine .dealer").count()?players[0]:players[1];
   await dealer.locator(".coach .radio-prompt:enabled").waitFor();
   await dealer.locator(".mine .turn-meter").waitFor();

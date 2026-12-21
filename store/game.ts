@@ -1,10 +1,10 @@
-"use client";
-import { create } from "zustand";
+import { createSnapshot } from "./snapshot";
+import { createOpponentReads } from "./opponentReads";
 import {coachStatus} from "@/lib/coach/status";
 import {beginTraining,campaignMove,count,firstAction,track} from "@/lib/analytics";
-import {archiveHand,type HandRecord} from "@/lib/training/archive";
+import { archiveHand, type HandRecord, type DecisionRecord } from "@/lib/training/archive";
 import { emptyPractice, readPractice, recordTrainingHand, SERIES_LENGTH, type Practice } from "@/lib/training";
-import { applyAction, applyTimeout, GameState, legalActions, newHand, PlayerAction, positionName, pot, payout } from "@/lib/game";
+import { applyAction, applyTimeout, GameState, legalActions, newHand, PlayerAction, pot, payout } from "@/lib/game";
 import { botDecision, Personality, PROFILES, rivals } from "@/lib/game/bots";
 import { shuffle } from "@/lib/poker/cards";
 import {buildReplay,updateStats} from "./handSummary";
@@ -14,15 +14,11 @@ import type {Analysis} from "@/lib/coach/analysis";
 import type { ActionId, ActionOption, SpotFacts } from "@/lib/poker/spot";
 import type { EvEstimate } from "@/lib/poker/ev";
 import {
-  actionLines,
   cardsStr,
   closestOption,
   decisionGrade,
-  shrinkStyle,
-  Grade,
-  heuristicRead,
 } from "@/lib/coach/analysis";
-import { emptyStats, type DecideResponse, type ReadRequest, type ReadResponse, type SessionStats } from "@/lib/jev/types";
+import type { DecideResponse, ReadResponse, SessionStats } from "@/lib/jev/types";
 import type { ClientMessage, RoomView } from "@/lib/room/protocol";
 
 const HERO_ID = "hero";
@@ -44,27 +40,6 @@ interface Advice {
   equity: number;
   evs: EvEstimate[];
   decision: DecideResponse;
-}
-
-export interface DecisionRecord {
-  automatic?:boolean;
-  position:string;
-  pot:number;
-  reason?:string;
-  options:{id:ActionId;label:string;ev?:number}[];
-  potOdds:number|null;
-  street: string;
-  board: string;
-  hole: string;
-  facing: string;
-  chosen: ActionId;
-  chosenLabel: string;
-  coachChoice: ActionId;
-  coachLabel: string;
-  probabilities: Partial<Record<ActionId, number>>;
-  equity: number;
-  grade: Grade;
-  source: "jev" | "math";
 }
 
 interface Store {
@@ -116,18 +91,6 @@ interface Store {
   react(face:number):void;
 }
 
-export interface Replay {
-  outcome:"Пас"|"Победа"|"Потеря"|"Делёж"|"В ноль";
-  results:GameState["results"];
-  shown:Record<string,number[]>;
-  hole:number[];
-  board:number[];
-  moves:GameState["history"];
-  names:Record<string,string>;
-  paid:string[];
-}
-
-const pendingReads = new Map<string, Promise<void>>();
 let botTimer: ReturnType<typeof setTimeout> | null = null;
 let heroStackAtStart = START_STACK;
 let sendToRoom: ((msg: ClientMessage) => void) | null = null;
@@ -145,7 +108,11 @@ function makeSeats(): Seat[] {
   ];
 }
 
-export const useGame = create<Store>((set, get) => {
+export const useGame = createSnapshot<Store>((set, get) => {
+  const opponents = createOpponentReads(get, (_id, _read) => {
+    set(_state => ({ reads: { ..._state.reads, [_id]: _read } }));
+  });
+  const { baseRead, requestRead } = opponents;
   let paused=false;
   // ---------- helpers ----------
   const tick = () => {
@@ -179,64 +146,6 @@ export const useGame = create<Store>((set, get) => {
     tick();
   };
 
-  const baseRead = (id: string, g: GameState): ReadResponse => {
-    const h = heuristicRead(get().stats[id] ?? emptyStats(), g, id);
-    const prev = get().reads[id];
-    // Style reads carry over between hands; hand-specific reads start fresh
-    if (prev?.source === "jev") return { ...h, aggression: prev.aggression, looseness: prev.looseness, source: "jev" };
-    return h;
-  };
-
-  const requestRead = (id: string) => {
-    const g = get().game!;
-    const fallback = baseRead(id, g);
-    if (!get().jev.available) {
-      set((st) => ({ reads: { ...st.reads, [id]: fallback } }));
-      return Promise.resolve();
-    }
-    const seatIdx = g.players.findIndex((p) => p.id === id);
-    const p = g.players[seatIdx];
-    const st = get().stats[id] ?? emptyStats();
-    const last = g.history.filter((h) => h.playerId === id).at(-1);
-    const body: ReadRequest = {
-      opponent: {
-        name: p.name,
-        position: positionName(g, seatIdx),
-        stack: p.stack,
-        stats: {
-          hands_observed: st.hands,
-          vpip_pct: st.hands ? Math.round((100 * st.vpipHands) / st.hands) : 0,
-          pfr_pct: st.hands ? Math.round((100 * st.pfrHands) / st.hands) : 0,
-          aggression_factor: st.passive ? Math.round((10 * st.aggressive) / st.passive) / 10 : null,
-          fold_pct: Math.round((100 * st.folds) / Math.max(1, st.aggressive + st.passive + st.checks + st.folds)),
-          recent_showdowns: st.showdowns.slice(-4),
-        },
-      },
-      street: g.street,
-      board: cardsStr(g.board),
-      pot: pot(g),
-      thisHand: actionLines(g),
-      lastWasAggressive: !!last && ["bet", "raise", "allin"].includes(last.type),
-    };
-    const promise = fetch("/api/read-opponent", { method: "POST", body: JSON.stringify(body) })
-      .then(async (r) => {
-        if (!r.ok) throw new Error((await r.json()).error ?? r.statusText);
-        return (await r.json()) as ReadResponse;
-      })
-      .then((read) => {
-        if(pendingReads.get(id)===promise) set((state) => ({ reads: { ...state.reads, [id]: shrinkStyle(read, st.hands) } }));
-      })
-      .catch(() => {
-        if(pendingReads.get(id)===promise) set((state) => ({ reads: { ...state.reads, [id]: fallback } }));
-      })
-      .finally(() => {
-        if(pendingReads.get(id)!==promise) return;
-        pendingReads.delete(id);
-      });
-    pendingReads.set(id, promise);
-    return promise;
-  };
-
   const requestAdviceAsync = async () => {
     const g0 = get().game!;
     const step = g0.history.length;
@@ -247,7 +156,7 @@ export const useGame = create<Store>((set, get) => {
       return !g || g.handOver || adviceFor!==key || g.players[0]?.id!==g0.players[0]?.id || `${g.handNumber}:${g.history.length}` !== key;
     };
     // Wait (briefly) for opponent reads still in flight, so the decision uses the freshest reads
-    if(pendingReads.size) await Promise.race([Promise.allSettled([...pendingReads.values()]), new Promise(resolve => setTimeout(resolve, 350))]);
+    await opponents.waitAsync();
     if (stale()) return;
     const g = get().game!;
     const heroSeat = g.players.findIndex((p) => p.id === get().heroId);
@@ -368,7 +277,7 @@ export const useGame = create<Store>((set, get) => {
     startHand() {
       cancelCalculation();
       if (botTimer) clearTimeout(botTimer);
-      pendingReads.clear();
+      opponents.clear();
       adviceFor="";
       const { seats, game, button, handNumber } = get();
       const stacks = new Map(game?.players.map((p) => [p.id, p.stack]) ?? []);
@@ -486,7 +395,7 @@ export const useGame = create<Store>((set, get) => {
       cancelCalculation();
       paused=false;
       if (botTimer) clearTimeout(botTimer);
-      pendingReads.clear();
+      opponents.clear();
       sendToRoom = send;
       adviceFor = "";
       seenHistory = 0;
@@ -523,8 +432,12 @@ export const useGame = create<Store>((set, get) => {
       set({ room: view, heroId, coachOn, seats, clockSkew: view.serverNow - Date.now() });
 
       const g = view.game;
-      if (!g) return set({ game: null });
+      if (!g) {
+        opponents.clear();
+        return set({ game: null });
+      }
       if (!prev || prev.handNumber !== g.handNumber) {
+        opponents.clear();
         // New hand: reset per-hand coaching state
         seenHistory = 0;
         const hero = g.players.find((p) => p.id === heroId);

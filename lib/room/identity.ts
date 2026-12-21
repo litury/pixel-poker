@@ -1,5 +1,3 @@
-"use client";
-
 const TOKEN_KEY = "jev-poker-token";
 const NAME_KEY = "jev-poker-name";
 

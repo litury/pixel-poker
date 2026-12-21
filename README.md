@@ -3,19 +3,20 @@
 Texas Hold’em with practice chips, solo training, private tables and ranked heads-up matches.
 Based on [Jev Poker Tutor](https://github.com/Kundhan73/jev-poker-tutor) by Kundhan73.
 The local coach works without API keys. Optional Jev calls run on the server.
-Ranked matches do not provide live advice.
+Ranked matches mark coaching and autoplay at the table.
 
 ## Run locally
 
-Use Node.js 22 and PostgreSQL 16. Run `npm ci`, set `DATABASE_URL` in
-`.env.local` for a dedicated local database, then run `npm run dev:local`.
-Open http://127.0.0.1:3392.
+Install Node.js 22, Bun 1.4.3 and Docker. Run `npm ci` and `npm run dev`.
+Open http://127.0.0.1:5191. This starts an isolated PostgreSQL 16 database
+that disappears when the process stops. For persistent data set `DATABASE_URL`
+in `.env.local` and run `npm run dev:local` instead.
 For Docker, voice credits and artwork see [LOCAL.md](LOCAL.md) and [ART.md](ART.md).
 
 ## Delivery
 
 GitHub Actions checks lint, types, unit tests, PostgreSQL integration tests,
-the Next.js build and Compose. A successful main run requests a Dokploy
+the SolidJS/Vite build and Compose. A successful main run requests a Dokploy
 deployment via the repository secret `DOKPLOY_WEBHOOK`. The job confirms
 the request, not the rollout. Check the deployment log and HTTPS `/health`.
 
@@ -38,7 +39,9 @@ See [staging](deploy/STAGING.md) for private test environments.
 | `lib/jev/` | Jev question builders, state payloads and the server-side SDK client |
 | `lib/coach/analysis.ts` | Glues the math engine, opponent reads and grading together |
 | `server/src/api/` | HTTP endpoints for coaching, owner access and connection tickets |
-| `store/game.ts` | Zustand store: runs the solo table, applies room updates, and drives the coaching loop |
+| `client/` | SolidJS browser entry, routes and client lifecycle |
+| `server/src/index.ts` | Bun and Elysia: static files, API and WebSocket connections |
+| `store/game.ts` | Solid signals: solo table, room updates and coaching loop |
 | `server/src/rooms/` | Game server: seating, dealing, card privacy, timers, recovery |
 | `server/src/database/`, `server/sql/` | PostgreSQL repository and migrations |
 | `lib/room/` | Shared room protocol, card redaction, and per-browser player identity |

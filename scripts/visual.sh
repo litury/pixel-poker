@@ -12,3 +12,4 @@ compose() {
 trap 'compose down --volumes --rmi local' EXIT
 compose up --build --wait -d
 node scripts/visual.mjs "$POKER_PORT"
+node scripts/previewEffects.mjs "$POKER_PORT"

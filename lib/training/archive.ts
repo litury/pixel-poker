@@ -1,5 +1,39 @@
-import type {DecisionRecord,Replay} from "@/store/game";
+import type { Grade } from "../coach/analysis";
+import type { GameState } from "../game";
+import type { ActionId } from "../poker/spot";
 import {archivePlatform} from "../platform";
+
+export interface DecisionRecord {
+  automatic?:boolean;
+  position:string;
+  pot:number;
+  reason?:string;
+  options:{id:ActionId;label:string;ev?:number}[];
+  potOdds:number|null;
+  street: string;
+  board: string;
+  hole: string;
+  facing: string;
+  chosen: ActionId;
+  chosenLabel: string;
+  coachChoice: ActionId;
+  coachLabel: string;
+  probabilities: Partial<Record<ActionId, number>>;
+  equity: number;
+  grade: Grade;
+  source: "jev" | "math";
+}
+
+export interface Replay {
+  outcome:"Пас"|"Победа"|"Потеря"|"Делёж"|"В ноль";
+  results:GameState["results"];
+  shown:Record<string,number[]>;
+  hole:number[];
+  board:number[];
+  moves:GameState["history"];
+  names:Record<string,string>;
+  paid:string[];
+}
 
 export type HandRecord={hand:number;decisions:DecisionRecord[];net:number;replay:Replay};
 type ArchiveKind="solo"|"room";

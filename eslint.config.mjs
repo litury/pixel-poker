@@ -1,30 +1,25 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import ts from "typescript-eslint";
+import solid from "eslint-plugin-solid/configs/typescript";
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
+export default defineConfig([
+  globalIgnores(["dist/**", "lab/**", ".visual/**", "build/**"]),
   {
-    files: ["**/*.{ts,tsx}"],
+    files: ["**/*.{ts,tsx,mts}"],
+    extends: [ts.configs.recommended],
     rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "no-restricted-imports": ["error", {
-        patterns: [{
-          regex: "^(?:@/|(?:\\.\\./)+).*/parts/",
-          message: "Используйте публичный интерфейс модуля.",
-        }],
-      }],
-    },
+        patterns: [{regex: "^(?:@/|(?:\\.\\.?/)+).+/parts/", message: "Используйте публичный интерфейс модуля."}]
+      }]
+    }
   },
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    ".wrangler/**",
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-  ]),
+  {
+    ...solid,
+    files: ["**/*.tsx"],
+    rules: {
+      ...solid.rules,
+      "solid/reactivity": ["warn", { customReactiveFunctions: ["watch"] }]
+    }
+  }
 ]);
-
-export default eslintConfig;

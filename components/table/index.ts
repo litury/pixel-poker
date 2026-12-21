@@ -1,3 +1,2 @@
-"use client";
 export { TableScreen } from "./TableScreen";
-export {SeatAvatar} from "./parts/SeatAvatar";
+export {SeatAvatar} from "./board";

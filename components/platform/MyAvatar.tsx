@@ -1,50 +1,77 @@
-"use client";
-import {useEffect,useState} from "react";
-import {Avatar} from "@/components/cards";
-import {gamePlatform} from "@/lib/platform";
-import {usePortrait,usePortraitSlot} from "./portrait";
-
-const colors=["#494879","#873c61","#265c60","#744735","#414d87","#7b3751"];
-
-function Monogram({name,seed}:{name:string;seed:string}){
-  const hash=Array.from(seed).reduce((total,letter)=>(total*31+letter.charCodeAt(0))>>>0,0);
-  const letter=name.match(/[\p{L}\p{N}]/u)?.[0]??String.fromCharCode(65+hash%26);
-  return <span aria-hidden className="pixel-initial" style={{backgroundColor:colors[hash%colors.length]}}>{Array.from(letter.toUpperCase())[0]}</span>;
+import { watch } from "@/client/reactivity";
+import { createSignal, Show } from "solid-js";
+import { Avatar } from "@/components/cards";
+import { gamePlatform } from "@/lib/platform";
+import { usePortrait, usePortraitSlot } from "./portrait";
+const colors = ["#494879", "#873c61", "#265c60", "#744735", "#414d87", "#7b3751"];
+function Monogram(_props: {
+  name: string;
+  seed: string;
+}) {
+  const hash = () => Array.from(_props.seed).reduce((total, letter) => total * 31 + letter.charCodeAt(0) >>> 0, 0);
+  const letter = () => _props.name.match(/[\p{L}\p{N}]/u)?.[0] ?? String.fromCharCode(65 + hash() % 26);
+  return <span aria-hidden class="pixel-initial" style={{
+    "background-color": colors[hash() % colors.length]
+  }}>{Array.from(letter().toUpperCase())[0]}</span>;
 }
-
-function Photo({url}:{url:string}){
-  const [attempt,retry]=useState(0);
-  const [status,setStatus]=useState<"pending"|"ready"|"failed">("pending");
-  useEffect(()=>{
-    if(status!=="failed") return;
-    function reload(){
-      setStatus("pending");
-      retry(previous=>previous+1);
+function Photo(_props: {
+  url: string;
+}) {
+  const model = {
+    get status() {
+      return status();
     }
-    const timer=attempt<2?window.setTimeout(reload,1500*(attempt+1)):undefined;
-    window.addEventListener("online",reload);
-    return ()=>{
+  };
+  const [attempt, retry] = createSignal(0);
+  const [status, setStatus] = createSignal<"pending" | "ready" | "failed">("pending");
+  watch(() => [model.status, attempt()], () => {
+    if (model.status !== "failed") return;
+    function reload() {
+      setStatus("pending");
+      retry(previous => previous + 1);
+    }
+    const timer = attempt() < 2 ? window.setTimeout(reload, 1500 * (attempt() + 1)) : undefined;
+    window.addEventListener("online", reload);
+    return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("online",reload);
+      window.removeEventListener("online", reload);
     };
-  },[status,attempt]);
-  if(status==="failed") return null;
-  return <picture><img key={attempt} src={url} alt="" decoding="async" referrerPolicy="no-referrer"
-    data-ready={status==="ready"} onLoad={()=>setStatus("ready")} onError={()=>setStatus("failed")}/></picture>;
+  });
+  const contentView = () => {
+    if (model.status === "failed") return null;
+    return <picture><Show keyed when={String(attempt())}>{_key => <img src={_props.url} alt="" decoding="async" referrerPolicy="no-referrer" data-ready={model.status === "ready"} onLoad={() => setStatus("ready")} onError={() => setStatus("failed")} />}</Show></picture>;
+  };
+  return <>{contentView()}</>;
 }
-
-export function PlayerAvatar({name,photo,slot,crew=false}:{name?:string;photo?:string;slot:number;crew?:boolean}){
-  if(crew || (!photo && !name)) return <Avatar slot={slot} crew={crew}/>;
-  return <span className="avatar seat-portrait own-avatar" aria-hidden>
-    <Monogram name={name??""} seed={name?.trim().split(/\s/)[0]||String(slot)}/>
-    {photo && <Photo key={photo} url={photo}/>}
+export function PlayerAvatar(_props: {
+  name?: string;
+  photo?: string;
+  slot: number;
+  crew?: boolean;
+}) {
+  const contentView = () => {
+    if ((_props.crew ?? false) || !_props.photo && !_props.name) return <Avatar slot={_props.slot} crew={_props.crew ?? false} />;
+    return <span class="avatar seat-portrait own-avatar" aria-hidden>
+    <Monogram name={_props.name ?? ""} seed={_props.name?.trim().split(/\s/)[0] || String(_props.slot)} />
+    {_props.photo && <Show keyed when={String(_props.photo)}>{_key => <Photo url={_props.photo!} />}</Show>}
   </span>;
+  };
+  return <>{contentView()}</>;
 }
-
-export function MyAvatar({preview=false}:{preview?:boolean}){
-  const user=usePortrait();
-  const slot=usePortraitSlot();
-  if(!user && gamePlatform()==="telegram") return <span aria-hidden className="avatar seat-portrait own-avatar"/>;
-  const show=user && (!user.manual || preview);
-  return <PlayerAvatar slot={slot} photo={show?user.photo:undefined} name={show?user.name||"P":undefined}/>;
+export function MyAvatar(_props: {
+  preview?: boolean;
+}) {
+  const model = {
+    get user() {
+      return user();
+    }
+  };
+  const user = usePortrait();
+  const slot = usePortraitSlot();
+  const contentView = () => {
+    if (!model.user && gamePlatform() === "telegram") return <span aria-hidden class="avatar seat-portrait own-avatar" />;
+    const show = () => model.user && (!model.user.manual || (_props.preview ?? false));
+    return <PlayerAvatar slot={slot()} photo={show() ? model.user?.photo : undefined} name={show() ? model.user?.name || "P" : undefined} />;
+  };
+  return <>{contentView()}</>;
 }

@@ -1,95 +1,113 @@
-"use client";
-import Link from "next/link";
-import {MenuDock} from "@/components/MenuDock";
-import {useState} from "react";
-import {SeatAvatar} from "@/components/table";
-import {MyAvatar} from "@/components/platform/MyAvatar";
-import {Icon,Popup,RankBadge} from "@/components/arcade";
-import {Counter} from "@/components/arcade/Counter";
-import {ConnectionIssue} from "@/components/roomSocket";
-import {DuelReview} from "@/components/DuelReview";
-import {ShareCard} from "@/components/ShareCard";
-import {useText} from "@/components/locale";
-import {division,rankProgress,type LeagueView,type LeagueMessage,type Rank} from "@/lib/room/league";
-import {Players} from "./Players";
-
-type Props={
-  view:LeagueView;
-  send:(message:LeagueMessage)=>void;
-  online:boolean;
-  error:string;
-  change:number;
-  dismiss:()=>void;
+import { createSignal } from "solid-js";
+import { MenuDock } from "@/components/menu";
+import { SeatAvatar } from "@/components/table";
+import { MyAvatar } from "@/components/platform/MyAvatar";
+import { Icon, Popup, RankBadge } from "@/components/arcade";
+import { Counter } from "@/components/arcade/Counter";
+import { ConnectionIssue } from "@/components/roomSocket";
+import { DuelReview, ShareCard } from "@/components/sharing";
+import { useText } from "@/components/locale";
+import { division, rankProgress, type LeagueView, type LeagueMessage, type Rank } from "@/lib/room/league";
+import { Players } from "./Players";
+type Props = {
+  view: LeagueView;
+  send: (message: LeagueMessage) => void;
+  online: boolean;
+  error: string;
+  change: number;
+  dismiss: () => void;
 };
-
-export function DuelResultScreen({view,send,online,error,change,dismiss}:Props){
-  const {t}=useText();
-  const [selected,select]=useState<Rank>();
-  const [review,open]=useState(false);
-  const {me,result,social}=view;
-  if(!result || !me || !social) return null;
-  const won=result.score===1;
-  const tied=result.score===.5;
-  const title=won?t("Победа"):tied?t("Ничья"):t("Поражение");
-  const reason=result.reason==="timeout"?(won?"Время соперника вышло":"Ваше время вышло"):
-    result.reason==="quit"?(won?"Соперник сдался":"Вы сдались"):tied?"Поровну фишек":"По фишкам";
-  const opponent=social.recent.find(player=>player.id===result.opponentId);
-  const friend=social.contacts.some(player=>player.id===result.opponentId);
-  const pending=social.pending.some(player=>player.id===result.opponentId);
-  const sent=!!result.opponentId && social.sent.includes(result.opponentId);
-  const promoted=result.delta>0 && division(me.rating)!==division(me.rating-result.delta);
-  const {next,floor}=rankProgress(me.rating);
-  const fraction=(rating:number)=>next?Math.max(0,Math.min(1,(rating-floor)/(next-floor))):1;
-  const invitations=social.incoming.length>0 || !!social.outgoing;
-  const effect=promoted?"promotion":won?"victory":tied?"tie":"loss";
-  return <main className="lab league results-page">
-    {!online && <ConnectionIssue/>}
-    <section className="frame duel-result" data-effect={effect}>
-      <nav className="duel-nav">
-        <button className="small-link desktop-return" onClick={dismiss}><Icon name="back"/>{t("Лига")}</button>
-        <span>{result.friendly?"Без Elo":"Рейтинговая дуэль"}</span>
-        <Link className="small-link" href="/ranking"><Icon name="trophy"/>{t("Рейтинг")}</Link>
+export function DuelResultScreen(_props: Props) {
+  const textState = useText();
+  const [selected, select] = createSignal<Rank>();
+  const [review, open] = createSignal(false);
+  const contentView = () => {
+    const {me,result,social}=_props.view;
+    if (!result || !me || !social) return null;
+    const won = () => result.score === 1;
+    const tied = () => result.score === .5;
+    const title = () => won() ? textState.t("Победа") : tied() ? textState.t("Ничья") : textState.t("Поражение");
+    const reason = () => result.reason === "timeout" ? won() ? "Время соперника вышло" : "Ваше время вышло" : result.reason === "quit" ? won() ? "Соперник сдался" : "Вы сдались" : tied() ? "Поровну фишек" : "По фишкам";
+    const opponent = social.recent.find(player => player.id === result.opponentId);
+    const friend = () => social.contacts.some(player => player.id === result.opponentId);
+    const pending = () => social.pending.some(player => player.id === result.opponentId);
+    const sent = () => !!result.opponentId && social.sent.includes(result.opponentId);
+    const promoted = () => result.delta > 0 && division(me.rating) !== division(me.rating - result.delta);
+    const rankInfo = {
+      get next() {
+        return rankProgress(me.rating).next;
+      },
+      get floor() {
+        return rankProgress(me.rating).floor;
+      }
+    };
+    const fraction = (rating: number) => rankInfo.next ? Math.max(0, Math.min(1, (rating - rankInfo.floor) / (rankInfo.next - rankInfo.floor))) : 1;
+    const invitations = () => social.incoming.length > 0 || !!social.outgoing;
+    const effect = () => promoted() ? "promotion" : won() ? "victory" : tied() ? "tie" : "loss";
+    return <main class="lab league results-page">
+    {!_props.online && <ConnectionIssue />}
+    <section class="frame duel-result" data-effect={effect()}>
+      <nav class="duel-nav">
+        <button class="small-link desktop-return" onClick={_props.dismiss}><Icon name="back" />{textState.t("Лига")}</button>
+        <span>{result.friendly ? "Без Elo" : "Рейтинговая дуэль"}</span>
+        <a class="small-link" href="/ranking"><Icon name="trophy" />{textState.t("Рейтинг")}</a>
       </nav>
-      <div className="result-summary">
-        <div className="result-head" role="status">
-          <div className="result-art" aria-hidden>{effect==="loss" && <Icon name="cards"/>}</div>
-          <h1>{title}</h1>
-          <p>{reason}</p>
+      <div class="result-summary">
+        <div class="result-head" role="status">
+          <div class="result-art" aria-hidden>{effect() === "loss" && <Icon name="cards" />}</div>
+          <h1>{title()}</h1>
+          <p>{reason()}</p>
         </div>
-        <div className="result-seats">
-          <span><MyAvatar/>{t("Вы")}</span>
-          <strong>{result.stacks?result.stacks.join(" : "):"VS"}</strong>
-          <button disabled={!opponent} onClick={()=>select(opponent)}><span>{result.opponent}</span>
-            <SeatAvatar mine={false} crew={false} profile={view.rivalPortrait} slot={view.rivalPortrait?.avatar??opponent?.avatar??0}/></button>
+        <div class="result-seats">
+          <span><MyAvatar />{textState.t("Вы")}</span>
+          <strong>{result.stacks ? result.stacks.join(" : ") : "VS"}</strong>
+          <button disabled={!opponent} onClick={() => select(opponent)}><span>{result.opponent}</span>
+            <SeatAvatar mine={false} crew={false} profile={_props.view.rivalPortrait} slot={_props.view.rivalPortrait?.avatar ?? opponent?.avatar ?? 0} /></button>
         </div>
-        <div className="result-rating">
-          <div><span className="division"><RankBadge rating={me.rating}/>{promoted?"Новая лига: ":""}{t(division(me.rating))}</span>{me.place && <span>№ {me.place}</span>}</div>
-          <div><strong><Counter amount={me.rating} paid={change} delay={80}/> Elo</strong>
-            <b>{result.friendly?"Без изменений":(result.delta>0?"+":"")+result.delta+" Elo"}</b></div>
-          <div className="elo-track" aria-hidden><i style={{transform:"scaleX("+fraction(me.rating)+")","--from":fraction(me.rating-change)} as React.CSSProperties}/></div>
-          <small>{next?t(division(next))+" · осталось "+(next-me.rating)+" Elo":"Высшая лига"}</small>
+        <div class="result-rating">
+          <div><span class="division"><RankBadge rating={me.rating} />{promoted() ? "Новая лига: " : ""}{textState.t(division(me.rating))}</span>{me.place && <span>№ {me.place}</span>}</div>
+          <div><strong><Counter amount={me.rating} paid={_props.change} delay={80} /> Elo</strong>
+            <b>{result.friendly ? "Без изменений" : (result.delta > 0 ? "+" : "") + result.delta + " Elo"}</b></div>
+          <div class="elo-track" aria-hidden><i style={{
+                transform: "scaleX(" + fraction(me.rating) + ")",
+                "--from": fraction(me.rating - _props.change)
+              }} /></div>
+          <small>{rankInfo.next ? textState.t(division(rankInfo.next)) + " · осталось " + (rankInfo.next - me.rating) + " Elo" : "Высшая лига"}</small>
         </div>
       </div>
-      <div className="result-actions">
-        <button className="key gold" disabled={!online} onClick={()=>send({type:"queue",name:me.name})}><Icon name="duel"/>{t(result.friendly?"Рейтинговая дуэль":"Новый соперник")}</button>
-        {opponent && <div className="paired-actions">
-          <button className="key" disabled={!online || invitations || !social.rematchReady} onClick={()=>send({type:"social",action:"challenge",id:opponent.id})}>
-            {social.outgoing?.id===opponent.id?"Вызов отправлен":social.rematchReady?"Реванш без Elo":"Реванш недоступен"}
+      <div class="result-actions">
+        <button class="key gold" disabled={!_props.online} onClick={() => _props.send({
+            type: "queue",
+            name: me.name
+          })}><Icon name="duel" />{textState.t(result.friendly ? "Рейтинговая дуэль" : "Новый соперник")}</button>
+        {opponent && <div class="paired-actions">
+          <button class="key" disabled={!_props.online || invitations() || !social.rematchReady} onClick={() => _props.send({
+              type: "social",
+              action: "challenge",
+              id: opponent.id
+            })}>
+            {social.outgoing?.id === opponent.id ? "Вызов отправлен" : social.rematchReady ? "Реванш без Elo" : "Реванш недоступен"}
           </button>
-          <button className="key" disabled={!online} onClick={()=>friend || sent?select(opponent):send({type:"social",action:"request",id:opponent.id})}>
-            {friend?"В друзьях":sent?"Заявка отправлена":pending?"Принять заявку":"В друзья"}
+          <button class="key" disabled={!_props.online} onClick={() => friend() || sent() ? select(opponent) : _props.send({
+              type: "social",
+              action: "request",
+              id: opponent.id
+            })}>
+            {friend() ? "В друзьях" : sent() ? "Заявка отправлена" : pending() ? "Принять заявку" : "В друзья"}
           </button>
         </div>}
-        {error && <p role="alert">{error}</p>}
-        <Players view={view} send={send} selected={selected} select={select} compact/>
-        <div className="paired-actions">
-          <button className="small-link" disabled={!result.review} onClick={()=>open(true)}><Icon name="book"/>Разбор</button>
-          <ShareCard title={title} detail={result.friendly?"Дуэль с тренером":me.rating+" Elo"} path={result.friendly?"/":"/league"}/>
+        {_props.error && <p role="alert">{_props.error}</p>}
+        <Players view={_props.view} send={_props.send} selected={selected()} select={select} compact />
+        <div class="paired-actions">
+          <button class="small-link" disabled={!result.review} onClick={() => open(true)}><Icon name="book" />Разбор</button>
+          <ShareCard title={title()} detail={result.friendly ? "Дуэль с тренером" : me.rating + " Elo"} path={result.friendly ? "/" : "/league"} />
         </div>
-        {!invitations && opponent?.meeting && <small>Личные встречи: {opponent.meeting.wins} : {opponent.meeting.losses}{opponent.meeting.ties>0 && " · Ничьих: "+opponent.meeting.ties}</small>}
+        {!invitations() && opponent?.meeting && <small>Личные встречи: {opponent.meeting.wins} : {opponent.meeting.losses}{opponent.meeting.ties > 0 && " · Ничьих: " + opponent.meeting.ties}</small>}
       </div>
-      {review && result.review && <Popup menu title="Последняя раздача" close={()=>open(false)}><DuelReview review={result.review}/></Popup>}
+      {review() && result.review && <Popup menu title="Последняя раздача" close={() => open(false)}><DuelReview review={result.review} /></Popup>}
     </section>
-    <MenuDock><button className="key" onClick={dismiss}><Icon name="duel"/>{t("Лига")}</button></MenuDock>
+    <MenuDock><button class="key" onClick={_props.dismiss}><Icon name="duel" />{textState.t("Лига")}</button></MenuDock>
   </main>;
+  };
+  return <>{contentView()}</>;
 }

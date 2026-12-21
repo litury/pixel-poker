@@ -14,7 +14,7 @@ const PORT = 18791;
 const DATABASE = process.env.TEST_DATABASE_URL;
 
 async function startAsync(progress=true,sandbox=false) {
-  const child = spawn(process.execPath, ["--import","tsx","server/src/index.ts"], {
+  const child = spawn("bun", ["--no-env-file","server/src/index.ts"], {
     env: {...process.env, DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",PLUS_SANDBOX:String(sandbox),POKER_REVIEW_KEY:"",
       VK_APP_ID:"123",VK_APP_SECRET:"vk-test",APP_ORIGINS:"http://127.0.0.1:" + PORT, ALLOW_GUESTS:"true",QUICK_PROGRESS:String(progress)},
     stdio:["ignore","pipe","inherit"],

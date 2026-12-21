@@ -3,7 +3,7 @@ import {redactGame} from "@/lib/room/protocol";
 import {categoryName,evaluate} from "@/lib/poker/evaluator";
 import {cardsStr} from "@/lib/coach/analysis";
 import {emptyStats,type SessionStats} from "@/lib/jev/types";
-import type {Replay} from "./game";
+import type { Replay } from "@/lib/training/archive";
 
 export function updateStats(game:GameState,stats:Record<string,SessionStats>){
   const next = { ...stats };

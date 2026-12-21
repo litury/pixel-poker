@@ -9,12 +9,11 @@
    deploy/nginx.conf и deploy/stage.yml. В приватном .env задать случайный
    POSTGRES_PASSWORD (hex), POKER_PORT=18083 и
    APP_ORIGINS=http://127.0.0.1:18083,http://localhost:18083.
-2. Собрать образы:
+2. Собрать единый образ клиента и сервера:
 
        docker build --platform linux/amd64 --target api -t pixel-poker-stage:api .
-       docker build --platform linux/amd64 --target web -t pixel-poker-stage:web .
 
-3. Перенести образы через docker save и docker load по SSH.
+3. Перенести образ через docker save и docker load по SSH.
    На сервере из директории проекта:
 
        docker compose -p pixel-poker-stage -f docker-compose.yml -f deploy/stage.yml up -d --no-build --wait
@@ -69,7 +68,7 @@ METABASE_PASSWORD, REPORT_PASSWORD, METABASE_KEY, METABASE_SESSION_KEY (четы
   Это не полноценный солвер. Результаты считаются по аккаунтам, не по людям.
 - Английский интерфейс пока бета: лобби, основные действия, часть Лиги и тренера.
   Русские тексты в дополнительных экранах ещё требуют перевода.
-- Для Telegram собрать web с NEXT_PUBLIC_GAME_PLATFORM=telegram и NEXT_PUBLIC_TELEGRAM_BOT,
+- Для Telegram собрать api с NEXT_PUBLIC_GAME_PLATFORM=telegram и NEXT_PUBLIC_TELEGRAM_BOT,
   для VK с NEXT_PUBLIC_GAME_PLATFORM=vk и NEXT_PUBLIC_VK_APP_ID. Установить серверные
   TELEGRAM_BOT_TOKEN либо VK_APP_SECRET и VK_APP_ID только на API. Для показа фото VK соперникам
   задать VK_SERVICE_TOKEN только на API (users.get). Без токена фото из Bridge видно только владельцу.

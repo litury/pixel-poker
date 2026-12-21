@@ -6,7 +6,7 @@ import {leagueRepository} from "./league";
 import {trainingHandler} from "./training";
 import {saveCounts} from "./playStats";
 import {settleChips} from "./chips";
-import {plusHandler} from "../api/plus";
+import { plusRepository } from "./plus";
 import {INITIAL_CHIPS} from "../../../lib/room/progress";
 import {LEAGUE} from "../../../lib/room/league";
 
@@ -42,7 +42,7 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
   return {
     loadLeagueAsync:()=>leagueRepository(pool),
     progress:progressHandler(pool,visibilityChanged,playerAsync,notifyPortrait),
-    plus:plusHandler(pool,_url,visibilityChanged),
+    plus: plusRepository(pool, visibilityChanged),
     get visibilityRevision(){return visibilityRevision;},
     async privateProfiles(){
       const {rows}=await pool.query<{player:string;premium_until:Date}>("SELECT * FROM poker_private_profiles");

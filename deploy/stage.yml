@@ -5,10 +5,6 @@ services:
       TEST_LEAGUE: "true"
     mem_limit: 224m
     cpus: 0.6
-  web:
-    image: pixel-poker-stage:web
-    mem_limit: 256m
-    cpus: 0.6
   db:
     mem_limit: 224m
     cpus: 0.5
