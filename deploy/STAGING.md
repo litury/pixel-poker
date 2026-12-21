@@ -71,7 +71,9 @@ METABASE_PASSWORD, REPORT_PASSWORD, METABASE_KEY, METABASE_SESSION_KEY (четы
   Русские тексты в дополнительных экранах ещё требуют перевода.
 - Для Telegram собрать web с NEXT_PUBLIC_GAME_PLATFORM=telegram и NEXT_PUBLIC_TELEGRAM_BOT,
   для VK с NEXT_PUBLIC_GAME_PLATFORM=vk и NEXT_PUBLIC_VK_APP_ID. Установить серверные
-  TELEGRAM_BOT_TOKEN либо VK_APP_SECRET и VK_APP_ID только на API. Внешний HTTPS/WSS,
+  TELEGRAM_BOT_TOKEN либо VK_APP_SECRET и VK_APP_ID только на API. Для показа фото VK соперникам
+  задать VK_SERVICE_TOKEN только на API (users.get). Без токена фото из Bridge видно только владельцу.
+  Внешний HTTPS/WSS,
   разрешённые origins и отдельные тестовые приложения обязательны. Проверить
   параметры запуска, приглашения, отзыв доступа и повторный вход внутри клиентов.
 - До публичной беты выполнить RELEASE.md, отделить тестовую БД, настроить

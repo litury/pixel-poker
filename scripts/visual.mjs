@@ -96,11 +96,11 @@ async function duel(viewport){
   await dealer.locator(".coach .radio-prompt:enabled").waitFor();
   await dealer.locator(".mine .turn-meter").waitFor();
   const box=selector=>dealer.locator(".seat.mine "+selector).boundingBox();
-  const [cards,chip,mark,meter]=await Promise.all([".pocket",".dealer",".ai-mark",".turn-meter"].map(box));
+  const [cards,chip,mark,meter]=await Promise.all([".pocket",".dealer",".ai-mark",".cord"].map(box));
   assert.ok(cards.y+cards.height<=chip.y,"Dealer overlaps cards");
-  assert.ok(mark.x+mark.width<=meter.x,"AI overlaps timer");
+  assert.ok(mark.x+mark.width<=meter.x || mark.y+mark.height<=meter.y,"AI overlaps timer");
   const [stack,seconds]=await Promise.all([".stack",".turn-meter b"].map(box));
-  assert.ok(stack.x+stack.width<=seconds.x && seconds.x+seconds.width<=viewport.width,"Timer overlaps stack or leaves screen");
+  assert.ok(stack.y+stack.height<=seconds.y && seconds.x+seconds.width<=viewport.width,"Timer overlaps stack or leaves screen");
   await capture(dealer,"ranked");
   const auto=dealer.locator('[aria-label="Автоход"]');
   {
@@ -208,15 +208,30 @@ try{
     if(width===390){
       await quick.click();
       await page.locator(".seat.mine .pocket").waitFor();
-      await page.goto(base);
+      await page.locator(".table-back").click();
+      await page.locator(".exit-sheet .key.red").click();
+      await page.locator(".lobby").waitFor();
     }
     await page.locator('.lobby-menu a[href="/solo"]').click();
     await page.locator(".seat.mine .pocket").waitFor();
     const navigation=page.locator(".table-back:visible");
     assert.equal(await navigation.count(),1);
-    assert.equal(await navigation.evaluate(button=>!!button.closest(".move-feed")),width<=760);
+    assert.equal(await navigation.evaluate(button=>!!button.closest(".move-feed")),true);
     await page.locator(".coach .radio-prompt").waitFor();
     await capture(page,"solo");
+    const moves=page.locator(".recent");
+    const actions=page.locator(".actions");
+    const before=await actions.boundingBox();
+    await moves.click();
+    const log=await page.locator(".move-log").boundingBox();
+    const pocket=await page.locator(".seat.mine .pocket").boundingBox();
+    assert.ok(log.y>=pocket.y+pocket.height || log.x>=pocket.x+pocket.width,"Log covers cards");
+    assert.equal((await actions.boundingBox()).y,before.y,"Log shifts controls");
+    await page.keyboard.press("Escape");
+    await page.locator(".move-log").waitFor({state:"detached"});
+    await moves.click();
+    await page.locator(".table-title").click();
+    await page.locator(".move-log").waitFor({state:"detached"});
     await page.locator('[aria-label="История"]').click();
     await page.locator("dialog[open]").waitFor();
     await capture(page,"history");

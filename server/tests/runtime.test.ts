@@ -43,6 +43,10 @@ test("клиент VK и веб-гость играют за одним стол
       client.send({type:"sit",name:provider});
       await client.waitAsync(message=>message.type==="state" && !!message.view.mySeatId);
     }
+    players[0].send({avatar:2,type:"portrait",provider:"vk",photo:"https://example.org/fake.jpg"});
+    const updated=await players[1].waitAsync(message=>message.type==="state" && message.view.seats[0]?.profile?.avatar===2);
+    assert.ok(updated.type==="state");
+    assert.deepEqual(updated.view.seats[0]?.profile,{platform:"web",avatar:2});
     players[0].send({type:"start"});
     for(const [index,client] of players.entries()){
       const packet=await client.waitAsync(message=>message.type==="state" && !!message.view.game);
@@ -77,6 +81,11 @@ test("возврат в комнату и лигу после перезапус
     const device=randomUUID();
     const redeem={action:"redeem",code:linkCode};
     assert.equal((await post("account/link",device,redeem)).status,204);
+    const portrait={slot:0,manual:true};
+    assert.equal((await post("progress",first,{portrait:{slot:6,manual:true}})).status,400);
+    assert.deepEqual(await (await post("progress",first,{portrait})).json(),portrait);
+    assert.deepEqual(await (await post("progress",device,{portrait:"read"})).json(),portrait);
+    assert.equal(await (await post("progress",second,{portrait:"read"})).json(),null);
     assert.equal((await post("account/link",randomUUID(),redeem)).status,410);
     const profile={day:"2026-01-03",hands:2,wins:1,net:6,xp:15,today:2,todayWins:1,avatar:0,
       earned:[0],reviews:{flop:{total:2,missed:1}}};
@@ -274,6 +283,8 @@ test("возврат в комнату и лигу после перезапус
     const result = await winner.waitAsync(packet => packet.type === "league" && !!packet.result);
     assert.ok(result.type === "league");
     assert.equal(result.me?.rating,1016);
+    assert.equal((await post("progress",first,{portrait:{slot:3,manual:true}})).status,200);
+    await loser.waitAsync(packet=>packet.type==="league" && packet.top.some(entry=>entry.id===result.me!.id && entry.avatar===3));
     const visibilityClient=new pg.Client({connectionString:DATABASE});
     await visibilityClient.connect();
     try{
@@ -292,6 +303,7 @@ test("возврат в комнату и лигу после перезапус
     const final = await reloaded.waitAsync(packet => packet.type === "league");
     assert.ok(final.type === "league");
     assert.equal(final.me?.rating,1016);
+    assert.equal(final.me?.avatar,3);
     assert.equal(final.me?.games,1);
     assert.deepEqual(await (await post("progress",device,{summaryOnly:true})).json(),{rating:1016,games:1,name:"Guest0"});
     const denied=await connectAsync(PORT,"QUICK-DEEP",first);
@@ -339,6 +351,16 @@ test("возврат в комнату и лигу после перезапус
     }
     guests[0].send({type:"allowAuto",on:false});
     await guests[0].waitAsync(packet=>packet.type==="error");
+    const active=tables.findIndex(packet=>packet.type==="state" && packet.view.game &&
+      packet.view.seats.every(seat=>seat && !seat.isBot) && packet.view.game.players[packet.view.game.toAct].id===packet.view.mySeatId);
+    assert.ok(active>=0);
+    const actor=guests[active];
+    actor.send({type:"leave",afterHand:true});
+    const pending=await actor.waitAsync(packet=>packet.type==="state" && packet.view.seats.some(seat=>seat?.leaving));
+    assert.ok(pending.type==="state" && pending.view.game);
+    assert.equal(pending.view.game.players[pending.view.game.toAct].id,pending.view.mySeatId);
+    actor.send({type:"leave",afterHand:false});
+    await actor.waitAsync(packet=>packet.type==="state" && !!packet.view.game?.players.find(player=>player.id===pending.view.mySeatId)?.folded);
     for(const guest of guests) guest.socket.close();
     const counts=await totals();
     for(const event of ["visit","match_start","match_end"]){
