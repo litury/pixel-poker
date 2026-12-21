@@ -3,7 +3,7 @@ import {useRoomSocket} from "@/components/roomSocket";
 import {useArcade} from "@/components/arcade";
 import type {ClientMessage} from "@/lib/room/protocol";
 import {division,LEAGUE,type LeagueMessage,type LeagueView,type Rank} from "@/lib/room/league";
-import {readProfile} from "@/lib/training";
+import {portraitSlot} from "@/components/platform/portrait";
 import {useGame} from "@/store/game";
 import {track} from "@/lib/analytics";
 import {cue,setScene} from "@/components/arcade/audio";
@@ -61,7 +61,7 @@ export function useLeague(token:string){
   const send=useCallback((message:LeagueMessage)=>{
     if(message.type==="queue") track("queue");
     warn("");
-    transmit(JSON.stringify(message.type==="queue"?{...message,avatar:readProfile().avatar}:message));
+    transmit(JSON.stringify(message.type==="queue"?{...message,avatar:portraitSlot()}:message));
   },[transmit]);
   const inMatch=!!view?.table;
   useEffect(()=>{setScene(inMatch?"duel":"menu")},[inMatch]);

@@ -1,9 +1,49 @@
 import { createHmac } from "node:crypto";
+import sharp from "sharp";
 import { afterEach, expect, it, vi } from "vitest";
 import { createTickets, verifyLogin } from "./index";
 import {portraits,tableIdentity} from "./portrait";
 
 afterEach(() => {vi.unstubAllEnvs();vi.unstubAllGlobals();});
+
+it("повторяет загрузку после сетевого сбоя и отдаёт SVG только как JPEG",async()=>{
+  const photo_url="https://t.me/i/userpic/320/alice.svg?size=160";
+  const proof=new URLSearchParams({user:JSON.stringify({id:42,first_name:"Ира",photo_url})}).toString();
+  const identity=tableIdentity({provider:"telegram",proof,shareTelegram:true});
+  const path=identity.profile.photo!;
+  expect(identity.source).toBe(photo_url);
+  const fetchPhoto=vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(
+    new Response('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle r="20"/></svg>',{headers:{"Content-Type":"image/svg+xml"}}));
+  vi.stubGlobal("fetch",fetchPhoto);
+  const photos=portraits();
+  const release=photos.register(identity)!;
+  const clock=vi.spyOn(Date,"now").mockReturnValue(100);
+  try{
+    expect(await photos.read(path)).toBeUndefined();
+    expect(await photos.read(path)).toBeUndefined();
+    expect(fetchPhoto).toHaveBeenCalledOnce();
+    clock.mockReturnValue(1600);
+    const [image,copy]=await Promise.all([photos.read(path),photos.read(path)]);
+    expect(image?.subarray(0,2).toString("hex")).toBe("ffd8");
+    expect(copy).toBe(image);
+    expect(fetchPhoto).toHaveBeenCalledTimes(2);
+  }finally{release();clock.mockRestore();}
+});
+
+it("использует фото VK только с разрешением и подтверждённым ID",async()=>{
+  vi.stubEnv("VK_SERVICE_TOKEN","test");
+  const login={provider:"vk" as const,proof:"",shareVK:true};
+  expect(tableIdentity(login).profile.photo).toBeUndefined();
+  expect(tableIdentity({...login,shareVK:false},"42").profile.photo).toBeUndefined();
+  const identity=tableIdentity(login,"42");
+  const photos=portraits();
+  const release=photos.register(identity)!;
+  const request=vi.fn(async()=>Response.json({response:[{id:43,photo_200:"https://test.userapi.com/test.jpg"}]}));
+  vi.stubGlobal("fetch",request);
+  expect(await photos.read(identity.profile.photo!)).toBeUndefined();
+  expect(request).toHaveBeenCalledOnce();
+  release();
+});
 
 it("показывает только подтверждённое имя и временное фото по выбору игрока",async()=>{
   vi.stubEnv("TELEGRAM_BOT_TOKEN","bot-test");
@@ -13,6 +53,9 @@ it("показывает только подтверждённое имя и в�
   const secret=createHmac("sha256","WebAppData").update("bot-test").digest();
   const hash=createHmac("sha256",secret).update("auth_date="+timestamp+"\nuser="+user).digest("hex");
   const proof=new URLSearchParams({user,hash,auth_date:timestamp}).toString();
+  expect(tableIdentity({provider:"telegram",proof,shareTelegram:true,hidePhoto:true,avatar:2})).toEqual({
+    profile:{platform:"telegram",displayName:"Ира",avatar:2},
+  });
   const tickets=createTickets({playerAsync:async()=>"internal"});
   const issue=(shareTelegram:boolean,auth=proof,shareFullName=false,shareLink=false)=>tickets.issueAsync(new Request("http://localhost/api/ticket",{
     method:"POST",body:JSON.stringify({provider:"telegram",proof:auth,room:"ABCDE",shareTelegram,shareFullName,shareLink,displayName:"Подмена",telegramUsername:"fake_user"}),
@@ -29,14 +72,21 @@ it("показывает только подтверждённое имя и в�
     const entry=tickets.consume((await (await issue(true)).json()).ticket,"ABCDE")!;
     const {profile}=entry.identity;
     expect(profile).toEqual({platform:"telegram",displayName:"Ира",photo:expect.stringMatching(/^\/api\/portrait\//)});
-    const fetchPhoto=vi.fn(async()=>new Response(new Uint8Array([255,216,255,217]),{headers:{"Content-Type":"image/jpeg"}}));
+    const jpeg=await sharp({create:{width:320,height:240,channels:3,background:"red"}}).withMetadata().jpeg().toBuffer();
+    const fetchPhoto=vi.fn(async()=>new Response(new Uint8Array(jpeg),{headers:{"Content-Type":"image/jpeg"}}));
     vi.stubGlobal("fetch",fetchPhoto);
     const photos=portraits();
     const close=photos.register(entry.identity)!;
-    expect(await photos.read(profile.photo!)).toHaveLength(4);
+    const image=await photos.read(profile.photo!);
+    const metadata=await sharp(image).metadata();
+    expect(metadata).toMatchObject({width:160,height:160,format:"jpeg"});
+    expect(metadata.exif).toBeUndefined();
     await photos.read(profile.photo!);
     expect(fetchPhoto).toHaveBeenCalledTimes(1);
     close();
+    expect(await photos.read(profile.photo!)).toBeUndefined();
+    fetchPhoto.mockResolvedValueOnce(new Response(new Uint8Array([255,216,255,217]),{headers:{"Content-Type":"image/jpeg"}}));
+    photos.register(entry.identity);
     expect(await photos.read(profile.photo!)).toBeUndefined();
   }finally{tickets.dispose();}
 });

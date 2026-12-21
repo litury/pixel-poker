@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { loginProof } from "../platform";
 import {archivePlatform} from "@/lib/platform";
 import {telegramSharing} from "../platform/TableIdentity";
-import {readProfile} from "@/lib/training";
+import {portraitSlot} from "../platform/portrait";
 export {ConnectionIssue} from "./ConnectionIssue";
 
 const CONNECT_TIMEOUT_MS=8000;
@@ -28,6 +28,18 @@ export function useRoomSocket(_options: SocketOptions) {
     let retry: ReturnType<typeof setTimeout>;
     let delay = INITIAL_RETRY_MS;
     let controller:AbortController|undefined;
+    let lastIdentity="";
+    function identity(){
+      return {...telegramSharing(loginProof(token).proof),avatar:portraitSlot()};
+    }
+    function updateIdentity(){
+      const socket=current.current;
+      if(!active || socket?.readyState!==WebSocket.OPEN) return;
+      const next=JSON.stringify({type:"portrait",...identity()});
+      if(lastIdentity===next) return;
+      socket.send(next);
+      lastIdentity=next;
+    }
     function reconnect() {
       if (!active) return;
       callbacks.current.onClose();
@@ -39,9 +51,11 @@ export function useRoomSocket(_options: SocketOptions) {
       const requestTimeout=setTimeout(()=>controller?.abort(),CONNECT_TIMEOUT_MS);
       try {
         const login=loginProof(token);
+        const options=identity();
+        lastIdentity=JSON.stringify({type:"portrait",...options});
         const response = await fetch("/api/ticket", {
           method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({room,...login,...telegramSharing(login.proof),avatar:readProfile().avatar}), signal:controller.signal,
+          body:JSON.stringify({room,...login,...options}), signal:controller.signal,
         });
         if (!response.ok) {
           if (response.status === 401 || response.status === 400) {
@@ -67,6 +81,7 @@ export function useRoomSocket(_options: SocketOptions) {
           clearTimeout(timeout);
           if (!active) return socket.close();
           delay = INITIAL_RETRY_MS;
+          updateIdentity();
           callbacks.current.onOpen();
         };
         socket.onmessage = event => { if (active) callbacks.current.onMessage(event); };
@@ -78,7 +93,11 @@ export function useRoomSocket(_options: SocketOptions) {
       }
     }
     void connectAsync();
+    window.addEventListener("pixel-table-identity",updateIdentity);
+    window.addEventListener("storage",updateIdentity);
     return () => {
+      window.removeEventListener("pixel-table-identity",updateIdentity);
+      window.removeEventListener("storage",updateIdentity);
       active = false;
       controller?.abort();
       clearTimeout(retry);

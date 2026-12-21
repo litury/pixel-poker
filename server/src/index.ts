@@ -18,7 +18,8 @@ async function mainAsync() {
   if (!process.env.DATABASE_URL) throw new Error("Не задан DATABASE_URL");
   if (process.env.NODE_ENV === "production" && !process.env.APP_ORIGINS) throw new Error("Не задан APP_ORIGINS");
   const rooms = new Map<string, PokerRoom>();
-  const database = await connectAsync(process.env.DATABASE_URL, fail,()=>rooms.get(LEAGUE)?.refreshVisibility());
+  const database = await connectAsync(process.env.DATABASE_URL, fail,()=>rooms.get(LEAGUE)?.refreshVisibility(),
+    (player,slot)=>rooms.get(LEAGUE)?.updateAvatar(player,slot));
   const tickets = createTickets(database);
   const photos=portraits();
   const sockets = new WebSocketServer({noServer:true, maxPayload:4096, perMessageDeflate:false});
@@ -97,8 +98,8 @@ async function mainAsync() {
     sockets.handleUpgrade(request, socket, head, client => {
       const room = code.startsWith("QUICK-")?quickTable(token,code==="QUICK-DEEP"):getRoom(code);
       const connection = {token, socket:client,profile:identity.profile};
-      const release=photos.register(identity);
-      if(release) client.once("close",release);
+      let release=photos.register(identity);
+      client.once("close",()=>release?.());
       alive.add(client);
       client.on("pong", () => alive.add(client));
       client.on("error", () => client.terminate());
@@ -110,7 +111,16 @@ async function mainAsync() {
         queued++;
         room.enqueue(async () => {
           try {
-            await room.messageAsync(connection,raw.toString());
+            let message;
+            try{message=JSON.parse(raw.toString());}catch{return;}
+            if(message?.type==="portrait"){
+              if(client.readyState!==WebSocket.OPEN) return;
+              const next=entry.refresh(message);
+              release?.();
+              release=photos.register(next);
+              connection.profile=next.profile;
+              await room.refreshPortraitAsync();
+            }else if(message && typeof message.type==="string") await room.messageAsync(connection,message);
           } finally {
             queued--;
           }

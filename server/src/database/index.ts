@@ -10,7 +10,7 @@ import {plusHandler} from "../api/plus";
 import {INITIAL_CHIPS} from "../../../lib/room/progress";
 import {LEAGUE} from "../../../lib/room/league";
 
-export async function connectAsync(_url: string, _onFailure: (error: Error) => void,notifyVisibility?:()=>void) {
+export async function connectAsync(_url: string, _onFailure: (error: Error) => void,notifyVisibility?:()=>void,notifyPortrait?:(_player:string,_slot:number)=>void) {
   const pool = new Pool({ connectionString: _url, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
   pool.on("error", _onFailure);
   const lock = await pool.connect();
@@ -29,9 +29,19 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     visibilityRevision++;
     notifyVisibility?.();
   }
+  async function playerAsync(_provider: string, _subject: string): Promise<string> {
+    const keys = [_provider, _subject];
+    const lookup="SELECT player FROM poker_logins WHERE provider=$1 AND subject=$2";
+    const existing=await pool.query(lookup,keys);
+    if(existing.rowCount) return existing.rows[0].player;
+    await pool.query(`WITH created AS (
+      INSERT INTO poker_players(provider,subject,id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id
+    ) INSERT INTO poker_logins SELECT $1,$2,id FROM created ON CONFLICT DO NOTHING`,[...keys,randomUUID()]);
+    return (await pool.query(lookup,keys)).rows[0].player;
+  }
   return {
     loadLeagueAsync:()=>leagueRepository(pool),
-    progress:progressHandler(pool,visibilityChanged),
+    progress:progressHandler(pool,visibilityChanged,playerAsync,notifyPortrait),
     plus:plusHandler(pool,_url,visibilityChanged),
     get visibilityRevision(){return visibilityRevision;},
     async privateProfiles(){
@@ -68,16 +78,7 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     async healthAsync() {
       await pool.query("SELECT 1");
     },
-    async playerAsync(_provider: string, _subject: string): Promise<string> {
-      const keys = [_provider, _subject];
-      const lookup="SELECT player FROM poker_logins WHERE provider=$1 AND subject=$2";
-      const existing=await pool.query(lookup,keys);
-      if(existing.rowCount) return existing.rows[0].player;
-      await pool.query(`WITH created AS (
-        INSERT INTO poker_players(provider,subject,id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id
-      ) INSERT INTO poker_logins SELECT $1,$2,id FROM created ON CONFLICT DO NOTHING`,[...keys,randomUUID()]);
-      return (await pool.query(lookup,keys)).rows[0].player;
-    },
+    playerAsync,
     async linkAsync(provider:string,subject:string,player:string){
       const result=await pool.query("INSERT INTO poker_logins VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[provider,subject,player]);
       return result.rowCount===1;

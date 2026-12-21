@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {loginProof} from "./platform/parts/host";
 import {playerToken} from "@/lib/room/identity";
 
-type Query={comparison:true}|{publicStyle:string}|{chipBoard:string[];weekly?:boolean}|{privateProfile:boolean}|{summaryOnly:false};
+type Query={comparison:true}|{publicStyle:string}|{chipBoard:string[];weekly?:boolean}|{privateProfile:boolean}|{summaryOnly:false}|{portrait:"read"|{slot:number;manual:boolean}};
 
 export async function requestProgress<Data>(query:Query,signal?:AbortSignal):Promise<Data>{
   const login=loginProof(playerToken());

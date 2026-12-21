@@ -10,6 +10,8 @@ import {copyLink,shareLink} from "@/components/share";
 import {Disclosure,Icon} from "@/components/arcade";
 import {signed} from "@/lib/room/progress";
 import {useText} from "@/components/locale";
+import {SeatAvatar} from "@/components/table";
+import {rivals} from "@/lib/game/crew";
 
 export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
   const {en}=useText();
@@ -60,12 +62,13 @@ export function RoomPanel({send}:{send:(message:ClientMessage)=>void}) {
     </div>}
     {me && !host && !room.started && !room.quick && <span>Ждём, пока ведущий начнёт игру</span>}
     {me?.away && <button className="key mint" onClick={()=>send({type:"back"})}>Вернуться</button>}
-    {me && <Disclosure initial={room.started} label="Участники и выход" icon="friends">
-      {room.seats.map(seat=>seat && <div key={seat.seatId} className="sizes">
+    {me && <Disclosure initial={room.started} label="Участники" icon="friends">
+      {room.seats.map((seat,index)=>seat && <div key={seat.seatId} className="sizes room-person">
+        <SeatAvatar mine={seat===me} crew={seat.isBot} profile={seat.profile}
+          slot={seat.personality?rivals[seat.personality].portrait:seat.profile?.avatar??index}/>
         <span>{seat.profile?.displayName??seat.name} <small>{[seat.isBot?"Бот":seat.seatId===room.hostSeatId?"Ведущий":"",seat.auto?"Автоход":seat.coached?"С тренером":""].filter(Boolean).join(" · ")}</small></span>
         {host && seat!==me && <button className="small-link" disabled={seat.leaving} onClick={()=>send({type:seat.isBot?"removeBot":"kick",seatId:seat.seatId})}>{seat.leaving?"Выходит":"Убрать"}</button>}
       </div>)}
-      <button className="small-link" disabled={me.leaving} onClick={()=>send({type:"leave"})}>{me.leaving?"Выход после раздачи":room.quick && room.game && !room.game.handOver?"Выйти после раздачи":"Освободить место"}</button>
     </Disclosure>}
   </section>;
 }

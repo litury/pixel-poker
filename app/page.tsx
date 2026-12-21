@@ -10,6 +10,7 @@ import { makeRoomCode } from "@/lib/room/protocol";
 import { Controls, Icon, Popup } from "@/components/arcade";
 import dynamic from "next/dynamic";
 import {HistoryButton} from "@/components/HistoryButton";
+import {MyAvatar} from "@/components/platform/MyAvatar";
 
 const Guide=dynamic(()=>import("./Guide").then(module=>module.Guide));
 
@@ -28,7 +29,7 @@ export default function Lobby() {
   const [mode,setMode] = useState<"friends"|"rules"|null>(null);
   return <main className="lobby">
     <div aria-hidden className="night-air"><i/><i/><i/><i/><i/><i/></div>
-    <nav><Link className="square" aria-label={t("Профиль")} href="/profile" prefetch={false}><span className="avatar portrait"/></Link><Controls/></nav>
+    <nav><Link className="square" aria-label={t("Профиль")} href="/profile" prefetch={false}><MyAvatar/></Link><Controls/></nav>
     <section className="attract">
       <h1 className="logo" aria-label="Pixel Poker"/>
       <ProgressStrip/>

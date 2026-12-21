@@ -30,11 +30,24 @@ export function handResults(room:RoomData){
 
 export type QuickResult=Omit<ReturnType<typeof handResults>[number],"counts"|"name"|"startStack"|"biggestPot"> & {counts?:Counts;name?:string;startStack?:number;biggestPot?:number};
 
-export function progressHandler(pool:Pool,visibilityChanged:()=>void){
+export function progressHandler(pool:Pool,visibilityChanged:()=>void,playerAsync?:(_provider:string,_subject:string)=>Promise<string>,portraitChanged?:(_player:string,_slot:number)=>void){
   return async (request:Request)=>{
     const login=await request.json();
     const subject=verifyLogin(login);
     if(!subject) return new Response(null,{status:401});
+    if(login.portrait!==undefined){
+      if(login.portrait==="read"){
+        const {rows:[choice]}=await pool.query(`SELECT portrait_slot AS slot,portrait_manual AS manual
+          FROM poker_players WHERE id=(SELECT player FROM poker_logins WHERE provider=$1 AND subject=$2)`,[login.provider,subject]);
+        return Response.json(choice?.slot!=null?choice:null);
+      }
+      const {slot,manual}=login.portrait??{};
+      if(!Number.isInteger(slot) || slot<0 || slot>5 || typeof manual!=="boolean" || !playerAsync) return new Response(null,{status:400});
+      const player=await playerAsync(login.provider,subject);
+      await pool.query("UPDATE poker_players SET portrait_slot=$2,portrait_manual=$3 WHERE id=$1",[player,slot,manual]);
+      portraitChanged?.(player,slot);
+      return Response.json({slot,manual});
+    }
     if(login.privateProfile!==undefined){
       if(typeof login.privateProfile!=="boolean") return new Response(null,{status:400});
       const saved=await pool.query(`UPDATE poker_players SET private_profile=$3

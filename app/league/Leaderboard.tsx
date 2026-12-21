@@ -2,6 +2,8 @@ import {useState} from "react";
 import {Icon,Segments} from "@/components/arcade";
 import {useText} from "@/components/locale";
 import {useProgress} from "@/components/useProgress";
+import {MyAvatar} from "@/components/platform/MyAvatar";
+import {Avatar} from "@/components/cards";
 import type {LeagueMessage,LeagueView,Rank} from "@/lib/room/league";
 import {chips,signed,type ChipBoard} from "@/lib/room/progress";
 
@@ -62,7 +64,7 @@ export function Leaderboard({view,send,select}:Props){
           const value=balance!=null?chips(balance):data===undefined?"…":"";
           return <tr key={entry.id} className={own?"mine":""}>
             <td data-place={entry.place}>{entry.place && entry.place<=3 && <Icon name="medal"/>}{entry.place}</td>
-            <td className="player-cell">{own?<b>{entry.name}</b>:<button className="rank-name" aria-haspopup="dialog" onClick={()=>select({...entry,balance})}>{entry.name}</button>}
+            <td className="player-cell">{own?<b className="rank-person"><MyAvatar/>{entry.name}</b>:<button className="rank-name rank-person" aria-haspopup="dialog" onClick={()=>select({...entry,balance})}><Avatar slot={entry.avatar??0}/>{entry.name}</button>}
               <span className="compact-record">{value && <span className="chip"/>} {value}</span></td>
             <td>{value}</td><td>{score(entry,tab)}</td>
             <td>{view.me && !own && !entry.guest && <button className="follow" aria-label={(en?"Follow ":"Следить за ")+entry.name} aria-pressed={followed}

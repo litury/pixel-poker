@@ -1,14 +1,53 @@
 "use client";
 import Script from "next/script";
 import { usePathname,useRouter } from "next/navigation";
-import { useEffect,useRef,useState } from "react";
-import { bindBack,impact,initializeHostAsync, SDK_SOURCE } from "./parts/host";
+import { useCallback,useEffect,useRef,useState } from "react";
+import { bindBack,impact,initializeHostAsync,refreshHostPortrait, SDK_SOURCE } from "./parts/host";
+import {syncPortrait} from "./portrait";
 
 export default function Platform() {
   const router = useRouter();
   const started = useRef(false);
   const path=usePathname();
   const [ready,setReady]=useState(false);
+  const [attempt,retry]=useState(0);
+  const loadFailed=useRef(false);
+  const initializeAsync=useCallback(async()=>{
+    if(started.current) return;
+    started.current=true;
+    try{
+      const room=await initializeHostAsync(window);
+      setReady(true);
+      window.dispatchEvent(new Event("pixel-platform-ready"));
+      window.dispatchEvent(new Event("pixel-table-identity"));
+      void syncPortrait();
+      if(room && location.pathname==="/") router.replace("/room/"+room);
+    }catch{started.current=false;}
+  },[router]);
+  useEffect(()=>{
+    function resume(){
+      if(document.hidden) return;
+      if(loadFailed.current){
+        loadFailed.current=false;
+        retry(value=>value+1);
+      }else if(!started.current && SDK_SOURCE){
+        if("Telegram" in window || "vkBridge" in window || "YaGames" in window) void initializeAsync();
+      }else{
+        void refreshHostPortrait(window).catch(()=>{});
+        window.dispatchEvent(new Event("pixel-table-identity"));
+        void syncPortrait();
+      }
+    }
+    if(!SDK_SOURCE) void syncPortrait();
+    window.addEventListener("online",resume);
+    window.addEventListener("pixel-account-linked",resume);
+    document.addEventListener("visibilitychange",resume);
+    return ()=>{
+      window.removeEventListener("online",resume);
+      window.removeEventListener("pixel-account-linked",resume);
+      document.removeEventListener("visibilitychange",resume);
+    };
+  },[initializeAsync]);
   useEffect(()=>{
     const activeDialog=()=>Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]")).at(-1);
     const back=()=>{
@@ -17,6 +56,10 @@ export default function Platform() {
         const inner=dialog.querySelector<HTMLButtonElement>(".panel-back");
         if(inner) inner.click();
         else dialog.dispatchEvent(new Event("cancel",{cancelable:true}));
+      }else if(document.querySelector(".game-shell")){
+        const target=document.querySelector<HTMLElement>(".game-shell .table-back");
+        const expanded=document.querySelector<HTMLElement>(".move-feed [aria-expanded=true]");
+        (expanded??target)?.click();
       }else if(document.querySelector(".menu-dock")) router.replace("/");
       else return;
       if(document.documentElement.dataset.haptics==="on") impact(false);
@@ -40,7 +83,7 @@ export default function Platform() {
     let release:(()=>void)|undefined;
     const sync=()=>{
       if(!ready) return;
-      if(activeDialog() || document.querySelector(".menu-dock")) release??=bindBack(back);
+      if(activeDialog() || document.querySelector(".menu-dock,.game-shell")) release??=bindBack(back);
       else {release?.();release=undefined;}
     };
     window.addEventListener("pixel-navigation",sync);
@@ -55,19 +98,6 @@ export default function Platform() {
     };
   },[path,ready,router]);
 
-  async function initializeAsync() {
-    if (started.current) return;
-    started.current = true;
-    try {
-      const room = await initializeHostAsync(window);
-      setReady(true);
-      window.dispatchEvent(new Event("pixel-platform-ready"));
-      window.dispatchEvent(new Event("pixel-table-identity"));
-      if (room && location.pathname === "/") router.replace("/room/" + room);
-    } catch {
-      started.current = false;
-    }
-  }
-
-  return SDK_SOURCE ? <Script src={SDK_SOURCE} onReady={() => void initializeAsync()} /> : null;
+  return SDK_SOURCE ? <Script key={attempt} src={SDK_SOURCE+(attempt?"?retry="+attempt:"")}
+    onError={()=>{loadFailed.current=true;}} onReady={() => void initializeAsync()} /> : null;
 }

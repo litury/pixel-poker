@@ -51,11 +51,12 @@ export async function chipBoard(pool:Pool,player:string|undefined,ids:string[],w
         AND result.played_at>=start_log.created_at GROUP BY result.player
     UNION ALL SELECT player,manual_net FROM poker_wallets WHERE NOT $2 AND manual_hands>0
   ), ranked AS (
-    SELECT coalesce(p.id,w.public_id) AS id,coalesce(p.name,w.name) AS name,p.avatar,p.form,
+    SELECT coalesce(p.id,w.public_id) AS id,coalesce(p.name,w.name) AS name,coalesce(a.portrait_slot,p.avatar) AS avatar,p.form,
       coalesce(r.rating,1000) AS rating,coalesce(r.games,0) AS games,coalesce(r.wins,0) AS wins,
       w.balance::float8,scores.profit::float8 AS profit,p.id IS NULL AS guest,w.player=$1 AS own,
       row_number() OVER (ORDER BY scores.profit DESC,w.public_id)::int AS place
     FROM scores JOIN poker_wallets w USING(player) LEFT JOIN poker_profiles p USING(player) LEFT JOIN poker_ratings r ON r.profile=p.id
+    JOIN poker_players a ON a.id=w.player
     WHERE NOT EXISTS (SELECT FROM poker_private_profiles WHERE player=w.player)
   ) SELECT * FROM ranked WHERE place<=50 OR own ORDER BY place`,[player,weekly]);
   const balances=await pool.query(`SELECT p.id,coalesce(w.balance,$2)::float8 AS balance

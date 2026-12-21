@@ -5,6 +5,8 @@ import {LinkDevice} from "./LinkDevice";
 import {gamePlatform} from "@/lib/platform";
 import {Plus} from "./Plus";
 import {TableIdentity} from "@/components/platform/TableIdentity";
+import {MyAvatar} from "@/components/platform/MyAvatar";
+import {selectPortrait,usePortrait,usePortraitSlot} from "@/components/platform/portrait";
 import {PlayStats} from "@/components/PlayStats";
 import {usePlayerSummary} from "@/components/usePlayerSummary";
 import {requestProgress} from "@/components/useProgress";
@@ -53,6 +55,8 @@ export default function ProfilePage(){
     window.dispatchEvent(new Event("pixel-progress-changed"));
   }
   const [portraits,showPortraits]=useState(false);
+  const portrait=usePortrait();
+  const slot=usePortraitSlot();
   const goals=Number(profile.today>=5)+Number(profile.todayWins>=2);
   useEffect(()=>{
     function refresh(){
@@ -81,11 +85,12 @@ export default function ProfilePage(){
   },[]);
   function choose(avatar:number){
     const next={...readProfile(),avatar};
-    if(next.xp<avatarCosts[avatar]) return;
+    if(next.xp<avatarCosts[avatar] && avatar!==slot) return;
     cue("avatar");
     setProfile(next);
     saveProfile(next);
-    document.documentElement.setAttribute("data-avatar",String(next.avatar));
+    selectPortrait(portrait?.account,true,avatar);
+    showPortraits(false);
   }
   if(!ready) return <MenuLoading label="Профиль"/>;
   const focus=trainingTip(profile.reviews);
@@ -93,11 +98,24 @@ export default function ProfilePage(){
     <section className="frame">
       <div className="duel-nav desktop-return"><Link href="/"><Icon name="back"/>Лобби</Link><Link href="/ranking">Мой рейтинг<Icon name="arrow"/></Link></div>
       <div className="profile-id">
-        <button aria-label="Выбрать персонажа" onClick={()=>{
-          showPortraits(true);
-          document.getElementById("portraits")?.scrollIntoView({block:"nearest"});
-        }}><span className="avatar portrait"/></button>
+        <button aria-label={en?"Choose avatar":"Выбрать аватар"} aria-expanded={portraits} aria-controls="portraits"
+          onClick={()=>showPortraits(!portraits)}><MyAvatar/><svg className="portrait-edit" aria-hidden viewBox="0 0 16 16" fill="currentColor"><path d="M2 10h2V8h2V6h2V4h2v2h2v2h-2v2H8v2H6v2H2zM11 3V1h2v2h2v2h-2v1h-1V4h-1z"/></svg></button>
         <div><h1>{summary?.name||name||"Игрок"}</h1><TrainingLevel xp={profile.xp}/></div>
+      </div>
+      <div id="portraits" hidden={!portraits}>
+        {portraits && <div className="skins portrait-options">
+          {portrait && <button aria-label={portrait.label} aria-pressed={!portrait.manual} onClick={()=>{
+            selectPortrait(portrait.account,false);
+            showPortraits(false);
+            cue("avatar");
+          }}><MyAvatar preview/><small>{portrait.label}</small></button>}
+          {avatarCosts.map((xp,index)=>(profile.xp>=xp || slot===index) && <button key={index}
+            aria-label={en?["Spade","Diamond","Club","Heart","Queen of hearts","King of spades"][index]:portraitsBySlot[index]}
+            aria-pressed={(!portrait || portrait.manual) && slot===index} onClick={()=>choose(index)}>
+            <Avatar slot={index}/>
+          </button>)}
+        </div>}
+        {avatarCosts.some(cost=>cost>profile.xp) && <small>{en?"Next avatar: ":"Следующий аватар: "}{avatarCosts.find(cost=>cost>profile.xp)} XP</small>}
       </div>
       <BalanceStrip progress={summary}/>
       {focus && <p>Совет тренера: {focus.text}</p>}
@@ -135,14 +153,7 @@ export default function ProfilePage(){
         return <span key={title} className={earned?"unlocked":""} aria-label={title+(earned?" получено":" закрыто")}><Icon name={symbols[index]}/>{title}</span>;
       })}</div>
       </Disclosure>
-      <div id="portraits"><Disclosure label="Персонаж" icon="user" open={portraits} onToggle={()=>showPortraits(!portraits)}>
-      {avatarCosts.some(cost=>cost>profile.xp) && <small>До следующего аватара: {avatarCosts.find(cost=>cost>profile.xp)!-profile.xp} XP</small>}
-      <div className="skins portraits">{avatarCosts.map((xp,index)=>
-        <button key={index} aria-label={portraitsBySlot[index]+(profile.xp<xp?", "+xp+" XP":"")} aria-pressed={profile.avatar===index} disabled={profile.xp<xp} onClick={()=>choose(index)}>
-          <Avatar slot={index}/>
-          <small>{profile.xp<xp?<><Icon name="lock"/>{xp} XP</>:profile.avatar===index?<Icon name="check"/>:"Выбрать"}</small>
-      </button>)}</div>
-      <h3>Освещение стола</h3>
+      <Disclosure label={en?"Table lighting":"Освещение стола"} icon="sun">
       <div className="table-lights">{["Озеро","Сумерки","Полярная ночь"].map((label,index)=>{
         const locked=profile.earned.length<index;
         return <button key={label} disabled={locked} aria-pressed={light===index} onClick={()=>{
@@ -152,11 +163,11 @@ export default function ProfilePage(){
           cue("avatar");
         }}><i/>{label}{locked && <small>{index===1?"1 награда":"2 награды"}</small>}</button>;
       })}</div>
-      </Disclosure></div>
+      </Disclosure>
       <Disclosure label={t("Приватность")} icon="lock">
         <p>{en?"Daily counters exclude names, cards and IDs. Online stats are saved to your account without cards.":"В общих счётчиках нет имён, карт и ID. Статистика онлайн-игр хранится в аккаунте без карт."}</p>
         {summary?.premium && gamePlatform()!=="yandex" && <button className="setting" disabled={visibility==="saving"} aria-pressed={!!summary?.privateProfile} onClick={togglePrivacy}>
-          <span>{en?"Hide profile":"Скрыть профиль"}</span><span className="lever" aria-hidden/>
+          <span>{en?"Hide from rankings":"Скрыть из рейтингов"}</span><span className="lever" aria-hidden/>
         </button>}
         {visibility==="error" && <p role="alert">{en?"Could not save setting":"Не удалось сохранить настройку"}</p>}
         <p>{summary?.privateProfile

@@ -10,7 +10,7 @@ export function telegramPreview(proof:string) {
     const username=typeof user.username==="string" && /^[a-zA-Z][a-zA-Z0-9_]{3,30}[a-zA-Z0-9]$/.test(user.username)
       ? user.username as string : undefined;
     const photo=typeof user.photo_url==="string" && user.photo_url.length<1024 &&
-      /^https:\/\/(?:t\.me|telegram\.org)\/i\/userpic\/[a-zA-Z0-9_./-]+\.jpe?g$/.test(user.photo_url) &&
+      /^https:\/\/(?:t\.me|telegram\.org)\/i\/userpic\/[a-zA-Z0-9_./-]+\.(?:jpe?g|svg)(?:\?[^#\s\\]*)?$/i.test(user.photo_url) &&
       !user.photo_url.includes("..") ? user.photo_url as string : undefined;
     return {id:String(user.id),name,fullName,photo,username};
   } catch {return;}

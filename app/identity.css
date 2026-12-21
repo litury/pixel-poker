@@ -10,3 +10,28 @@
 }
 .host-mark.telegram {background:#1484ba}
 .host-mark.vk {background:#0768d9}
+.avatar.seat-portrait {position:relative;container-type:inline-size}
+.avatar.own-avatar {background:#171934}
+.avatar .pixel-initial {
+  position:absolute;inset:0;display:grid;place-items:center;border:2px solid #ffdf97;
+  border-radius:15%;font:400 49cqw/1 var(--pixel);color:#fff3d4;text-shadow:0 2px #151632
+}
+.avatar.seat-portrait:has(>.avatar) {background:none}
+.avatar.seat-portrait>.avatar,.stage .seat-tag .seat-portrait>.avatar {position:absolute;inset:0;width:100%;filter:none}
+.seat-portrait img {opacity:0}
+.seat-portrait img[data-ready=true] {opacity:1}
+.seat-portrait:has(>picture img[data-ready=true])>.pixel-initial {visibility:hidden}
+.profile-id button {position:relative}
+.portrait-edit {position:absolute;bottom:-4px;right:-5px;width:23px;padding:3px;color:var(--gold);background:#201c43;border:1px solid currentColor;border-radius:5px}
+.profile-id [aria-expanded=true] .portrait-edit {color:var(--aqua)}
+.room-person>.avatar {width:30px}
+.room-person>span:nth-child(2) {flex:1;min-width:0}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-motion=off]) .seat-portrait img {transition:opacity .15s ease-out}
+  html:not([data-motion=off]) .own-avatar:has(>picture) .pixel-initial {animation:portrait-in .14s .18s backwards}
+  html:not([data-motion=off]) .portrait-options {animation:portrait-in .15s ease-out}
+}
+@keyframes portrait-in {from {opacity:0}to {opacity:1}}
+.rank-person .avatar,.hand-history .avatar {width:26px;vertical-align:middle;align-self:center}
+.rank-person .avatar {margin-right:6px}
+.rank-overview>.avatar {width:28px}
