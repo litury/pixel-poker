@@ -3,13 +3,15 @@ import {useShallow} from "zustand/react/shallow";
 import {useState,useEffect,type ReactNode} from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import { useGame } from "@/store/game";
 import { ActionBar,Countdown } from "./parts/ActionBar";
 import { PokerTable } from "./parts/PokerTable";
 import { Controls,Popup,Icon,LivePanel } from "@/components/arcade";
 import {ConnectionIssue} from "@/components/roomSocket";
 import { SERIES_LENGTH } from "@/lib/training";
-import {MoveFeed,TableOptions,TableSettings,useTableOptions} from "./parts/TableTools";
+import {TableOptions,TableSettings,useTableOptions} from "./parts/TableTools";
+import {MoveFeed,MoveLog,type FeedPanel} from "./parts/MoveFeed";
 import {Coach} from "./parts/Coach";
 import {useAutoPlay} from "./useAutoPlay";
 import {useText} from "@/components/locale";
@@ -17,7 +19,10 @@ import {chips,signed} from "@/lib/room/progress";
 
 const Analysis = dynamic(()=>import("./parts/Analysis"));
 
-export function TableScreen({management,connected=true,league}:{management?:ReactNode;connected?:boolean;league?:{exit:()=>void;rating:number;rounds:number;friendly?:boolean}}) {
+export function TableScreen({management,connected=true,league,leave}:{management?:ReactNode;connected?:boolean;leave?:(_afterHand:boolean)=>void;league?:{exit:()=>void;rating:number;rounds:number;friendly?:boolean}}) {
+  const router=useRouter();
+  const [feed,setFeed]=useState<FeedPanel>(null);
+  const [exit,setExit]=useState<"now"|"later"|null>(null);
   const {settings,toggle}=useTableOptions();
   const {t,en}=useText();
   const [game,room,heroId,kind,newSession,practice,reward]=useGame(useShallow(state=>[
@@ -45,6 +50,22 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
   },[kind,panel]);
   const active=kind==="solo" || (room?.started && game);
   const hero=game?.players.find(player=>player.id===heroId);
+  const seat=room?.seats.find(entry=>entry?.seatId===room.mySeatId);
+  const playing=room?.quick && hero && !game?.handOver && !seat?.leaving;
+  useEffect(()=>{
+    const sync=()=>window.dispatchEvent(new Event("pixel-navigation"));
+    sync();
+    return ()=>{queueMicrotask(sync);};
+  },[]);
+  useEffect(()=>{
+    if(exit && room && connected && (!room.mySeatId || (exit==="now" && seat?.leaving))) router.replace("/");
+  },[exit,room,seat,connected,router]);
+  function depart(when:"now"|"later"){
+    if(!connected || !leave) return;
+    setExit(when);
+    show(null);
+    leave(when==="later");
+  }
   const controls=active && (kind==="solo" || !!room?.mySeatId);
   const turn=game && !game.handOver && game.players[game.toAct]?.id===heroId;
   const deadline=room?.turnDeadline??room?.nextHandAt;
@@ -67,16 +88,16 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
       game?.bb===5?(en?"Table 2/5":"Стол 2/5"):
       (en?"Players ":"Люди ")+people+(en?" · Bots ":" · Боты ")+bots;
   }
-  const navigation=league
-    ?<button className="square table-back" aria-label={t("Сдаться")} onClick={()=>show("quit")}><Icon name="back"/></button>
-    :<Link href="/" className="square table-back" aria-label={t("В лобби")}><Icon name="back"/></Link>;
+  const navigation=league || (leave && room?.mySeatId)
+    ?<button className="square table-back" aria-label={league?t("Сдаться"):en?"Leave table":"Выйти из-за стола"} onClick={()=>show("quit")}><Icon name="exit"/></button>
+    :<Link href="/" replace className="square table-back" aria-label={t("В лобби")}><Icon name="exit"/></Link>;
   return <TableOptions.Provider value={settings}><LivePanel.Provider value={clock}><main className="game-shell">
     <div className="lake-life" aria-hidden>
       <div className="lake-scene"><i className="dusk-cloud"/><i className="moon-path"/><i className="cabin"/></div>
       <i className="night-stars"/><i className="meteor"/><i className="firefly"/><i className="firefly"/>
     </div>
     <header className="toolbar">
-      {navigation}
+      {!game && navigation}
       <div className="table-title">{title}<small className={room?.quick?"quick-count":undefined}>{subtitle}</small>
         {kind==="solo" && <span className="series-track"><span style={{width:progress*100/SERIES_LENGTH+"%"}}/></span>}
       </div>
@@ -87,8 +108,9 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
     </header>
     {!connected && <ConnectionIssue playing={!!active}/>}
     <PokerTable automatic={enabled}/>
-    <MoveFeed navigation={navigation}/>
+    {game && <MoveFeed key={game.handNumber} navigation={navigation} panel={feed} select={setFeed} leaving={!!seat?.leaving}/>}
     <div className={"console"+(active && controls && hero?" coached":"")}>
+      {game && feed==="log" && <MoveLog key={"log-"+game.handNumber} close={()=>setFeed(null)}/>}
       {room?.seats.some(seat=>seat?.seatId===heroId && seat.away) && active ? <button className="key mint" onClick={()=>show("room")}>Вернуться к игре</button> :
         !enabled && kind==="solo" && done && game?.handOver ? <button className="series-end finish-series" onClick={()=>show("history")}>
           <strong>Итог {profit>0?"+":""}{profit} · +{practice.xp} XP</strong>
@@ -103,9 +125,28 @@ export function TableScreen({management,connected=true,league}:{management?:Reac
         <div className="quick-wait" role="status">{room.waitingForSeat?(en?"You join next hand":"Сыграете со следующей раздачи"):(en?"Watching":"Наблюдение")}<Link href="/">{en?"Lobby":"В лобби"}</Link></div>:
         <button className="key mint" onClick={()=>show("room")}>Занять место</button>)}
     </div>
-    {panel==="quit" && league ? <Popup title={t("Сдаться?")} close={()=>show(null)}>
+    {panel==="quit" && !connected ? <Popup title={en?"Connection lost":"Нет связи"} close={()=>show(null)}>
+      <div className="exit-sheet">
+        <p>{en?"The server cannot confirm your exit. Play continues without you.":"Сервер не может подтвердить выход. Игра продолжится без вас."}</p>
+        <div className="paired-actions">
+          <button className="key" onClick={()=>show(null)}>{en?"Wait":"Подождать"}</button>
+          <Link className="key red" href="/" replace>{t("В лобби")}</Link>
+        </div>
+      </div>
+    </Popup> : panel==="quit" && !league ? <Popup title={en?"Leave table?":"Выйти из-за стола?"} close={()=>show(null)}>
+      <div className="exit-sheet">
+        <p>{hero && !game?.handOver
+          ?en?"If you leave now, the table will check when possible or fold. Chips already in the pot stay in play.":"При выходе стол сыграет чек или сбросит карты, если нужен колл. Ставки останутся в банке."
+          :en?"Your seat will be released.":"Ваше место освободится."}</p>
+        {playing && <button className="key gold" disabled={!connected} onClick={()=>depart("later")}>{en?"Leave after hand":"Выйти после раздачи"}</button>}
+        <div className="paired-actions">
+          <button className="key" onClick={()=>show(null)}>{t("Продолжить")}</button>
+          <button className="key red" disabled={!connected} onClick={()=>depart("now")}>{en?"Leave now":"Выйти сейчас"}</button>
+        </div>
+      </div>
+    </Popup> : panel==="quit" && league ? <Popup title={t("Сдаться?")} close={()=>show(null)}>
       <p>{en?<>Your opponent wins. {league.friendly?"Your rating stays the same.":"Your rating will drop."}</>:<>Сопернику засчитается победа. {league.friendly?"Рейтинг не изменится.":"Ваш рейтинг снизится."}</>}</p>
-      <div className="paired-actions">
+      <div className="paired-actions exit-duel">
         <button className="key" onClick={()=>show(null)}>{t("Продолжить")}</button>
         <button className="key red" disabled={!connected} onClick={()=>{show(null);league.exit()}}>{t("Сдаться")}</button>
       </div>

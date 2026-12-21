@@ -31,7 +31,7 @@
 .rank-rows th:last-child {width:50px}
 .rank-rows table:not(:has(.follow)) :is(th,td):last-child {display:none}
 .rank-rows table:not(:has(.follow)) :is(th,td):nth-child(4) {width:30%}
-.profile-id+.progress-strip {margin:0}
+#portraits[hidden]+.progress-strip {margin:0}
 .rank-rows :is(th,td):is(:nth-child(3),:nth-child(4)) {width:20%;text-align:right}
 .rank-rows :is(.rank-name,td>b) {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank-rows .compact-record {font-size:12px}

@@ -2,6 +2,7 @@ import { useGame,type DecisionRecord } from "@/store/game";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Disclosure,Icon,Popup,Segments} from "@/components/arcade";
 import {PlayingCard} from "@/components/cards";
+import {MyAvatar} from "@/components/platform/MyAvatar";
 import {Trend} from "@/components/Trend";
 import { actionTitle } from "./ActionBar";
 import {Results,streets} from "./PokerTable";
@@ -139,7 +140,7 @@ export default function Analysis({close,archive}:{close:()=>void;archive?:{recor
       {!detail && archive && <Segments label="Режим" labels={["С ботами","Онлайн"]} index={archive.index} select={archive.choose}/>}
       {!detail && solo && <Segments label="История" labels={["Раздачи","Тренировка"]} index={tab} select={index=>{scroll.current=0;select(index)}}/>}
       {quiz?<Exercise records={quiz} close={close} archive={!!archive}/>:hand?<div className="history-screen">
-        <div className="hand-score"><span>{hand.replay.outcome}</span><strong className={tone(hand.net)}>{signed(hand.net)}</strong><span className="chip"/></div>
+        <div className="hand-score"><MyAvatar/><span>{hand.replay.outcome}</span><strong className={tone(hand.net)}>{signed(hand.net)}</strong><span className="chip"/></div>
         <Playback data={hand.replay}/>
         <Results replay={hand.replay}/>
         {(archive?archive.index===0:solo) && hand.replay.outcome==="Пас" && hand.replay.board.length===5 &&
@@ -158,6 +159,7 @@ export default function Analysis({close,archive}:{close:()=>void;archive?:{recor
       </div>:tab?<div className="history-screen" key="training"><TrainingReview decisions={manual} start={start}/></div>:
       <div className="history-screen" key="hands">
         <div className="rank-strip">
+          <MyAvatar/>
           <div>Раздачи<strong>{history.length}</strong></div>
           <div>Победы<strong>{history.filter(record=>record.replay.outcome==="Победа").length}</strong></div>
           <div>Итог<strong className={tone(net)}>{signed(net)}</strong></div>

@@ -4,7 +4,7 @@ import {useText} from "@/components/locale";
 import {useEffect, useRef, useState, useSyncExternalStore} from "react";
 import {describeMove,pocketName} from "./TableTools";
 import { payout, pot, positionName } from "@/lib/game";
-import {bestFive,collectAt,combinationOf,improvement} from "./feedback";
+import {bestFive,collectAt,combinationOf,improvement,payoutTier} from "./feedback";
 import {ChipStack} from "./ChipStack";
 import {Counter} from "@/components/arcade/Counter";
 import {rivals} from "@/lib/game/crew";
@@ -85,6 +85,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
   const split=results[0]?.winners.length>1;
   const shared=split && results[0].winners.includes(heroId);
   const victory=net>0 && !shared;
+  const tier=payoutTier(net,game?.bb??2);
   const hole=hero && !hero.folded && hero.hole.every(card=>card>=0) ? hero.hole : [];
   const cards=game && hole.length ? [...hole,...game.board] : [];
   const combination=combinationOf(cards);
@@ -133,6 +134,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
   useEffect(()=>{
     if(!action || !stageRef.current || lastPlayed.current===actionKey) return;
     lastPlayed.current=actionKey;
+    if(event?.timedOut && event.playerId===heroId && !document.hidden) cue("timeout");
     if(lastHand.current!==hand){
       lastHand.current=hand;
       lastBoard.current=0;
@@ -151,7 +153,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
     if(options.haptics && !document.hidden && (myTurn || (over && victory) || action==="allin")) impact(!!over || action==="allin");
     if(!over) return;
     if(!hero?.folded && hero){
-      cue(rare?"rare":victory?(net>=50?"big":"win"):shared || net===0?"split":"loss");
+      cue(rare || tier===3?"rare":victory?(tier===2?"big":"win"):shared || net===0?"split":"loss");
     }
     if(game && results.length) foley("collect",pot(game),collectAt/1000);
     if(!room){
@@ -160,7 +162,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
       else if(reward) cue("reward",.74);
       lastBest.current=practice.best;
     }
-  },[actionKey,action,added,boardSize,hand,myTurn,options.haptics,over,victory,rare,net,shared,hero,practice,room,reward,game,level,raised,results.length,decisions,stageRef]);
+  },[actionKey,action,added,boardSize,hand,myTurn,options.haptics,over,victory,rare,net,shared,hero,practice,room,reward,game,level,raised,results.length,decisions,stageRef,event,heroId,tier]);
   useEffect(()=>{
     if(!over || room || mode!=="coach" || options.mix.mode==="off" || !options.sound || !decisions.length) return;
     const focus=trainingTip(readProfile().reviews);
@@ -193,7 +195,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
     {!over && raised && <div key={actionKey} aria-hidden className="felt-wave"/>}
     <div className="community">
       {game ? <>
-        {over && hero ? <div key={"result"+hand} role="status" aria-label={outcome+", изменение вашего стека "+net} className={"bank outcome "+(victory?"won":shared?"split":hero.folded || net===0?"neutral":"lost")+(rare?" premium":net>=50?" major":"")}>
+        {over && hero ? <div key={"result"+hand} role="status" aria-label={outcome+", изменение вашего стека "+net} className={"bank outcome "+(victory?"won":shared?"split":hero.folded || net===0?"neutral":"lost")+(rare || tier===3?" premium":tier===2?" major":"")}>
           {(victory || hero.folded) && <Crown/>}<span className="result-label">{outcome}</span>
           {!hero.folded && net!==0 && <><b aria-hidden style={{minWidth:(String(Math.abs(net)).length+1)+"ch"}}>{net>0?"+":"−"}<Counter key={String(animate)} amount={Math.abs(net)} paid={animate && net>0?net:0} delay={220}/></b><span className="chip"/></>}
         </div> : <div className="bank"><ChipStack amount={pot(game)}/>{t("Банк")} <b><Counter key={hand+":"+pot(game)+":"+animate} amount={pot(game)} paid={animate?added:0} delay={0}/></b>
@@ -211,7 +213,7 @@ export function PokerTable({automatic=false}:{automatic?:boolean}) {
       </> : <div className="text-center">{room?"Стол "+room.code:"Подключение…"}<br/><small>{room?.mySeatId?"Вы за столом":room?"Введите имя":""}</small></div>}
     </div>
     <TableSeats animate={animate} highlighted={highlighted} net={net} inspect={inspect} control={control}/>
-    {animate && over && victory && <i key={"prize"+hand} className={"pixel-fx "+(rare?"fx-royal":net>=50?"fx-payout major-payout":"fx-payout")} aria-hidden/>}
+    {animate && over && victory && <i key={"prize"+hand} className={"pixel-fx "+(rare || tier===3?"fx-royal":tier===2?"fx-payout major-payout":"fx-payout")} aria-hidden/>}
     {opponent && <Popup menu title={playerName(opponent,room)} close={()=>inspect("")}>
       {gamePlatform()!=="yandex" && telegramUsername && detail!==heroId && <a className="small-link" href={"https://t.me/"+telegramUsername} target="_blank" rel="noopener noreferrer">
         {en?"Open Telegram":"Открыть Telegram"} ↗

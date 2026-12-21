@@ -1,7 +1,7 @@
 "use client";
 import {gamePlatform} from "@/lib/platform";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {readProfile} from "@/lib/training";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {impact} from "@/components/platform";
 import {createPortal} from "react-dom";
 import {count,disableMetrics,track} from "@/lib/analytics";
@@ -13,6 +13,8 @@ import {changeLanguage,choices} from "@/lib/language";
 export const LivePanel=createContext<ReactNode>(null);
 
 const icons = {
+  exit:"M1 1h9v4H8V3H3v10h5v-2h2v4H1zM6 7h6V5h1v1h1v1h1v2h-1v1h-1v1h-1V9H6z",
+  smile:"M3 1h10v2h2v10h-2v2H3v-2H1V3h2zM3 3v10h10V3zM5 5h2v2H5zM9 5h2v2H9zM5 9h2v1h2V9h2v2H9v1H7v-1H5z",
   pause:"M3 2h4v12H3zM9 2h4v12H9z",
   arrow:"M4 2h3v2h2v2h2v1h2v2h-2v1H9v2H7v2H4v-3h2V9h2V7H6V5H4z",
   duel:"M1 1h4v2h2v2h2V3h2V1h4v4h-2v2h-2v2h2v2h2v2h-2v2h-2v-2H9v-2H7v2H5v2H3v-2H1v-2h2V9h2V7H3V5H1zM7 7v2h2V7z",
@@ -66,11 +68,9 @@ export function Arcade({children}:{children:ReactNode}) {
   useEffect(()=>{setScene(path==="/solo" || path.startsWith("/room/")?"practice":"menu");},[path]);
   useEffect(() => {
     function restore() {
-      const profile=readProfile();
-      document.documentElement.dataset.avatar=String(profile.avatar);
       try {
         const light=Number(localStorage.getItem("pixel-light"));
-        document.documentElement.dataset.light=String([1,2].includes(light) && profile.earned.length>=light?light:0);
+        document.documentElement.dataset.light=String([1,2].includes(light) && readProfile().earned.length>=light?light:0);
         const saved = JSON.parse(localStorage.getItem("pixel-settings") || "null");
         if (saved){
           const mix={...initialMix,mode:saved.voice===false?"off":initialMix.mode,...saved.mix};
@@ -99,7 +99,7 @@ export function Arcade({children}:{children:ReactNode}) {
       unlockAudio();
       if (!(event.target instanceof Element) || !event.target.closest("button:enabled,a,summary,input[type=range]")) return;
       if(document.documentElement.dataset.haptics==="on") impact(!!event.target.closest(".actions"));
-      if(event.target.closest(".setting,.actions,input,.portrait,.skins") || location.pathname==="/playground") return;
+      if(event.target.closest(".setting,.actions,input,.profile-id button,.skins") || location.pathname==="/playground") return;
       cue(event.target.closest("[aria-label='Закрыть'],.fold-trigger[aria-expanded=true]")?"close":
         event.target.closest("[aria-label='Настройки'],.fold-trigger,.menu-links button,.lobby-menu>button")?"open":"tap");
     }

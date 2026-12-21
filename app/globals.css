@@ -67,12 +67,10 @@ input:not([type=range]) { background:#11152d; border:2px solid #676491; padding:
 .badges .unlocked,.skins button[aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
 .skins button {font-size:clamp(11px,3vw,15px);border:2px solid transparent}
 .skins button:disabled {filter:none;opacity:.8}
-.skins.portraits {grid-template-columns:repeat(3,minmax(0,1fr))}
-[data-avatar="1"] .portrait {background-position:50% 0}
-[data-avatar="2"] .portrait {background-position:100% 0}
-[data-avatar="3"] .portrait {background-position:0 100%}
-[data-avatar="4"] .portrait {background-position:50% 100%}
-[data-avatar="5"] .portrait {background-position:100% 100%}
+.skins.portrait-options {display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.portrait-options button {min-width:54px;min-height:54px;display:grid;place-items:center}
+.portrait-options small {font-size:11px;padding:0 3px}
+#portraits:not([hidden]) {display:grid;gap:6px;text-align:center}
 .league summary {cursor:pointer}
 @media (max-height:740px) {
   .lobby .logo {width:min(72vw,51svh)}
@@ -142,6 +140,9 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
 .profile .duel-nav a,.league .small-link,.room-panel summary {min-height:44px;display:inline-flex;align-items:center}
 .popup.live-panel {position:fixed;inset:max(70px,env(safe-area-inset-top)) 0 auto;margin:0 auto;z-index:20;max-height:calc(100dvh - 260px - env(safe-area-inset-bottom));overscroll-behavior:contain}
 .live-panel .popup-body {padding:0 12px 12px;gap:10px}
+@media (max-width:760px) and (orientation:portrait) {
+  .popup:has(.exit-sheet,.exit-duel) {position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px));margin:auto;max-height:80dvh}
+}
 .live-panel header {position:sticky;top:0;background:#32345a;padding-block:6px;z-index:1}
 .live-panel h2 {font-size:18px;overflow-wrap:anywhere}
 .panel-clock {white-space:nowrap;flex:none;font-size:13px;font-variant-numeric:tabular-nums}

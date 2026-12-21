@@ -360,7 +360,8 @@ html[data-colors=on] .suit-c {color:#0a815b}
   .room-panel .inline-form {flex-wrap:wrap}
   .room-panel .inline-form input {flex-basis:100%}
   .room-panel .room-code {gap:2px}
-  .console.coached .coach {height:clamp(96px,calc(100dvh - 218px),130px);padding:3px;align-items:center}
+  .console.coached :is(.coach,.move-log) {height:clamp(96px,calc(100dvh - 218px),130px)}
+  .console.coached .coach {padding:3px;align-items:center}
   .coached .coach .switch {position:absolute;right:0;top:0;padding:2px;font-size:9px;min-height:32px}
   .coached .coach-copy strong {padding-right:40px;font-size:12px}
   .coach-copy {font-size:12px}

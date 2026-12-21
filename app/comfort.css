@@ -31,8 +31,7 @@ html[data-light="2"] .stage .cloth {filter:hue-rotate(115deg)}
 .game-shell .move-feed {height:44px}
 .game-shell .console .take-control {flex-direction:column;gap:1px;font-size:14px;line-height:1.1;position:relative;overflow:hidden}
 .take-control span {font-size:12px;text-transform:none}
-.take-control[data-delay]::after {content:"";position:absolute;bottom:1px;left:0;height:4px;width:100%;background:#21325b;transform-origin:left;animation:decision-time 2350ms linear forwards}
-.take-control[data-delay="next"]::after {animation-duration:2600ms}
+.take-control[data-delay]::after {content:"";position:absolute;bottom:1px;left:0;height:4px;width:100%;background:#21325b;transform-origin:left;animation:decision-time linear forwards;animation-duration:inherit}
 @keyframes decision-time {to{transform:scaleX(0)}}
 .game-shell .coach-voice {align-self:center}
 .game-shell .coach-copy {font-family:var(--copy);font-weight:500;line-height:1.16}
@@ -86,7 +85,7 @@ html[data-light="2"] .stage .cloth {filter:hue-rotate(115deg)}
   .game-shell .console.coached .actions:not(:has(.wager))>:last-child {grid-column:1/-1}
   .game-shell .console.coached .actions:not(:has(.wager))>:only-child {grid-row:1/-1}
   .game-shell .console.coached .actions.choosing>.key {font-size:12px}
-  .game-shell .console.coached .coach {height:clamp(128px,calc(100dvh - 180px),148px)}
+  .game-shell .console.coached :is(.coach,.move-log) {height:clamp(128px,calc(100dvh - 180px),148px)}
   .game-shell .coach-copy small {font-size:11px}
   .game-shell:has(.move-feed) .stage .seat0 {top:77%}
   .game-shell .coach-copy .intro-tip {display:none}

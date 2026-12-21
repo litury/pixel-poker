@@ -2,7 +2,8 @@
 import Link from "next/link";
 import {MenuDock} from "@/components/MenuDock";
 import {useState} from "react";
-import {Avatar} from "@/components/cards";
+import {SeatAvatar} from "@/components/table";
+import {MyAvatar} from "@/components/platform/MyAvatar";
 import {Icon,Popup,RankBadge} from "@/components/arcade";
 import {Counter} from "@/components/arcade/Counter";
 import {ConnectionIssue} from "@/components/roomSocket";
@@ -56,9 +57,10 @@ export function DuelResultScreen({view,send,online,error,change,dismiss}:Props){
           <p>{reason}</p>
         </div>
         <div className="result-seats">
-          <span><Avatar slot={me.avatar??0}/>{t("Вы")}</span>
+          <span><MyAvatar/>{t("Вы")}</span>
           <strong>{result.stacks?result.stacks.join(" : "):"VS"}</strong>
-          <button disabled={!opponent} onClick={()=>select(opponent)}><span>{result.opponent}</span><Avatar slot={opponent?.avatar??0}/></button>
+          <button disabled={!opponent} onClick={()=>select(opponent)}><span>{result.opponent}</span>
+            <SeatAvatar mine={false} crew={false} profile={view.rivalPortrait} slot={view.rivalPortrait?.avatar??opponent?.avatar??0}/></button>
         </div>
         <div className="result-rating">
           <div><span className="division"><RankBadge rating={me.rating}/>{promoted?"Новая лига: ":""}{t(division(me.rating))}</span>{me.place && <span>№ {me.place}</span>}</div>

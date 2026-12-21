@@ -11,6 +11,7 @@ import {actionMenu} from "@/lib/poker/spot";
 import {useGame} from "@/store/game";
 import {SERIES_LENGTH} from "@/lib/training";
 import {ChipStack} from "./ChipStack";
+import {autoDelay} from "../useAutoPlay";
 
 export function actionTitle(label:string) {
   return label.replace(/fold/i,"Сброс").replace(/check/i,"Чек").replace(/call/i,"Колл").replace(/raise to/i,"Рейз до").replace(/bet/i,"Ставка").replace(/all-in/i,"Олл-ин");
@@ -28,8 +29,8 @@ export function Countdown({deadline}:{deadline:number}) {
   return <b role="timer" className={seconds!=null && seconds<=8?"urgent":"text-brass"}> {seconds??"…"} с</b>;
 }
 
-function TakeOver({action,stop,delay}:{action:string;stop:()=>void;delay?:string}){
-  return <button className="key mint next-hand take-control" data-delay={delay} onClick={stop}>
+function TakeOver({action,stop,delay}:{action:string;stop:()=>void;delay?:keyof typeof autoDelay}){
+  return <button className="key mint next-hand take-control" data-delay={delay} style={{animationDuration:delay?autoDelay[delay]+"ms":undefined}} onClick={stop}>
     <span>{action}</span>Взять управление
   </button>;
 }
@@ -99,7 +100,7 @@ function Preselect({mine,check}:{mine:boolean;check:boolean}){
 }
 
 function Decision({game}:{game:GameState}) {
-  const {foldLeft}=useContext(TableOptions);
+  const {foldLeft,fastFold}=useContext(TableOptions);
   const {t}=useText();
   const [humanAct,room,advice,mode,coachOn]=useGame(useShallow(state=>[
     state.humanAct,state.room,state.advice,state.mode,state.coachOn,
@@ -188,7 +189,11 @@ function Decision({game}:{game:GameState}) {
       </button>
     </div>
   </>;
-  const fold=<button className="key red" disabled={!legal.canFold} onClick={()=>humanAct({type:"fold"},"fold")}>{t("Сброс")}</button>;
+  const quick=fastFold && !room;
+  const fold=<button className="key red" disabled={!legal.canFold} aria-label={quick?t("Быстрый сброс"):undefined}
+    onClick={()=>quick?useGame.getState().fastFold(game):humanAct({type:"fold"},"fold")}>
+    {t("Сброс")}{quick && <span aria-hidden>»</span>}
+  </button>;
   const increase=<button ref={raiseButton} className="key gold" disabled={!legal.canRaise} onClick={beginRaise}>{legal.isBet?t("Ставка"):t("Рейз")}</button>;
   return <>
     {foldLeft?fold:increase}

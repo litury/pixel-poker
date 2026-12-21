@@ -55,8 +55,8 @@
 .table-emote::before {content:"";position:absolute;bottom:60%;left:0;width:38px;aspect-ratio:1;image-rendering:pixelated;background:url(/pixel/reaction.webp) 0 0/800% 100%;animation:emote-strip .78s steps(8) both}
 @keyframes emote-strip {to{background-position-x:114.285714%;opacity:0}}
 @keyframes emote-pop {from{scale:.5;opacity:0}15%,80%{scale:1;opacity:1}to{translate:0 -8px;opacity:0}}
-.emote-keys {display:flex;gap:3px}
-.emote-keys button {border-radius:4px;padding:6px;background:#201e42;color:var(--gold);font-size:12px}
+.emote-keys {gap:4px}
+.emote-keys button {flex:1;min-width:44px;height:44px;border-radius:6px;padding:2px;background:#201e42;color:var(--gold);font-size:12px}
 @media (max-height:560px) and (orientation:landscape) {
   .coached .coach .coach-voice {position:absolute;bottom:0;right:4px;min-height:22px;z-index:1}
   .coach-voice .pixel-icon {position:static}

@@ -5,6 +5,7 @@ import {useState,useSyncExternalStore} from "react";
 import {ConnectionIssue} from "@/components/roomSocket";
 import {playerToken,saveName,savedName} from "@/lib/room/identity";
 import {division,levels,rankProgress,ROUNDS} from "@/lib/room/league";
+import {DUEL_SECONDS} from "@/lib/room/protocol";
 import {Leaderboard} from "./Leaderboard";
 import {Players} from "./Players";
 import {DuelResultScreen} from "./DuelResultScreen";
@@ -16,6 +17,7 @@ import {useLocationHash} from "@/components/useLocationHash";
 
 import {useLeague} from "./useLeague";
 import {TableIdentity} from "@/components/platform/TableIdentity";
+import {MyAvatar} from "@/components/platform/MyAvatar";
 
 const subscribe=()=>()=>{};
 
@@ -23,7 +25,7 @@ export default function LeaguePage({ranking=false}:{ranking?:boolean}) {
   const token=useSyncExternalStore(subscribe,playerToken,()=>null);
   if(!token) return <MenuLoading label={ranking?"Рейтинг":"Лига"}/>;
   const screen=<League token={token} ranking={ranking}/>;
-  return ranking?screen:<TableIdentity>{screen}</TableIdentity>;
+  return <TableIdentity>{screen}</TableIdentity>;
 }
 
 function League({token,ranking}:{token:string;ranking:boolean}) {
@@ -60,9 +62,10 @@ function League({token,ranking}:{token:string;ranking:boolean}) {
         {status}
         <button className="square" aria-label={rulesTitle} aria-haspopup="dialog" onClick={()=>setRules(true)}><Icon name="info"/></button>
       </div>:<div className="duel-heading"><h1>{t("Рейтинговая дуэль")}</h1>
-        <div className="duel-rules"><span><Icon name="cards"/>{ROUNDS} {t("раздач")}</span><span><Icon name="clock"/>{t("30 с на ход")}</span><span><Icon name="duel"/>{t("1 на 1")}</span></div></div>}
+        <div className="duel-rules"><span><Icon name="cards"/>{ROUNDS} {t("раздач")}</span><span><Icon name="clock"/>{DUEL_SECONDS}{en?"s per turn":" с на ход"}</span><span><Icon name="duel"/>{t("1 на 1")}</span></div></div>}
       {!ranking && <p className="note">{en?"Autoplay counts toward Elo":"Автоход тоже влияет на Elo"}</p>}
       <div className="rank-overview" aria-label={t("Ваш рейтинг")} role="group">
+        <MyAvatar/>
         <span className="division"><RankBadge rating={me?.rating??1000}/>{t(division(me?.rating??1000))}</span>
         <strong>{me?.rating??1000} Elo</strong>
         {me?.place && <span>№ {me.place}</span>}
@@ -89,7 +92,7 @@ function League({token,ranking}:{token:string;ranking:boolean}) {
       {!ranking && !view?.waiting && <Link className="small-link desktop-return" href="/ranking"><Icon name="trophy"/>{t("Таблица лидеров")}</Link>}
       {!ranking && <Disclosure label="Как выиграть дуэль?" icon="info">
         <p>На старте у каждого 200 фишек. Заберите все фишки соперника или наберите больше к концу шестой раздачи. При равном счёте будет ничья.</p>
-        <p><b>На ход 30 секунд.</b> Если время вышло или вы сдались, вы проиграли дуэль.</p>
+        <p>{en?"First timeout: auto-check or fold. Two missed turns in a row or surrender lose the duel.":"Первый пропуск: авточек или пас. Два пропуска подряд или сдача означают поражение."}</p>
         <p>Пропала связь? Вернитесь за 45 секунд.</p>
       </Disclosure>}
       {ranking && <>
