@@ -14,6 +14,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("таймер делает бесплатный чек один раз и игнорирует паузу и старый ход",()=>{
+  const initial=useGame.getState();
+  const seats=initial.seats.map(seat=>({...seat,stack:200}));
+  let game=newHand(seats,4,{handNumber:7});
+  for(let turn=0;turn<5;turn++) game=applyAction(game,{type:"call"});
+  const step=game.history.length;
+  expect(game.players[game.toAct].id).toBe(initial.heroId);
+  try{
+    useGame.setState({game,manualPause:true,botDelayMs:0});
+    initial.expireTurn(7,step);
+    useGame.setState({manualPause:false});
+    initial.expireTurn(6,step);
+    initial.expireTurn(7,step-1);
+    expect(useGame.getState().game).toBe(game);
+    initial.expireTurn(7,step);
+    initial.expireTurn(7,step);
+    const next=useGame.getState().game!;
+    expect(next.history).toHaveLength(step+1);
+    expect(next.history.at(-1)).toMatchObject({type:"check",timedOut:true,added:0});
+    expect(next.street).toBe("flop");
+  }finally{useGame.setState(initial);}
+});
+
+it.each([0,9])("быстрый сброс учитывает раздачу один раз после %i рук",hands=>{
+  const initial=useGame.getState();
+  const seats=initial.seats.map(seat=>({...seat,stack:200}));
+  const game=newHand(seats,3,{handNumber:hands+1});
+  vi.stubGlobal("localStorage",{getItem:()=>null,setItem:vi.fn()});
+  try{
+    useGame.setState({game,button:3,handNumber:hands+1,botDelayMs:0,practice:{...emptyPractice,hands}});
+    initial.fastFold(game);
+    initial.fastFold(game);
+    const result=useGame.getState();
+    expect(result.history).toHaveLength(1);
+    expect(result.practice.hands).toBe(hands+1);
+    expect(result.game?.handOver).toBe(hands===9);
+    expect(result.handNumber).toBe(hands===9?10:2);
+  }finally{useGame.setState(initial);}
+});
+
 it("после пропуска десятой раздачи показывает итог до начала новой серии",()=>{
   const entries=new Map<string,string>();
   vi.stubGlobal("localStorage",{

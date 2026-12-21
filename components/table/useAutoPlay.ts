@@ -2,8 +2,7 @@ import {useState,useEffect} from "react";
 import {useShallow} from "zustand/react/shallow";
 import {useGame} from "@/store/game";
 
-const NEXT_HAND_MS=2600;
-const DECISION_MS=2350;
+export const autoDelay={next:2100,decision:1800};
 const BOT_MS=700;
 
 export function useAutoPlay(connected:boolean,blocked:boolean){
@@ -57,7 +56,7 @@ export function useAutoPlay(connected:boolean,blocked:boolean){
         if(best) state.humanAct(best.action,best.id,true);
         else {changeAuto(false);if(!solo) setAutoPlay(false);}
       }
-    },over?NEXT_HAND_MS:mine?DECISION_MS:BOT_MS);
+    },over?autoDelay.next:mine?autoDelay.decision:BOT_MS);
     return ()=>clearTimeout(timer);
   },[enabled,suspended,manualPause,blocked,hand,step,over,kind,mine,advice,botDelayMs,heroId,setAutoPlay]);
   return {enabled,setAuto};

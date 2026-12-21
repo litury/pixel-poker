@@ -18,6 +18,7 @@ export interface Player {
 }
 
 export interface ActionEvent {
+  timedOut?:boolean;
   street: Street;
   playerId: string;
   type: ActionType | "sb" | "bb";

@@ -1,6 +1,6 @@
 import type {GameState} from "../../../lib/game";
 import {progressEnabled} from "../progression";
-import {redactGame,type RoomSeat,type RoomView} from "../../../lib/room/protocol";
+import {PRIVATE_SECONDS,TURN_SECONDS,redactGame,type RoomSeat,type RoomView} from "../../../lib/room/protocol";
 
 export interface SeatRecord extends RoomSeat {
   session?:RoomView["session"];
@@ -55,6 +55,7 @@ export function roomView(room:RoomData, name:string, quick:boolean, seatId: stri
     mySeatId: seatId,
     game: room.game ? redactGame(room.game, seatId) : null,
     turnDeadline: room.turnDeadline,
+    turnSeconds:quick?TURN_SECONDS:PRIVATE_SECONDS,
     nextHandAt: room.nextHandAt,
     serverNow: Date.now(),
   };

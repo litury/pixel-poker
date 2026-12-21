@@ -3,8 +3,8 @@ import { create } from "zustand";
 import {coachStatus} from "@/lib/coach/status";
 import {beginTraining,campaignMove,count,firstAction,track} from "@/lib/analytics";
 import {archiveHand,type HandRecord} from "@/lib/training/archive";
-import { emptyPractice, readPractice, readProfile, recordTrainingHand, SERIES_LENGTH, type Practice } from "@/lib/training";
-import { applyAction, GameState, newHand, PlayerAction, positionName, pot, payout } from "@/lib/game";
+import { emptyPractice, readPractice, recordTrainingHand, SERIES_LENGTH, type Practice } from "@/lib/training";
+import { applyAction, applyTimeout, GameState, legalActions, newHand, PlayerAction, positionName, pot, payout } from "@/lib/game";
 import { botDecision, Personality, PROFILES, rivals } from "@/lib/game/bots";
 import { shuffle } from "@/lib/poker/cards";
 import {buildReplay,updateStats} from "./handSummary";
@@ -69,7 +69,6 @@ export interface DecisionRecord {
 
 interface Store {
   practice: Practice;
-  avatar:number;
   reward:string;
   seats: Seat[];
   game: GameState | null;
@@ -103,6 +102,8 @@ interface Store {
   checkJevAsync(): Promise<void>;
   startHand(): void;
   skipFoldedHand(): void;
+  fastFold(game:GameState):void;
+  expireTurn(hand:number,step:number):void;
   skipped?:{hand:number;summary:string};
   humanAct(action: PlayerAction, optionId?: ActionId, automatic?:boolean): void;
   setMode(m: "coach" | "quiz"): void;
@@ -285,7 +286,8 @@ export const useGame = create<Store>((set, get) => {
     const record = { hand: game.handNumber, decisions: get().decisions, net: hero.stack - heroStackAtStart,replay };
     if (get().kind === "solo") {
       const category = game.street === "showdown" && !hero.folded ? evaluate([...hero.hole, ...game.board]) >> 20 : -1;
-      set(recordTrainingHand(get().practice, { ...record, category }));
+      if(game.history.some(event=>event.timedOut)) set({reward:""});
+      else set(recordTrainingHand(get().practice, { ...record, category }));
       track("hand_end");
       if(record.net>0) count("solo_win");
     }
@@ -295,7 +297,6 @@ export const useGame = create<Store>((set, get) => {
 
   return {
     practice:emptyPractice,
-    avatar:0,
     reward:"",
     seats: makeSeats(),
     game: null,
@@ -346,7 +347,7 @@ export const useGame = create<Store>((set, get) => {
         const delay=Number(localStorage.getItem("pixel-tempo")??440);
         if([0,440,900,1550].includes(delay)) set({botDelayMs:delay});
       }catch{}
-      set({practice:readPractice(),avatar:readProfile().avatar});
+      set({practice:readPractice()});
       if (get().kind === "room") {
         // Coming back from a room: reset to a fresh solo table
         sendToRoom = null;
@@ -387,6 +388,16 @@ export const useGame = create<Store>((set, get) => {
       tick();
     },
 
+    fastFold(game){
+      const state=get();
+      if(state.kind!=="solo" || state.game!==game || game.handOver || paused || state.manualPause ||
+        game.players[game.toAct]?.id!==HERO_ID || !legalActions(game).canFold) return;
+      state.humanAct({type:"fold"},"fold");
+      if(get().game?.handOver){
+        if(get().practice.hands!==SERIES_LENGTH) get().startHand();
+      }else get().skipFoldedHand();
+    },
+
     skipFoldedHand() {
       const {game,kind,seats}=get();
       if(kind!=="solo" || !game || game.handOver || !game.players.find(player=>player.id===HERO_ID)?.folded) return;
@@ -407,6 +418,16 @@ export const useGame = create<Store>((set, get) => {
         set({skipped:{hand:next.handNumber+1,summary:"№"+next.handNumber+" · "+summary+" "+pot(next)}});
         get().startHand();
       }
+    },
+
+    expireTurn(hand,step){
+      const {kind,game,manualPause,heroId}=get();
+      if(kind!=="solo" || manualPause || paused || !game || game.handOver ||
+        game.handNumber!==hand || game.history.length!==step || game.players[game.toAct]?.id!==heroId) return;
+      cancelCalculation();
+      adviceFor="";
+      set({game:applyTimeout(game),advice:null});
+      tick();
     },
 
     humanAct(action, optionId, automatic=false) {
