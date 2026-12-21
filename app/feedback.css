@@ -107,6 +107,26 @@
 .felt-wave {position:absolute;inset:17% 12%;border-radius:50%;border:3px solid #9dffdc80;opacity:0;pointer-events:none;animation:felt-pulse .33s ease-out}
 .tension .felt-wave {border-color:#ffb668;animation-duration:.52s}
 .tension .cloth {box-shadow:inset 0 0 35px #061426,inset 0 0 0 3px #ffae67}
+.game-shell:has(.stage.tension) .lake-life {background:#0d0a2180}
+.game-shell:has(.stage.tension) .lake-life>* {opacity:.35}
+.cloth::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse,transparent 30%,#100c2b9e);opacity:0;transition:opacity .28s}
+.tension .cloth::after {opacity:1}
+.stage .chip.flying.cascade {filter:drop-shadow(0 2px #351935) drop-shadow(0 0 3px #ffc55a)}
+.stage .board .pc:nth-child(5) {animation:river-reveal .38s steps(9,end) backwards}
+.stage .board .pc:nth-child(5)::after {--wait:.28s}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .stage .board .pc:nth-child(5)::before {
+    content:"";position:absolute;inset:0;z-index:2;background:#27203e url(/pixel/back.webp) center/100% 100%;image-rendering:pixelated;
+    animation:river-back .38s step-end both;animation-delay:inherit
+  }
+}
+@keyframes river-back {0%{visibility:visible}45%,100%{visibility:hidden}}
+@keyframes river-reveal {
+  0% {transform:translateY(-13%) rotate(-5deg) scale(.93)}
+  45% {transform:perspective(320px) rotateY(90deg) translateY(-7%)}
+  75% {transform:perspective(320px) rotateY(-12deg) translateY(-3%)}
+  100% {transform:none}
+}
 .stage .committed-all .move {background:#792d47;color:#fff4c9}
 .committed-all .seat-tag {border-color:#ffae67}
 @keyframes felt-pulse {from{opacity:.7;scale:.43}to{opacity:0;scale:1}}

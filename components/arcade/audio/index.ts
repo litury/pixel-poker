@@ -9,6 +9,7 @@ const motifs={
   allIn:[147,110,73],raise:[165,220],river:[523,392],
   tap:[247],open:[392,523],close:[523,392],on:[659,880],off:[523,349],avatar:[523,784,988],
   turn:[659,988],warning:[880,660,880],match:[392,523,784,1047],
+  timeout:[294,147],
   win:[523,659,784,1047],big:[392,523,659,784,1047,1319],rare:[523,784,1047,1319,1568,2093],
   loss:[330,247],split:[392,523],reward:[988,1319,1568],record:[659,784,1047,1319,1568],
   duelWin:[392,523,659,784,659,1047,1319],promotion:[523,659,784,988,1047,1319,1568,2093],
@@ -183,7 +184,7 @@ export function accent(level:number){
   if(level>=7) tone(pitch*2,.43,.32,.035);
 }
 
-export function foley(kind:"deal"|"flip"|"fold"|"check"|"chips"|"collect",amount=1,delay=0){
+export function foley(kind:"deal"|"flip"|"fold"|"check"|"chips"|"collect"|"fuse",amount=1,delay=0){
   const audio=activeMixer();
   if(!audio) return;
   const {context,effects,noise}=audio;
@@ -221,9 +222,10 @@ export function foley(kind:"deal"|"flip"|"fold"|"check"|"chips"|"collect",amount
     for(const time of [0,.088]) tone(250+Math.random()*22,time,.085,.14,.48);
     return;
   }
+  const fuse=kind==="fuse";
   const count=kind==="deal"?6:kind==="flip"?amount:1;
   for(let index=0;index<count;index++){
-    if(sample(kind==="flip"?"cardPlace1":"cardSlide1",index*.055,kind==="deal"?.13:.36,kind==="fold"?.93:1.26)) continue;
+    if(!fuse && sample(kind==="flip"?"cardPlace1":"cardSlide1",index*.055,kind==="deal"?.13:.36,kind==="fold"?.93:1.26)) continue;
     const start=context.currentTime+index*.055;
     const length=kind==="fold"?.2:.095;
     const source=context.createBufferSource();
@@ -234,11 +236,12 @@ export function foley(kind:"deal"|"flip"|"fold"|"check"|"chips"|"collect",amount
     filter.frequency.exponentialRampToValueAtTime(kind==="flip"?1300:540,start+length);
     const gain=context.createGain();
     gain.gain.setValueAtTime(0,start);
-    gain.gain.linearRampToValueAtTime(kind==="deal"?.11:.19,start+.018);
+    gain.gain.linearRampToValueAtTime(fuse?.042:kind==="deal"?.11:.19,start+.018);
     gain.gain.exponentialRampToValueAtTime(.0001,start+length);
     source.connect(filter).connect(gain).connect(effects);
     source.start(start,Math.random()*.025,length);
-    tone(340+Math.random()*90,index*.055+.048,.055,.047,.52);
+    if(fuse) tone(1150,0,.043,.027,.58);
+    else tone(340+Math.random()*90,index*.055+.048,.055,.047,.52);
   }
 }
 

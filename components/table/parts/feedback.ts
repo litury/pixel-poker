@@ -36,3 +36,9 @@ export function improvement(hole:number[],board:number[]){
 
 export const collectAt=350;
 export const cashAt=650;
+
+export function payoutTier(net:number,blind:number){
+  if(net<=0) return 0;
+  if(net>=blind*75) return 3;
+  return net>=blind*25?2:1;
+}

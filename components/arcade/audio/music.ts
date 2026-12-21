@@ -62,13 +62,14 @@ export function score(context:AudioContext,output:GainNode){
       const pulse=step%8;
       if(tension){
         key(bar[0]+12,next,.23,pulse%2?.037:.065,true);
+        key(bar[0]+19,next+.11,.12,.026,true);
         if(pulse%2) rhythm(next,.032);
       }
-      if(pulse===0 || pulse===5){
+      if(!tension && (pulse===0 || pulse===5)){
         bar.slice(1,5).forEach((note,index)=>key(note,next+index*.014,pulse?1.12:2.6,pulse?.022:.039));
       }
       if(pulse===0 || pulse===4) key(bar[0]+(pulse?7:0),next,1.42,.09,true);
-      if(scene!=="practice" && [2,3,7].includes(pulse) && (step%16<8 || pulse===3)){
+      if(!tension && scene!=="practice" && [2,3,7].includes(pulse) && (step%16<8 || pulse===3)){
         key(bar[pulse===2?5:pulse===3?6:7],next,1.35,.043);
       }
       if(scene!=="practice" && pulse%2===0) rhythm(next,pulse%4===2?.042:.017);

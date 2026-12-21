@@ -1,11 +1,13 @@
 import {useEffect,useLayoutEffect,useRef,type RefObject} from "react";
 import type {GameState} from "@/lib/game";
-import {cashAt,collectAt} from "./feedback";
+import {cashAt,collectAt,payoutTier} from "./feedback";
 
 export function useTableMotion(game:GameState|null,animate:boolean,lastBoard:RefObject<number>){
   const stageRef=useRef<HTMLElement>(null);
   const hand=game?.handNumber;
   const over=game?.handOver;
+  const blind=game?.bb??2;
+  const showdown=game?.street==="showdown";
   const event=game?.history.at(-1);
   const actionKey=hand+":"+game?.history.length;
   const actorId=event?.playerId;
@@ -60,6 +62,16 @@ export function useTableMotion(game:GameState|null,animate:boolean,lastBoard:Ref
       backs.forEach(back=>back.remove());
     };
   },[animate,hand,lastBoard]);
+  useLayoutEffect(()=>{
+    if(!animate || !showdown || !stageRef.current) return;
+    const cards=Array.from(stageRef.current.querySelectorAll<HTMLElement>(".board .shine,.pocket .shine"));
+    const sweep=cards.map((card,index)=>card.animate([
+      {filter:"brightness(1)",scale:1},
+      {filter:"brightness(1.14)",scale:1.06,boxShadow:"0 0 0 3px #fff5bc,0 0 18px #ffa72b"},
+      {filter:"brightness(1)",scale:1},
+    ],{delay:540+index*72,duration:260,easing:"ease-out"}));
+    return ()=>sweep.forEach(frame=>frame.cancel());
+  },[animate,showdown,hand]);
   useEffect(()=>{
     if(!animate || !stageRef.current || (!added && !over)) return;
     const stageNode=stageRef.current;
@@ -79,20 +91,22 @@ export function useTableMotion(game:GameState|null,animate:boolean,lastBoard:Ref
       const offsetY=source.top+source.height/2-centerY;
       const side=offsetX<0?-1:1;
       const launch=over?side*Math.min(boundary.width*.36,bank.offsetWidth/2+22):0;
-      const major=over && amount>=50;
-      const total=major?10:Math.min(over?7:5,1+Math.floor(Math.log2(amount)));
+      const tier=over?payoutTier(Number(seat.dataset.net),blind):0;
+      const total=tier===3?15:tier===2?10:Math.min(over?6:5,1+Math.floor(Math.log2(amount)));
       for(let index=0;index<total;index++){
         const chip=document.createElement("span");
-        chip.className="chip flying";
+        chip.className="chip flying"+(tier>=2?" cascade":"");
         chip.style.left=centerX-boundary.left-11+"px";
         chip.style.top=centerY-boundary.top-11+"px";
         stageNode.appendChild(chip);
         chips.push(chip);
+        const wave=tier>=2?Math.floor(index/5):0;
+        const spread=tier>=2?(index%5-2)*(9+wave*4):Math.sin(index*2)*9;
         const trail=chip.animate([
           {transform:"translate("+offsetX+"px,"+offsetY+"px) scale(.7)",opacity:0},
-          {transform:"translate("+((over && Math.abs(offsetX)<15?launch:offsetX*.54)+Math.sin(index*2)*(major?24:9))+"px,"+(offsetY*.54-25-index*3)+"px) rotate(120deg) scale(1.1)",opacity:1},
+          {transform:"translate("+((over && Math.abs(offsetX)<15?launch:offsetX*.54)+spread)+"px,"+(offsetY*.54-25-index*3)+"px) rotate(120deg) scale(1.1)",opacity:1},
           {transform:"translate("+launch+"px,0) rotate(240deg)",opacity:.95}
-        ],{duration:over?cashAt-collectAt:225,delay:over?collectAt+index*26:index*17,direction:over?"reverse":"normal",easing:"ease-in-out"});
+        ],{duration:over?cashAt-collectAt+wave*35:225,delay:over?collectAt+index*26+wave*50:index*17,direction:over?"reverse":"normal",easing:"ease-in-out"});
         flights.push(trail);
         trail.onfinish=()=>chip.remove();
       }
@@ -102,6 +116,6 @@ export function useTableMotion(game:GameState|null,animate:boolean,lastBoard:Ref
       flights.forEach(flight=>flight.cancel());
       chips.forEach(chip=>chip.remove());
     };
-  },[actionKey,actorId,added,animate,over]);
+  },[actionKey,actorId,added,animate,over,blind]);
   return stageRef;
 }

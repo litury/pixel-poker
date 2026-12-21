@@ -1,14 +1,38 @@
-.turn-meter {position:absolute;inset:auto 5px 0;height:4px;background:#0b0c21;color:var(--gold);pointer-events:none;z-index:2}
-.turn-meter.soon {color:#ffad43}
-.turn-meter.last {color:#ff826e}
-.turn-meter i {display:block;position:relative;height:100%;background:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 8px);transition:width .15s linear}
-.turn-meter i:not([hidden])::after {content:"";position:absolute;right:-5px;bottom:-3px;width:11px;height:11px;background:url(/pixel/ember.webp) center/contain;image-rendering:pixelated;animation:tick-flare .65s steps(3) infinite alternate}
-.turn-meter b {position:absolute;left:calc(100% + 13px);bottom:-3px;background:#191932;color:inherit;font:11px/1 "Russo One";padding:2px 4px;border:1px solid currentColor;border-radius:4px;white-space:nowrap}
-@keyframes tick-flare {to{scale:.68;opacity:.72}}
+.seat.turn .move:has(.turn-meter) {position:relative;display:flex;align-items:center;justify-content:center;min-width:88px;padding-inline:4px;white-space:nowrap}
+.turn-meter {display:inline-flex;align-items:center;pointer-events:none;--rope:#ffd575}
+.turn-meter.soon {--rope:#ff992f}
+.turn-meter.last {--rope:#ff5740}
+.turn-meter b {font-weight:400;background:#211a30;color:var(--rope);margin-left:4px;min-width:3em;font-size:12px;line-height:1.28;border-radius:3px;font-variant-numeric:tabular-nums}
+.turn-meter .cord {position:absolute;left:calc(50% + 9px);transform:translateX(-50%);bottom:calc(100% + 1px);width:clamp(48px,calc(26vw - 38px),76px);height:5px;border-block:1px solid #2a1c29;background:repeating-linear-gradient(120deg,#453445 0 3px,#241b2b 3px 5px);box-shadow:0 1px #130e24}
+@media (min-width:901px) and (min-height:760px) {
+  .turn-meter .cord {width:102px}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .turn-meter .cord {width:43px}
+  .turn-meter b {font-size:10px}
+}
+.cord i {display:block;position:relative;height:100%;background:repeating-linear-gradient(120deg,#fff3 0 1px,transparent 1px 3px,#45120088 3px 5px),var(--rope)}
+.cord i::after {content:"";position:absolute;right:-7px;bottom:-2px;width:14px;height:14px;background:url(/pixel/fuse.svg) 0 0/800% 100% no-repeat;image-rendering:pixelated;filter:drop-shadow(0 0 2px #f46923)}
+.spent .cord i::after {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .cord i {transition:width .15s linear}
+  html:not([data-motion=off]) .turn-meter:not(.paused) .cord i::after {animation:fuse-burn .72s steps(8) infinite}
+  html:not([data-motion=off]) .turn-meter.last .cord i::after {animation-duration:.42s}
+  html:not([data-motion=off]) .spent .cord::after {content:"";position:absolute;left:0;bottom:2px;width:3px;height:3px;background:#d7c9cd;box-shadow:3px -3px #a897b5;animation:fuse-out .55s steps(5) forwards}
+}
+@keyframes fuse-burn {to {background-position:calc(800% / 7) 0}}
+@keyframes fuse-out {to {transform:translate(-3px,-10px);opacity:0}}
+.stage .expired-move {display:grid;position:relative;background:#311c2c;color:#ffca91;box-shadow:0 1px #e77652;white-space:nowrap;place-items:center}
+.expired-move>* {grid-area:1/1;font-weight:400}
+.expired-move>span {visibility:hidden;font-size:11px}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .expired-move>span {visibility:visible;animation:timeout-label .65s step-end forwards}
+  html:not([data-motion=off]) .expired-move>b {animation:timeout-label .65s step-start reverse both}
+  html:not([data-motion=off]) .expired-move::before {content:"";position:absolute;left:15%;bottom:100%;width:4px;height:4px;background:#ffe5a0;box-shadow:5px -4px #ff8e4e,-4px -6px #ffda75;animation:fuse-out .5s steps(6) forwards}
+}
+@keyframes timeout-label {to {visibility:hidden}}
 .ai-mark {width:18px;height:18px;color:var(--aqua);filter:drop-shadow(0 2px #0f1028)}
 .seat-tag .ai-mark {position:absolute;left:-4px;bottom:-4px;width:clamp(14px,2.1dvh,20px);height:auto}
-.seat-tag:has(.ai-mark) .turn-meter {left:clamp(21px,calc(2.1dvh + 7px),27px)}
-:is(.seat4,.seat5) .turn-meter b {left:auto;right:calc(100% + 36px)}
 .seat.mine .seat-tag>.dealer {top:2px;right:1px;transform:translate(48%,0)}
 .ai-mark.ai-bot {color:#c4a4ff}
 .ai-mark.ai-auto {color:var(--gold)}

@@ -1,6 +1,12 @@
 import {expect,it} from "vitest";
 import {cards} from "@/lib/poker/cards";
-import {combinationOf,improvement} from "./feedback";
+import {combinationOf,improvement,payoutTier} from "./feedback";
+
+it("scales chip cascades by net winnings in big blinds",()=>{
+  expect([-1,0,1,49,50,149,150].map(net=>payoutTier(net,2))).toEqual([0,0,1,1,2,2,3]);
+  expect(payoutTier(100,5)).toBe(1);
+  expect(payoutTier(375,5)).toBe(3);
+});
 
 it("marks made cards without kickers",()=>{
   expect(combinationOf(cards("As 3c 3d 8h Kc")).marked).toEqual(cards("3c 3d"));

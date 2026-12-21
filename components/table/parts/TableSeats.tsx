@@ -7,7 +7,7 @@ import {Counter} from "@/components/arcade/Counter";
 import {SeatAvatar} from "./SeatAvatar";
 import {ChipStack} from "./ChipStack";
 import {cashAt} from "./feedback";
-import {TableOptions,TurnMeter} from "./TableTools";
+import {describeMove,TableOptions,TurnMeter} from "./TableTools";
 import {rivals} from "@/lib/game/crew";
 import {payout} from "@/lib/game";
 
@@ -47,8 +47,8 @@ type SeatProps={
 export function TableSeats({animate,highlighted,net,inspect,control}:SeatProps){
   const {t,en,playerName}=useText();
   const {timer,blinds}=useContext(TableOptions);
-  const [manualPause,suspended,game,room,heroId,seats,avatar]=useGame(useShallow(state=>[
-    state.manualPause,state.suspended,state.game,state.room,state.heroId,state.seats,state.avatar
+  const [manualPause,suspended,game,room,heroId,seats]=useGame(useShallow(state=>[
+    state.manualPause,state.suspended,state.game,state.room,state.heroId,state.seats
   ] as const));
   const hand=game?.handNumber;
   const stage=game?.street;
@@ -66,14 +66,16 @@ export function TableSeats({animate,highlighted,net,inspect,control}:SeatProps){
     const index = room ? game?.players.findIndex(player=>player.id===seat?.seatId)??-1 : slot;
     const player = game?.players[index];
     const personality=room?seat?.personality:seats[index]?.personality;
-    const portrait=personality?rivals[personality].portrait:room?seat?.profile?.avatar??slot:avatar;
-    const face=<SeatAvatar key={seat?.seatId??"avatar-"+hand} slot={portrait} crew={!!personality} profile={seat?.profile}/>;
-    const mine = player?.id===heroId;
+    const portrait=personality?rivals[personality].portrait:seat?.profile?.avatar??slot;
+    const mine = room ? !!seat && seat.seatId===room.mySeatId : player?.id===heroId;
+    const face=<SeatAvatar key={seat?.seatId??slot} mine={mine} slot={portrait} crew={!!personality} profile={seat?.profile}/>;
     const mode=player && control(player.id,player.isHuman);
     const active = player && !over && game?.toAct===index;
     const visible = mine || (stage==="showdown" && !player?.folded);
     const paid = player && results.reduce((sum,result)=>sum+payout(result,player.id),0);
     const winner=!!paid;
+    const previous=game?.history.findLast(move=>move.playerId===player?.id);
+    const expired=previous?.timedOut && !active && !winner && (player?.folded || previous===event);
     const last = player && game?.history.filter(event=>event.playerId===player.id && event.street===stage).at(-1);
     const label = player?.folded?"Сброс":player?.allIn?"Олл-ин":last ? verbs[last.type] : "";
     return <div key={place} className={["seat","seat"+place,active?"turn":"",mine?"mine":"",winner?"winner":"",player?.folded?"folded":"",player?.allIn && !over?"committed-all":""].join(" ")}>
@@ -83,12 +85,11 @@ export function TableSeats({animate,highlighted,net,inspect,control}:SeatProps){
           <PlayingCard key={hand+"-"+order+"-"+visible} card={visible?card:undefined} delay={!mine && visible && over?place*40+order*35:0} highlight={visible && highlighted.includes(card)}/>)}
         </div>}
         {animate && player.id===actorId && action==="check" && !over && <i key={actionKey} className="knock" aria-hidden/>}
-        <button className="seat-tag" data-player={player.id} data-paid={paid} onClick={()=>inspect(player.id)}>
+        <button className="seat-tag" data-player={player.id} data-paid={paid} data-net={(paid??0)-player.totalCommitted} onClick={()=>inspect(player.id)}>
           {animate && player.id===actorId && action==="allin" && <i key={actionKey} className="pixel-fx fx-sparks" aria-hidden/>}
           {over && room?.reactions?.[player.id]!==undefined ?
             <span className="table-emote" key={"reaction"+hand} data-face={room.reactions[player.id]}>{["Класс!","Ого!","GG"][room.reactions[player.id]]}</span>:
             animate && over && winner && <i key={"smile"+hand} className="pixel-fx fx-reaction" aria-hidden/>}
-          {active && (room?.turnDeadline || (!room && timer && mine)) && <TurnMeter key={actionKey} deadline={room?.turnDeadline} paused={!room && (manualPause || suspended)}/>}
           {face}
           <span className="identity"><span className="player-name">{mine?t("Вы"):playerName(player,room)}</span>
           <span className="stack" aria-label={"Фишки: "+player.stack}><span className="chip"/>{blinds?(player.stack/game.bb).toLocaleString("ru-RU",{maximumFractionDigits:1})+" ББ":<Counter key={hand+":"+paid+":"+animate} amount={player.stack} paid={animate?paid??0:0} delay={cashAt}/>}</span></span>
@@ -96,10 +97,13 @@ export function TableSeats({animate,highlighted,net,inspect,control}:SeatProps){
           {mode && !seat?.away && seat?.connected!==false && <Assistance mode={mode}/>}
           <span className="role">{seat?.away?"ПАУЗА":seat && !seat.connected && !seat.isBot?"ОФЛАЙН":""}</span>
         </button>
-        <span key={"move-"+label+":"+player.committed} className="move">
+        {expired?<span key={"expired-"+hand} className="move expired-move" role="status">
+          <span aria-hidden>{en?"Time up":"Время вышло"}</span><b>{describeMove(previous,en)}</b>
+        </span>:<span key={"move-"+label+":"+player.committed} className="move">
           {winner?<><Crown/> {split?t("Доля"):t("Банк")} {paid}</>:over?null:active?mine?t("Ваш ход"):t("Ход"):player.folded?null:last?.type==="sb" || last?.type==="bb"?<span className="blind" title={last.type==="sb"?"Малый блайнд":"Большой блайнд"}>{t(label)}</span>:t(label)}
           {!over && !player.folded && player.committed>0 && <span className="stake" aria-label={"На столе "+player.committed}><ChipStack amount={player.committed}/>{player.committed}</span>}
-        </span>
+          {active && (room?.turnDeadline || (!room && timer && mine)) && <TurnMeter key={actionKey} hand={game.handNumber} step={game.history.length} mine={mine} deadline={room?.turnDeadline} paused={!room && (manualPause || suspended)}/>}
+        </span>}
       </> : seat ? <div className="seat-tag">{face}<span className="identity"><span className="player-name">{seat.profile?.displayName??playerName({name:seat.name,isHuman:!seat.isBot})}</span><small>{seat.isBot?(en?"Bot":"Бот"):seat.away?t("Пауза"):(en?"Seated":"За столом")}</small></span></div>
       : room && !game && !room.mySeatId && <span className="seat-number">№ {slot+1}</span>}
     </div>;
