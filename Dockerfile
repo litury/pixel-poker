@@ -27,7 +27,7 @@ FROM node:22.23.4-alpine AS api
 WORKDIR /app
 ENV NODE_ENV=production API_HOST=0.0.0.0 API_PORT=8790
 COPY package*.json tsconfig.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+RUN npm ci --omit=dev --no-audit --no-fund && node -e "require('sharp')"
 COPY lib ./lib
 COPY server ./server
 USER node
