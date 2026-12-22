@@ -2,6 +2,7 @@ import type { Database } from "../../database";
 import type { GameState } from "../../../../lib/game";
 import type { TableProfile } from "../../../../lib/room/protocol";
 import { boards, leagueView, type LeagueState } from "../../../../lib/room/league";
+import { blocked } from "../../../../lib/room/social";
 
 export class LeaguePublisher {
   private p_visibilityRevision = -1;
@@ -39,6 +40,19 @@ export class LeaguePublisher {
       const token=conn.token;
       if(!token || (!_due && _audience && !_audience.includes(token))) continue;
       const view=leagueView(_state,token,online,this.p_ranking,_finalHand);
+      if(!view.table){
+        const social=view.social;
+        const visible=new Set([...view.top,...view.season??[],...view.friends??[],
+          ...social?.contacts??[],...social?.pending??[],...social?.recent??[],...social?.incoming??[]].map(row=>row.id));
+        if(social?.outgoing) visible.add(social.outgoing.id);
+        for(const id of visible){
+          const profile=profiles.get(id);
+          if(!profile || (!profile.publicIdentity && profile.platform!=="web") || !this.p_ranking.byId.has(id) || _state.network.get(id)?.hidden ||
+            (view.me && blocked(_state,view.me.id,id))) continue;
+          const {platform,displayName,photo,avatar,monogram}=profile;
+          (view.profiles??={})[id]={platform,displayName,photo,avatar,monogram};
+        }
+      }
       view.visibilityRevision=this.p_boardVersion;
       const opponent=view.result?.opponentId;
       if(opponent && !view.table && view.me && _state.results.get(opponent)?.opponentId===view.me.id){

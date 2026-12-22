@@ -85,6 +85,7 @@ export function newLeague(): LeagueState {
 }
 
 export interface LeagueView {
+  profiles?:Record<string,import("./protocol").TableProfile>;
   visibilityRevision?:number;
   testLeague?:boolean;
   finalHand?:GameState;

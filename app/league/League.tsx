@@ -54,8 +54,8 @@ function League(_props: {
         })
       }} connected={leagueState.online} />
     {leagueState.view?.table?.game?.handNumber === 1 && <div class="duel-intro" role="status">
-      <span>{leagueState.view.me?.name}</span><Icon name="duel" />
-      <span>{leagueState.view.table.seats.find(seat => seat && seat.seatId !== leagueState.view?.table?.mySeatId)?.name}</span>
+      <span>{leagueState.view.table.seats.find(seat => seat?.seatId === leagueState.view?.table?.mySeatId)?.profile?.displayName ?? leagueState.view.me?.name}</span><Icon name="duel" />
+      <For each={leagueState.view.table.seats}>{seat => seat && seat.seatId !== leagueState.view?.table?.mySeatId && <span>{seat.profile?.displayName ?? seat.name}</span>}</For>
     </div>}
     {leagueState.error && <span class="notice">{leagueState.error}</span>}
   </>;

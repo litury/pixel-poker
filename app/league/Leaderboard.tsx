@@ -3,8 +3,7 @@ import { createSignal, Show } from "solid-js";
 import { Icon, Segments } from "@/components/arcade";
 import { useText } from "@/components/locale";
 import { useProgress } from "@/components/progress";
-import { MyAvatar } from "@/components/platform/MyAvatar";
-import { Avatar } from "@/components/cards";
+import { SeatAvatar } from "@/components/table";
 import type { LeagueMessage, LeagueView, Rank } from "@/lib/room/league";
 import { chips, signed, type ChipBoard } from "@/lib/room/progress";
 type Props = {
@@ -79,10 +78,10 @@ export function Leaderboard(_props: Props) {
                 const value = () => balance() != null ? chips(balance()!) : model.data === undefined ? "…" : "";
                 return <Show keyed when={String(entry.id)}>{_key => <tr class={own ? "mine" : ""}>
             <td data-place={entry.place}>{entry.place && entry.place <= 3 && <Icon name="medal" />}{entry.place}</td>
-            <td class="player-cell">{own ? <b class="rank-person"><MyAvatar />{entry.name}</b> : <button class="rank-name rank-person" aria-haspopup="dialog" onClick={() => _props.select({
+            <td class="player-cell">{own ? <b class="rank-person"><SeatAvatar mine slot={entry.avatar ?? 0} profile={_props.view.profiles?.[entry.id]} />{_props.view.profiles?.[entry.id]?.displayName ?? entry.name}</b> : <button class="rank-name rank-person" aria-haspopup="dialog" onClick={() => _props.select({
                         ...entry,
                         balance: balance()
-                      })}><Avatar slot={entry.avatar ?? 0} />{entry.name}</button>}
+                      })}><SeatAvatar mine={false} slot={entry.avatar ?? 0} profile={_props.view.profiles?.[entry.id]} />{_props.view.profiles?.[entry.id]?.displayName ?? entry.name}</button>}
               <span class="compact-record">{value() && <span class="chip" />} {value()}</span></td>
             <td>{value()}</td><td>{score(entry, model.tab)}</td>
             <td>{_props.view.me && !own && !entry.guest && <button class="follow" aria-label={(textState.en ? "Follow " : "Следить за ") + entry.name} aria-pressed={followed()} onClick={() => _props.send({

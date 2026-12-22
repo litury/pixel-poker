@@ -19,6 +19,28 @@ it("повторяет загрузку скрытых профилей посл
   expect(publisher.needsRefresh(database)).toBe(false);
 });
 
+it("показывает профиль лиги без ссылки и не записывает его в рейтинг",async()=>{
+  const publisher=new LeaguePublisher();
+  const database={visibilityRevision:1,privateProfilesAsync:async()=>new Set<string>()} as Database;
+  const state=newLeague();
+  state.users.set("first",{id:"one",name:"Alias",rating:1000,games:1,wins:1});
+  const player={token:"first",profile:{platform:"telegram" as const,publicIdentity:true,displayName:"Анна",photo:"/api/portrait/test",telegramUsername:"hidden"}};
+  const guest={token:"second",profile:undefined};
+  const clients=new Set([player,guest]);
+  const read=async()=>{
+    let view:ReturnType<typeof leagueView>|undefined;
+    await publisher.publishAsync(state,database,clients,null,true,()=>{},(client,data)=>{if(client===guest) view=data;});
+    return view!;
+  };
+  const view=await read();
+  expect(view.profiles?.one).toEqual({platform:"telegram",displayName:"Анна",photo:"/api/portrait/test"});
+  expect(view.top[0].name).toBe("Alias");
+  player.profile.publicIdentity=false;
+  expect((await read()).profiles).toBeUndefined();
+  clients.delete(player);
+  expect((await read()).profiles).toBeUndefined();
+});
+
 it("сбрасывает автоход при потере связи",()=>{
   const state=newLeague();
   for(const name of ["Ada","Ben"]) leagueMessage(state,name,{type:"queue",name},1);

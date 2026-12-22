@@ -1,7 +1,8 @@
 import { For } from "solid-js";
 import { createSignal, Show } from "solid-js";
 import { Disclosure, Icon, Popup, RankBadge } from "@/components/arcade";
-import { Avatar } from "@/components/cards";
+import { SeatAvatar } from "@/components/table";
+import type { TableProfile } from "@/lib/room/protocol";
 import { chips, signed } from "@/lib/room/progress";
 import { PublicStyle } from "@/components/progress";
 import { Feedback } from "@/components/progress/Feedback";
@@ -15,10 +16,11 @@ type Props = {
 };
 function PublicStats(_props: {
   player: Rank;
+  profile?: TableProfile;
 }) {
   return <>
     <div class="player-summary">
-    <Avatar slot={_props.player.avatar ?? 0} />
+    <SeatAvatar mine={false} profile={_props.profile} slot={_props.player.avatar ?? 0} />
     <div>
     <small>#{_props.player.id.slice(0, 6)}</small>
     {!_props.player.guest && <b class="division"><RankBadge rating={_props.player.rating} />{division(_props.player.rating)} · {_props.player.rating} Elo</b>}
@@ -47,8 +49,11 @@ export function Players(_props: Props & {
       me: own
     } = _props.view;
     const selected = _props.selected;
-    if (!own || !social || _props.view.waiting || selected?.guest) return selected ? <Popup menu title={selected.name} close={() => _props.select()}>
-    <div class="player-card"><PublicStats player={selected} />{!selected.guest && <small>Сыграйте в Лиге, чтобы добавить друзей.</small>}</div>
+    const profile = (_player: Rank) => _props.view.profiles?.[_player.id];
+    const name = (_player: Rank) => profile(_player)?.displayName ?? _player.name;
+    const avatar = (_player: Rank) => <SeatAvatar mine={false} profile={profile(_player)} slot={_player.avatar ?? 0} />;
+    if (!own || !social || _props.view.waiting || selected?.guest) return selected ? <Popup menu title={name(selected)} close={() => _props.select()}>
+    <div class="player-card"><PublicStats player={selected} profile={profile(selected)} />{!selected.guest && <small>Сыграйте в Лиге, чтобы добавить друзей.</small>}</div>
   </Popup> : null;
     const action = (_action: SocialAction, _id: string) => _props.send({
       type: "social",
@@ -63,21 +68,21 @@ export function Players(_props: Props & {
     const row = (_player: Rank) => {
       const available = social.available.includes(_player.id);
       return <Show keyed when={String(_player.id)}>{_key => <div class="person">
-      <button onClick={() => _props.select(_player)}><Avatar slot={_player.avatar ?? 0} /><span>{_player.name}<small>{_player.rating} Elo{available ? " · В лиге" : ""}</small></span></button>
+      <button onClick={() => _props.select(_player)}>{avatar(_player)}<span>{name(_player)}<small>{_player.rating} Elo{available ? " · В лиге" : ""}</small></span></button>
       {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", _player.id)}>×</button></> : available && !social.hidden && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
     </div>}</Show>;
     };
     return <>
     {<For each={social.incoming}>{entry => <div class="challenge">
-      <strong>{entry.name} зовёт на дуэль без Elo</strong>
+      <strong>{name(entry)} зовёт на дуэль без Elo</strong>
       <div class="paired-actions">
         <button class="key mint" onClick={() => action("accept", entry.id)}>Принять</button>
         <button class="small-link" onClick={() => action("decline", entry.id)}>Отклонить</button>
       </div>
     </div>}</For>}
-    {social.outgoing && <button class="small-link" onClick={() => action("decline", social.outgoing!.id)}>Ждём {social.outgoing.name} · Отменить</button>}
+    {social.outgoing && <button class="small-link" onClick={() => action("decline", social.outgoing!.id)}>Ждём {name(social.outgoing)} · Отменить</button>}
     {!(_props.compact ?? false) && recent && <div class="rivalry">
-      <button onClick={() => _props.select(recent)}><Avatar slot={recent.avatar ?? 0} />{recent.meeting && <>Вы {recent.meeting.wins} : {recent.meeting.losses} </>}{recent.name}</button>
+      <button onClick={() => _props.select(recent)}>{avatar(recent)}{recent.meeting && <>Вы {recent.meeting.wins} : {recent.meeting.losses} </>}{name(recent)}</button>
       {social.rematchReady && !social.outgoing && !social.incoming.length && <button onClick={() => action("challenge", recent.id)}>Реванш без Elo</button>}
     </div>}
     {!(_props.compact ?? false) && <Disclosure label="Друзья" icon="friends" initial={opened() || !!social.pending.length} count={social.pending.length ? "Заявки: " + social.pending.length : social.contacts.length ? "В сети: " + social.available.length : undefined}>
@@ -87,9 +92,9 @@ export function Players(_props: Props & {
       <button class="setting" aria-pressed={social.hidden} onClick={() => action("privacy", own.id)}><span>Не беспокоить<small>Скрыть онлайн и отключить вызовы и заявки</small></span><span class="lever" /></button>
       {<For each={social.blocked}>{entry => <button class="small-link" onClick={() => action("unblock", entry.id)}>Разблокировать · {entry.name}</button>}</For>}
     </Disclosure>}
-    {selected && <Popup menu title={selected.name} close={() => _props.select()}>
+    {selected && <Popup menu title={name(selected)} close={() => _props.select()}>
       <div class="player-card">
-        <PublicStats player={selected} />
+        <PublicStats player={selected} profile={profile(selected)} />
         {friend(selected.id) && <small>{social.available.includes(selected.id) ? "В лиге" : "Сейчас недоступен"}</small>}
         {meeting && <strong>Личный счёт: {meeting.wins} : {meeting.losses}{meeting.ties > 0 && <> · Ничьих: {meeting.ties}</>}</strong>}
         {social.available.includes(selected.id) && !social.hidden && !social.outgoing && !social.incoming.length && <button class="key mint" onClick={() => {
