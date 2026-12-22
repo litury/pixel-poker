@@ -149,7 +149,8 @@ const app = new Elysia({
           terminate() { raw.terminate(); }
         }
       };
-      clients.set(_socket.id, { room, connection, entry, release: photos.register(entry.identity), queued: 0 });
+      const release = photos.register(entry.identity, () => room.enqueue(() => room.refreshPortraitAsync()));
+      clients.set(_socket.id, { room, connection, entry, release, queued: 0 });
       room.enqueue(() => room.connectAsync(connection));
     },
     message(_socket, _message) {
@@ -164,7 +165,7 @@ const app = new Elysia({
             if (connection.socket.readyState !== 1) return;
             const next = entry.refresh(_message);
             client.release?.();
-            client.release = photos.register(next);
+            client.release = photos.register(next, () => room.enqueue(() => room.refreshPortraitAsync()));
             connection.profile = next.profile;
             await room.refreshPortraitAsync();
           } else {

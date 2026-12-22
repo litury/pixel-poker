@@ -30,6 +30,43 @@ it("повторяет загрузку после сетевого сбоя и 
   }finally{release();clock.mockRestore();}
 });
 
+it.each(["cdn1.telesco.pe","cdn1.telesco.pe.example.org"])("проверяет переход Telegram на %s",async host=>{
+  const photo_url="https://t.me/i/userpic/320/alice.jpg";
+  const proof=new URLSearchParams({user:JSON.stringify({id:42,first_name:"Ира",photo_url})}).toString();
+  const identity=tableIdentity({provider:"telegram",proof,shareTelegram:true});
+  const jpeg=await sharp({create:{width:32,height:32,channels:3,background:"blue"}}).jpeg().toBuffer();
+  const request=vi.fn().mockResolvedValueOnce(Response.redirect("https://"+host+"/avatar.jpg",302))
+    .mockResolvedValueOnce(new Response(new Uint8Array(jpeg),{headers:{"content-type":"image/jpeg"}}));
+  vi.stubGlobal("fetch",request);
+  const photos=portraits();
+  const release=photos.register(identity);
+  const image=await photos.readAsync(identity.profile.photo!);
+  expect(!!image).toBe(host==="cdn1.telesco.pe");
+  expect(request).toHaveBeenCalledTimes(image?2:1);
+  release();
+});
+
+it("отделяет имя VK от фото и игнорирует отозванное разрешение",async()=>{
+  vi.stubEnv("VK_SERVICE_TOKEN","test");
+  const request=vi.fn(async()=>Response.json({response:[{id:42,first_name:"Ира",last_name:"Ива\u202eнова"}]}));
+  vi.stubGlobal("fetch",request);
+  const photos=portraits();
+  const login={provider:"vk" as const,proof:"",shareVKName:true,displayName:"Подмена"};
+  const notify=vi.fn();
+  photos.register(tableIdentity({...login,shareVKName:false,shareFullName:true},"42"),notify);
+  expect(request).not.toHaveBeenCalled();
+  const stale=tableIdentity(login,"42");
+  photos.register(stale,notify)();
+  const first=tableIdentity(login,"42");
+  const full=tableIdentity({...login,shareFullName:true},"42");
+  photos.register(first,notify);
+  photos.register(full,notify);
+  await vi.waitFor(()=>expect(notify).toHaveBeenCalledTimes(2));
+  expect(stale.profile.displayName).toBeUndefined();
+  expect(first.profile.displayName).toBe("Ира");
+  expect(full.profile).toEqual({platform:"vk",displayName:"Ира Иванова"});
+});
+
 it("использует фото VK только с разрешением и подтверждённым ID",async()=>{
   vi.stubEnv("VK_SERVICE_TOKEN","test");
   const login={provider:"vk" as const,proof:"",shareVK:true};

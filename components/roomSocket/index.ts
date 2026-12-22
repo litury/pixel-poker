@@ -2,7 +2,7 @@ import { onCleanup } from "solid-js";
 import { setConnectionError } from "./ConnectionIssue";
 import { loginProof } from "../platform/host";
 import {archivePlatform} from "@/lib/platform";
-import {telegramSharing} from "../platform/TableIdentity";
+import {tableSharing} from "../platform/TableIdentity";
 import {portraitSlot} from "../platform/portrait";
 export {ConnectionIssue} from "./ConnectionIssue";
 
@@ -28,7 +28,7 @@ export function openRoomSocket(_options: SocketOptions) {
    let controller:AbortController|undefined;
    let lastIdentity="";
    function identity(){
-     return {...telegramSharing(loginProof(token).proof),avatar:portraitSlot()};
+     return {...tableSharing(loginProof(token).proof),avatar:portraitSlot()};
    }
    function updateIdentity(){
      const socket=socketRef;

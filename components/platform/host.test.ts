@@ -33,19 +33,19 @@ it("показывает имя и фото по умолчанию и сохр�
   vi.stubGlobal("window",Object.assign(new EventTarget(),{Telegram:{WebApp:app}}));
   vi.stubGlobal("fetch",vi.fn(async()=>Response.json(null)));
   const {syncPortraitAsync: syncPortrait}=await import("./portrait");
-  const {telegramSharing}=await import("./TableIdentity");
+  const {tableSharing}=await import("./TableIdentity");
   const proof=(id:number)=>new URLSearchParams({user:JSON.stringify({id,first_name:"Ира",last_name:"Иванова",username:"ira_test"})}).toString();
   for(const id of [42,43]){
     app.initData=proof(id);
     const loading=syncPortrait();
-    expect(telegramSharing(app.initData)).toMatchObject({hidePhoto:true});
+    expect(tableSharing(app.initData)).toMatchObject({hidePhoto:true});
     await loading;
   }
-  expect(telegramSharing(proof(43))).toEqual({shareTelegram:true,shareFullName:false,shareLink:false});
-  expect(telegramSharing(proof(42))).toEqual({shareTelegram:false,shareFullName:false,shareLink:false});
+  expect(tableSharing(proof(43))).toEqual({publicIdentity:true,shareTelegram:true,shareFullName:true,shareLink:false});
+  expect(tableSharing(proof(42))).toEqual({publicIdentity:false,shareTelegram:false,shareFullName:false,shareLink:false});
   getItem.mockReturnValue("name-linked");
-  expect(telegramSharing(proof(42))).toEqual({shareTelegram:true,shareFullName:false,shareLink:true});
-  expect(telegramSharing("")).toEqual({});
+  expect(tableSharing(proof(42))).toEqual({publicIdentity:false,shareTelegram:true,shareFullName:false,shareLink:false});
+  expect(tableSharing("")).toEqual({});
 });
 
 it("заменяет фото на персонажа только для выбранного аккаунта",async()=>{
@@ -54,15 +54,15 @@ it("заменяет фото на персонажа только для выб
   const data=new Map<string,string>();
   vi.stubGlobal("localStorage",{getItem:(key:string)=>data.get(key)??null,setItem:(key:string,value:string)=>data.set(key,value)});
   const {selectPortrait}=await import("./portrait");
-  const {telegramSharing}=await import("./TableIdentity");
+  const {tableSharing}=await import("./TableIdentity");
   const proof=new URLSearchParams({user:JSON.stringify({id:42,first_name:"Ира"})}).toString();
   selectPortrait("telegram:42",false);
   selectPortrait("telegram:43",true);
-  expect(telegramSharing(proof)).not.toHaveProperty("hidePhoto");
+  expect(tableSharing(proof)).not.toHaveProperty("hidePhoto");
   selectPortrait("telegram:42",true);
-  expect(telegramSharing(proof)).toMatchObject({shareTelegram:true,hidePhoto:true});
+  expect(tableSharing(proof)).toMatchObject({shareTelegram:true,hidePhoto:true});
   selectPortrait("telegram:42",false);
-  expect(telegramSharing(proof)).not.toHaveProperty("hidePhoto");
+  expect(tableSharing(proof)).not.toHaveProperty("hidePhoto");
 });
 
 it.each(["telegram","vk","yandex"])("uses %s language before the browser preference",async platform=>{
@@ -92,6 +92,31 @@ it("подключает и снимает обработчик Telegram BackBut
   release?.();
   expect(button.offClick).toHaveBeenCalledWith(handler);
   expect(button.hide).toHaveBeenCalledOnce();
+});
+
+it("отделяет личное фото и имя VK от разрешений за столом",async()=>{
+  vi.stubEnv("VITE_GAME_PLATFORM","vk");
+  const proof="vk_user_id=42";
+  const host=Object.assign(new EventTarget(),{location:{search:"?"+proof,hash:""},
+    vkBridge:{send:vi.fn(async()=>({id:42,first_name:"Ира",last_name:"Иванова",photo_200:"https://sun.userapi.com/test.jpg"}))}});
+  vi.stubGlobal("window",host);
+  const settings=new Map([["pixel-table-identity:vk:42","photo"]]);
+  vi.stubGlobal("localStorage",{getItem:(_key:string)=>settings.get(_key)??null});
+  const {refreshHostPortraitAsync}=await import("./host");
+  const {readSdkPortrait}=await import("./sdkPortrait");
+  const {tableSharing}=await import("./TableIdentity");
+  await refreshHostPortraitAsync(host);
+  expect(readSdkPortrait()).toMatchObject({name:"Ира Иванова",photo:"https://sun.userapi.com/test.jpg"});
+  expect(tableSharing(proof)).toMatchObject({shareVK:true,shareVKName:false,shareFullName:false,hidePhoto:true});
+  const {syncPortraitAsync}=await import("./portrait");
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json(null)));
+  await syncPortraitAsync();
+  expect(tableSharing(proof)).toMatchObject({shareVK:true,hidePhoto:false});
+  settings.set("pixel-table-identity:vk:42:name","full");
+  expect(tableSharing(proof)).toMatchObject({shareVKName:true,shareFullName:true});
+  expect(tableSharing("vk_user_id=43")).toMatchObject({shareVK:true,shareVKName:true,shareFullName:true});
+  settings.set("pixel-table-identity:vk:43","alias");
+  expect(tableSharing("vk_user_id=43")).toMatchObject({shareVK:false,shareVKName:false,shareFullName:false});
 });
 
 it("открывает только корректное приглашение VK",async()=>{

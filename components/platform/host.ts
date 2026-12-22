@@ -1,6 +1,6 @@
 import {setHostLanguage} from "@/lib/language";
 import { publishPortrait } from "./sdkPortrait";
-import {vkPhoto} from "@/lib/room/vkPhoto";
+import {vkName,vkPhoto} from "@/lib/room/vkPhoto";
 
 interface TelegramApp {
   BackButton?:{
@@ -112,10 +112,10 @@ export async function refreshHostPortraitAsync(_host:HostWindow){
   if(PLATFORM==="vk"){
     const id=new URLSearchParams(VK_PARAMS || _host.location?.search).get("vk_user_id");
     if(!id || !/^\d+$/.test(id) || !_host.vkBridge) return;
-    const info=await _host.vkBridge.send("VKWebAppGetUserInfo") as {id:number;first_name?:string;photo_200?:string;photo_100?:string};
+    const info=await _host.vkBridge.send("VKWebAppGetUserInfo") as {id:number;first_name?:string;last_name?:string;photo_200?:string;photo_100?:string};
     if(version!==requestVersion) return;
     if(String(info.id)!==id) return publishPortrait();
-    publishPortrait("vk:"+id,"VK",info.first_name??"",vkPhoto(info.photo_200)??vkPhoto(info.photo_100));
+    publishPortrait("vk:"+id,"VK",vkName(info,true),vkPhoto(info.photo_200)??vkPhoto(info.photo_100));
   }else if(yandexPlayer?.getPlayer){
     const player=await yandexPlayer.getPlayer({scopes:false});
     if(version!==requestVersion) return;

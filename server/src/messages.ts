@@ -18,7 +18,7 @@ export function validInput(_data: unknown): _data is Input {
   const name = typeof _data.name === "string" && _data.name.length <= 64;
   switch (_data.type) {
     case "portrait":
-      return avatar && ["hidePhoto", "shareTelegram", "shareFullName", "shareLink", "shareVK"]
+      return avatar && ["publicIdentity", "hidePhoto", "shareTelegram", "shareFullName", "shareLink", "shareVK", "shareVKName"]
         .every(_key => _data[_key] === undefined || typeof _data[_key] === "boolean");
     case "sit": return name && seat;
     case "queue": return name && avatar && (_data.practice === undefined || typeof _data.practice === "boolean");

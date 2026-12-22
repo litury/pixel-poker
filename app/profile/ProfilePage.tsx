@@ -5,7 +5,6 @@ import { LinkDevice } from "./LinkDevice";
 import { Feedback } from "@/components/progress/Feedback";
 import { ShareCard } from "@/components/sharing";
 import { gamePlatform } from "@/lib/platform";
-import { TableIdentity } from "@/components/platform/TableIdentity";
 import { MyAvatar } from "@/components/platform/MyAvatar";
 import { selectPortrait, usePortrait, usePortraitSlot } from "@/components/platform/portrait";
 import { PlayStats, usePlayerSummary, requestProgress } from "@/components/progress";
@@ -126,7 +125,7 @@ export default function ProfilePage() {
       <div class="duel-nav desktop-return"><a href="/"><Icon name="back" />Лобби</a><a href="/ranking">Мой рейтинг<Icon name="arrow" /></a></div>
       <div class="profile-id">
         <button aria-label={textState.en ? "Choose avatar" : "Выбрать аватар"} aria-expanded={portraits()} aria-controls="portraits" onClick={() => showPortraits(!portraits())}><MyAvatar /><svg class="portrait-edit" aria-hidden viewBox="0 0 16 16" fill="currentColor"><path d="M2 10h2V8h2V6h2V4h2v2h2v2h-2v2H8v2H6v2H2zM11 3V1h2v2h2v2h-2v1h-1V4h-1z" /></svg></button>
-        <div><h1>{model.summary?.name || name() || "Игрок"}</h1><TrainingLevel xp={model.profile.xp} /></div>
+        <div><h1>{model.portrait?.name || model.summary?.name || name() || "Игрок"}</h1><TrainingLevel xp={model.profile.xp} /></div>
       </div>
       <div id="portraits" hidden={!portraits()}>
         {portraits() && <div class="skins portrait-options">
@@ -145,7 +144,6 @@ export default function ProfilePage() {
       {focus() && <p>Совет тренера: {focus()?.text}</p>}
       <div class="paired-actions"><a href="/solo" class="key gold">С ботами</a><HistoryButton /></div>
       <div class="profile-list">
-      <TableIdentity />
       <Show keyed when={String(model.summary?.name)}>{_key => <PlayStats />}</Show>
       {gamePlatform() !== "yandex" && <LinkDevice />}
       {gamePlatform() !== "yandex" && <Feedback />}
@@ -191,6 +189,7 @@ export default function ProfilePage() {
                 }}</For>}</div>
       </Disclosure>
       <Disclosure label={textState.t("Приватность")} icon="lock">
+        {model.portrait && <p>{textState.en ? "While in the league, your platform, name and photo may appear in rankings and friends lists." : "Пока вы в лиге, другие игроки могут видеть вашу платформу, имя и фото в рейтинге и списке друзей."}</p>}
         <p>{textState.en ? "Daily counters exclude names, cards and IDs. Online stats are saved to your account without cards." : "В общих счётчиках нет имён, карт и ID. Статистика онлайн-игр хранится в аккаунте без карт."}</p>
         {(model.summary?.premium || model.summary?.privateProfile) && gamePlatform() !== "yandex" && <button class="setting" disabled={visibility() === "saving"} aria-pressed={!!model.summary?.privateProfile} onClick={togglePrivacyAsync}>
           <span>{textState.en ? "Hide from rankings" : "Скрыть из рейтингов"}</span><span class="lever" aria-hidden />

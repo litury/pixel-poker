@@ -30,7 +30,7 @@ function source(): Portrait | undefined {
     account: "telegram:" + user.id,
     label: "Telegram",
     photo: user.photo,
-    name: user.name
+    name: user.fullName
   };
 }
 function key(_account: string) {
@@ -54,12 +54,6 @@ function store(_name: string, _value: string) {
 }
 function choice(_account: string): Choice {
   const value = stored(key(_account));
-  if (/^(telegram|vk):/.test(_account) && !resolved.has(_account)) {
-    return {
-      manual: true,
-      slot: value && /^[mp][0-5]$/.test(value) ? Number(value[1]) : 0
-    };
-  }
   if (value && /^[mp][0-5]$/.test(value)) return {
     manual: value[0] === "m",
     slot: Number(value[1])
@@ -69,8 +63,8 @@ function choice(_account: string): Choice {
     slot: _account === "web" || value === "manual" ? readProfile().avatar : 0
   };
 }
-export function manualPortrait(_account: string) {
-  return choice(_account).manual;
+export function hideTablePhoto(_account: string) {
+  return !resolved.has(_account) || choice(_account).manual;
 }
 function activeAccount() {
   return source()?.account ?? gamePlatform();
