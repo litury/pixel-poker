@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths-ignore:
+      - .github/workflows/telegram-dev.yml
+      - compose.telegram-dev.yml
       - .github/workflows/bots.yml
       - compose.bot-*.yml
       - deploy/telegram.Dockerfile*
