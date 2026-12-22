@@ -14,9 +14,6 @@ export function RoomPanel(_props: {
   send: (message: ClientMessage) => void;
 }) {
   const model = {
-    get room() {
-      return room();
-    },
     get name() {
       return hosted ? portrait()?.name || fallback : name();
     }
@@ -28,33 +25,31 @@ export function RoomPanel(_props: {
   const portrait = usePortrait();
   const fallback = gamePlatform() === "vk" ? "VK" : "Telegram";
   const [name, rename] = createSignal(savedName());
-  const contentView = () => {
+  return <Show when={room()}>{currentRoom => {
     const panelState = {
       get me() {
         return me();
       }
     };
-    const currentRoom = model.room;
-    if (!currentRoom) return null;
-    const me = () => currentRoom.seats.find(seat => seat?.seatId === currentRoom.mySeatId);
-    const host = () => panelState.me && panelState.me.seatId === currentRoom.hostSeatId;
-    const players = () => currentRoom.seats.filter(Boolean).length;
-    const people = () => currentRoom.seats.filter(seat => seat && !seat.isBot).length;
+    const me = () => currentRoom().seats.find(seat => seat?.seatId === currentRoom().mySeatId);
+    const host = () => panelState.me && panelState.me.seatId === currentRoom().hostSeatId;
+    const players = () => currentRoom().seats.filter(Boolean).length;
+    const people = () => currentRoom().seats.filter(seat => seat && !seat.isBot).length;
     return <section class="room-panel">
-    {currentRoom.quick ? <div class="room-code">За столом: {people()} · Боты: {players() - people()}</div> : <div class="room-code">{currentRoom.code} · {players()}/6
-      {players() < 6 && <Invite code={currentRoom.code}/>}
+    {currentRoom().quick ? <div class="room-code">За столом: {people()} · Боты: {players() - people()}</div> : <div class="room-code">{currentRoom().code} · {players()}/6
+      {players() < 6 && <Invite code={currentRoom().code}/>}
     </div>}
-    {currentRoom.session && <div class="rank-strip">
-      <div>{textState.en ? "Hands" : "Раздач"}<strong>{currentRoom.session.hands}</strong></div>
-      <div>{textState.en ? "Manual" : "Вручную"}<strong>{signed(currentRoom.session.manual)}</strong></div>
-      <div>{textState.en ? "Auto" : "Авто"}<strong>{signed(currentRoom.session.auto)}</strong></div>
+    {currentRoom().session && <div class="rank-strip">
+      <div>{textState.en ? "Hands" : "Раздач"}<strong>{currentRoom().session!.hands}</strong></div>
+      <div>{textState.en ? "Manual" : "Вручную"}<strong>{signed(currentRoom().session!.manual)}</strong></div>
+      <div>{textState.en ? "Auto" : "Авто"}<strong>{signed(currentRoom().session!.auto)}</strong></div>
     </div>}
-    {currentRoom.quick && !panelState.me && <a href="/" class="small-link">В лобби</a>}
-    {!currentRoom.quick && !panelState.me && players() < 6 && <form class="inline-form" onSubmit={event => {
+    {currentRoom().quick && !panelState.me && <a href="/" class="small-link">В лобби</a>}
+    {!currentRoom().quick && !panelState.me && players() < 6 && <form class="inline-form" onSubmit={event => {
         event.preventDefault();
         if (!model.name.trim()) return;
         if (!hosted) saveName(model.name.trim());
-        const seatIndex = picked() !== "" && !currentRoom.seats[Number(picked())] ? Number(picked()) : undefined;
+        const seatIndex = picked() !== "" && !currentRoom().seats[Number(picked())] ? Number(picked()) : undefined;
         _props.send({
           type: "sit",
           name: hosted ? fallback : model.name.trim(),
@@ -62,33 +57,29 @@ export function RoomPanel(_props: {
         });
       }}>
       {hosted ? <strong>{model.name}</strong> : <input id="name-input" placeholder="Имя" aria-label="Ваше имя" value={model.name} onInput={event => rename(event.target.value)} maxlength={16} />}
-      <select aria-label="Место за столом" value={picked() && !currentRoom.seats[Number(picked())] ? picked() : ""} onInput={event => pick(event.target.value)}>
+      <select aria-label="Место за столом" value={picked() && !currentRoom().seats[Number(picked())] ? picked() : ""} onInput={event => pick(event.target.value)}>
         <option value="">Любое</option>
-        {<For each={currentRoom.seats}>{(seat, index) => !seat && <option value={index()}>№ {index() + 1}</option>}</For>}
+        {<For each={currentRoom().seats}>{(seat, index) => !seat && <option value={index()}>№ {index() + 1}</option>}</For>}
       </select>
       <button class="key gold" disabled={!model.name.trim()}>Сесть</button>
     </form>}
-    {!currentRoom.quick && !panelState.me && players() === 6 && <span>Все места заняты. Можно наблюдать за игрой.</span>}
-    {host() && <button class="setting" aria-pressed={currentRoom.allowAuto !== false} onClick={() => _props.send({
-        type: "allowAuto",
-        on: currentRoom.allowAuto === false
-      })}>Разрешить автоход<span class="lever" /></button>}
+    {!currentRoom().quick && !panelState.me && players() === 6 && <span>Все места заняты. Можно наблюдать за игрой.</span>}
     {host() && <div class="inline-form">
       {players() < 6 && <button class="key" onClick={() => _props.send({
           type: "addBot"
         })}>+ Бот</button>}
-      {!currentRoom.started && <button class="key gold" disabled={players() < 2} onClick={() => _props.send({
+      {!currentRoom().started && <button class="key gold" disabled={players() < 2} onClick={() => _props.send({
           type: "start"
         })}>Начать</button>}
     </div>}
-    {panelState.me && !host() && !currentRoom.started && !currentRoom.quick && <span>Ждём, пока ведущий начнёт игру</span>}
+    {panelState.me && !host() && !currentRoom().started && !currentRoom().quick && <span>Ждём, пока ведущий начнёт игру</span>}
     {panelState.me?.away && <button class="key mint" onClick={() => _props.send({
         type: "back"
       })}>Вернуться</button>}
-    {panelState.me && <Disclosure initial={currentRoom.started} label="Участники" icon="friends">
-      {<For each={currentRoom.seats}>{(seat, index) => seat && <Show keyed when={String(seat.seatId)}>{_key => <div class="sizes room-person">
+    {panelState.me && <Disclosure initial={currentRoom().started} label="Участники" icon="friends">
+      {<For each={currentRoom().seats}>{(seat, index) => seat && <Show keyed when={String(seat.seatId)}>{_key => <div class="sizes room-person">
         <SeatAvatar mine={seat === panelState.me} crew={seat.isBot} personality={seat.personality} profile={seat.profile} slot={index()} />
-        <span>{seat.profile?.displayName ?? seat.name} <small>{[seat.isBot ? "Бот" : seat.seatId === currentRoom.hostSeatId ? "Ведущий" : "", seat.auto ? "Автоход" : seat.coached ? "С тренером" : ""].filter(Boolean).join(" · ")}</small></span>
+        <span>{seat.profile?.displayName ?? seat.name} <small>{[seat.isBot ? "Бот" : seat.seatId === currentRoom().hostSeatId ? "Ведущий" : "", seat.auto ? "Автоход" : seat.coached ? "С тренером" : ""].filter(Boolean).join(" · ")}</small></span>
         {host() && seat !== panelState.me && <button class="small-link" disabled={seat.leaving} onClick={() => _props.send({
                 type: seat.isBot ? "removeBot" : "kick",
                 seatId: seat.seatId
@@ -96,6 +87,5 @@ export function RoomPanel(_props: {
       </div>}</Show>}</For>}
     </Disclosure>}
   </section>;
-  };
-  return <>{contentView()}</>;
+  }}</Show>;
 }

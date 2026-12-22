@@ -228,7 +228,7 @@ export function Coach(_props: {
         if (_props.auto) _props.setAuto(false);
         if (model.room) setCoach()(!enabled());else setMode()(enabled() ? "quiz" : "coach");
       }}><span class="lever" />{textState.t("Совет")}</button>
-      {model.room?.allowAuto !== false && <button class="switch" disabled={!enabled()} aria-label={textState.t("Автоход")} aria-pressed={_props.auto} onClick={() => _props.setAuto(!_props.auto)}><span class="lever" />{textState.t("Авто")}</button>}
+      <button class="switch" disabled={!enabled()} aria-label={textState.t("Автоход")} aria-pressed={_props.auto} onClick={() => _props.setAuto(!_props.auto)}><span class="lever" />{textState.t("Авто")}</button>
     </div>}
     {detail() && model.current && <Popup menu title={model.text} close={() => setDetail(false)}>
       <div class="move-review">

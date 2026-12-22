@@ -23,7 +23,7 @@ export function validInput(_data: unknown): _data is Input {
     case "back": case "start": case "cancelQueue": return true;
     case "addBot": return seat;
     case "kick": case "removeBot": return typeof _data.seatId === "string";
-    case "auto": case "coach": case "allowAuto": return typeof _data.on === "boolean";
+    case "auto": case "coach": return typeof _data.on === "boolean";
     case "react": return integer(_data.hand) && integer(_data.face, 2);
     case "deal": return integer(_data.hand);
     case "follow": return typeof _data.id === "string" && typeof _data.enabled === "boolean";

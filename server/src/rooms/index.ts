@@ -138,7 +138,6 @@ export class PokerRoom {
     const saved = await this.database.loadAsync<RoomData & {allowCoach?:boolean}>(this.name);
     if (!saved) return;
     if(saved.allowCoach===false){
-      saved.allowAuto=false;
       for(const seat of saved.seats) if(seat && !seat.isBot) seat.coached=true;
     }
     delete saved.allowCoach;
@@ -218,7 +217,7 @@ export class PokerRoom {
       try {
         const message=_payload;
         switch(message.type){
-          case "sit":case "back":case "start":case "allowAuto":case "addBot":case "removeBot":case "kick":
+          case "sit":case "back":case "start":case "addBot":case "removeBot":case "kick":
             throw new Error("Недоступно в лиге");
         }
         const pixelId=message.type==="queue" && !this.p_league.users.has(token)
@@ -328,14 +327,8 @@ export class PokerRoom {
         } else this.removeSeat(target.seatId);
         break;
       }
-      case "allowAuto":
-        hostOnly();
-        if(typeof _msg.on!=="boolean") throw new Error("Неверная настройка");
-        this.p_room.allowAuto=_msg.on;
-        if(!_msg.on) for(const seat of this.p_room.seats) if(seat) seat.auto=false;
-        break;
       case "auto":
-        if(!me || typeof _msg.on!=="boolean" || (_msg.on && (!me.coached || this.p_room.allowAuto===false))) throw new Error("Автоход недоступен");
+        if(!me || typeof _msg.on!=="boolean" || (_msg.on && !me.coached)) throw new Error("Автоход недоступен");
         me.auto=_msg.on;
         break;
       case "coach":

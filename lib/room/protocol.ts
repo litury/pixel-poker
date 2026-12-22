@@ -43,7 +43,6 @@ export interface RoomView {
   joining?:boolean;
   readyIds?:string[];
   waitingForSeat?:boolean;
-  allowAuto?:boolean;
   reactions?:Record<string,number>;
   code: string;
   /** Fixed-size array of seat slots; null = empty. */
@@ -69,7 +68,6 @@ export type ClientMessage =
   | { type: "start" }
   | { type: "act"; action: PlayerAction; hand: number; step: number; automatic?:boolean }
   | {type:"auto";on:boolean}
-  | {type:"allowAuto";on:boolean}
   | { type: "addBot"; seatIndex?: number }
   | { type: "removeBot"; seatId: string }
   | { type: "kick"; seatId: string }

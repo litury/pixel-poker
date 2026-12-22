@@ -14,7 +14,6 @@ export interface SeatRecord extends RoomSeat {
 
 export interface RoomData {
   readyIds?:string[];
-  allowAuto?:boolean;
   reactions?:Record<string,number>;
   seats: (SeatRecord | null)[];
   tokens: Record<string, string>;
@@ -33,7 +32,6 @@ export function roomView(_room:RoomData, _name:string, _quick:boolean, _seatId: 
     quick: _quick,
     session:_quick && progressEnabled && _seatId?_room.seats.find(seat=>seat?.seatId===_seatId)?.session:undefined,
     code: _quick?"Быстрый стол":_name,
-    allowAuto:_room.allowAuto!==false,
     reactions:_room.reactions,
     readyIds:_room.readyIds,
 

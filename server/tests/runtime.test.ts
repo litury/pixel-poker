@@ -367,13 +367,13 @@ test("возврат в комнату и лигу после перезапус
     host.send({type:"auto",on:true});
     await host.waitAsync(packet=>packet.type==="state" && !!packet.view.seats[0]?.auto);
     host.send({type:"allowAuto",on:false});
-    await host.waitAsync(packet=>packet.type==="state" && packet.view.allowAuto===false && !packet.view.seats[0]?.auto && !!packet.view.seats[0]?.coached);
+    await host.waitAsync(packet=>packet.type==="error");
     host.send({type:"coach",on:false});
     await host.waitAsync(packet=>packet.type==="state" && !packet.view.seats[0]?.coached);
     host.send({type:"coach",on:true});
     await host.waitAsync(packet=>packet.type==="state" && !!packet.view.seats[0]?.coached);
     host.send({type:"auto",on:true});
-    await host.waitAsync(packet=>packet.type==="error");
+    await host.waitAsync(packet=>packet.type==="state" && !!packet.view.seats[0]?.auto);
     host.send({type:"addBot"});
     host.send({type:"start"});
     const before = await host.waitAsync(packet => packet.type === "state" && !!packet.view.game);
