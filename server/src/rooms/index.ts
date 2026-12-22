@@ -59,6 +59,19 @@ export class PokerRoom {
   private p_clock=new TurnTimer();
 
   get quick(){return this.name.startsWith("quick:");}
+  private p_draining=false;
+
+  beginDrain() {
+    this.p_draining=true;
+  }
+
+  get busy() {
+    return this.p_league ? this.p_league.matches.size>0 : !!this.p_room.game && !this.p_room.game.handOver;
+  }
+
+  canRejoin(_token:string) {
+    return this.p_league ? !!findDuel(this.p_league,_token) : !!this.p_room.tokens[_token];
+  }
   get deep(){return this.name.startsWith("quick:deep:");}
   private get buyIn(){return this.deep?deepTable.stack:START_STACK;}
   ready(){return this.p_queue.ready();}
@@ -202,6 +215,11 @@ export class PokerRoom {
   async messageAsync(_conn: Connection, _payload: ClientMessage | import("../../../lib/room/league").LeagueMessage) {
     const {token} = _conn;
     if (!this.p_clients.has(_conn)) return;
+    if(this.p_draining && (_payload.type==="queue" || _payload.type==="start" || _payload.type==="sit" ||
+      (_payload.type==="social" && ["challenge","accept"].includes(_payload.action)))) {
+      this.send(_conn,{type:"error",message:"Обновляем игру. Попробуйте чуть позже."});
+      return;
+    }
     if(this.p_league) {
       let audience:string[]|undefined;
       let finalHand:GameState|undefined;
@@ -383,6 +401,10 @@ export class PokerRoom {
   }
 
   private async dealHandAsync() {
+    if(this.p_draining) {
+      this.p_room.nextHandAt=null;
+      return;
+    }
     if(this.quick) fillTable(this.p_room,this.p_waiting,this.p_reservations,true,this.buyIn);
     this.p_room.reactions={};
     this.p_room.readyIds=[];
@@ -484,7 +506,8 @@ export class PokerRoom {
         await this.dealHandAsync();
       }
     }
-    const due=Math.min(this.p_clock.scheduleNext(this.p_room,this.quick)??Infinity,expiry);
+    const timer=this.p_draining && !this.busy ? null : this.p_clock.scheduleNext(this.p_room,this.quick);
+    const due=Math.min(timer??Infinity,expiry);
     const at=Number.isFinite(due)?due:null;
     const updates=await this.database.saveAsync(this.name, this.p_room, at,this.p_results);
     this.p_wallets.settle(this.p_room,updates);

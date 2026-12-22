@@ -1,0 +1,10 @@
+[Unit]
+Description=Pixel Poker external web and Telegram checks
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=pixel-poker-monitor
+EnvironmentFile=-/etc/pixel-poker-monitor/alerts.env
+ExecStart=/usr/bin/docker run --rm --pull=never --read-only --memory=96m --pids-limit=64 --cap-drop=ALL --security-opt=no-new-privileges -v /etc/pixel-poker-monitor/monitor.mjs:/monitor.mjs:ro -v /var/lib/pixel-poker-monitor:/state -e STATE_DIR=/state -e ALERT_WEBHOOK -e ALERT_BOT_TOKEN -e ALERT_CHAT_ID -e TELEGRAM_URL node:22-alpine sh -c 'status=0; EXPECTED_PLATFORM=web node /monitor.mjs https://pixelpoker.online || status=1; EXPECTED_PLATFORM=telegram node /monitor.mjs "$$TELEGRAM_URL" || status=1; exit $$status'
+TimeoutStartSec=90

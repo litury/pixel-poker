@@ -1,0 +1,24 @@
+services:
+  publish:
+    entrypoint: ["/bin/sh", "/publish.sh"]
+    pull_policy: always
+    restart: "no"
+    network_mode: none
+    volumes:
+      - site:/srv
+  proxy:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    mem_limit: 48m
+    cpus: 0.25
+    volumes:
+      - site:/srv:ro
+    configs:
+      - source: edge
+        target: /etc/nginx/conf.d/default.conf
+      - source: routes
+        target: /etc/nginx/routes.inc
+    networks: [default, dokploy-network]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network

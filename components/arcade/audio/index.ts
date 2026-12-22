@@ -73,7 +73,7 @@ export function setTension(_value:boolean){tension=_value;}
 const samples=new Map<string,AudioBuffer>();
 async function loadSampleAsync(_context:AudioContext,_name:string){
   try{
-    const response=await fetch("/pixel/"+_name+".mp3",{cache:"force-cache"});
+    const response=await fetch("/pixel/"+_name+".mp3?v="+import.meta.env.AUDIO_VERSION,{cache:"force-cache"});
     if(response.ok) samples.set(_name,await _context.decodeAudioData(await response.arrayBuffer()));
   }catch{return;}
 }
@@ -267,7 +267,7 @@ export async function playVoiceAsync(_file:string,_preview=false){
   const {context,speech}=mixer;
   try {
     const folder=currentLanguage()==="en"?"/voice/en/":"/voice/";
-    const response=await fetch(folder+_file+".mp3",{cache:"force-cache"});
+    const response=await fetch(folder+_file+".mp3?v="+import.meta.env.AUDIO_VERSION,{cache:"force-cache"});
     if(!response.ok || token!==request) return;
     const buffer=await context.decodeAudioData(await response.arrayBuffer());
     if(token!==request) return;

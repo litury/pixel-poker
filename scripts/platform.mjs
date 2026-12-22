@@ -48,7 +48,7 @@ try {
     const firstRequest = page.waitForRequest(/\/api\/(ticket|daily)$/);
     await page.goto(server.resolvedUrls.local[0] + route, { waitUntil: "domcontentloaded" });
     assert.equal(await page.locator('meta[name="platform"]').getAttribute("content"), "telegram");
-    assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), "https://poker.example.org/pixel/preview-v1.jpg");
+    assert.match(await page.locator('meta[property="og:image"]').getAttribute("content"), /^https:\/\/poker\.example\.org\/pixel\/preview-v1\.jpg\?v=[a-f0-9]{16}$/);
     if (route === "daily") await page.getByText("Повторить вход").click();
     assert.equal((await firstRequest).postDataJSON().proof, "test-proof");
     if (route === "league") {
@@ -77,6 +77,9 @@ try {
     return _route.fulfill({ status: 404 });
   });
   await broken.goto(server.resolvedUrls.local[0] + "league", { waitUntil: "commit" });
+  await broken.getByRole("button", { name: "Обновить" }).waitFor({ timeout: 8000 });
+  assert.equal(failures, 1);
+  await broken.getByRole("button", { name: "Обновить" }).click();
   await broken.getByRole("button", { name: "Обновить" }).waitFor({ timeout: 8000 });
   assert.equal(failures, 2);
 } finally {

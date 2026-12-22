@@ -59,7 +59,7 @@ function App() {
 }
 
 window.addEventListener("vite:preloadError", () => {
-  if (!navigator.onLine || location.pathname.startsWith("/room/") || location.pathname === "/solo") return;
+  if (!navigator.onLine || /^\/(room\/|solo\b|league\b|daily\b)/.test(location.pathname)) return;
   try {
     const key = "pixel-preload-retry";
     if (Date.now() - Number(sessionStorage.getItem(key)) < 60000) return;

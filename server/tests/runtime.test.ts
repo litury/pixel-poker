@@ -15,9 +15,9 @@ import {requestSubject} from "../src/auth";
 const PORT = 18791;
 const DATABASE = process.env.TEST_DATABASE_URL;
 
-async function startAsync(progress=true) {
+async function startAsync(progress=true,drainSeconds=0) {
   const child = spawn("bun", ["--no-env-file","server/src/index.ts"], {
-    env: {...process.env, DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",POKER_REVIEW_KEY:"",
+    env: {...process.env, DRAIN_SECONDS:String(drainSeconds), DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",POKER_REVIEW_KEY:"",
       TELEGRAM_BOT_TOKEN:"tg-test",VK_APP_ID:"123",VK_APP_SECRET:"vk-test",APP_ORIGINS:"http://127.0.0.1:" + PORT, ALLOW_GUESTS:"true",QUICK_PROGRESS:String(progress)},
     stdio:["ignore","pipe","inherit"],
   });
@@ -154,6 +154,47 @@ test("клиент VK и веб-гость играют за одним стол
   }finally{
     for(const player of players) player.socket.close();
     await stop();
+  }
+});
+
+test("при обновлении сервер принимает последний ход, но не начинает новую раздачу", {timeout:15000},async()=>{
+  assert.ok(DATABASE && new URL(DATABASE).pathname.endsWith("_test"));
+  const stop=await startAsync(true,6);
+  const code=makeRoomCode();
+  const proofs=[randomUUID(),randomUUID()];
+  const players:Awaited<ReturnType<typeof connectAsync>>[]=[];
+  let stopping:Promise<void>|undefined;
+  try{
+    for(const name of ["North","South"]){
+      const client=await connectAsync(PORT,code,proofs[players.length]);
+      players.push(client);
+      await client.waitAsync(message=>message.type==="state");
+      client.send({type:"sit",name});
+      await client.waitAsync(message=>message.type==="state" && !!message.view.mySeatId);
+    }
+    players[0].send({type:"start"});
+    const packet=await players[0].waitAsync(message=>message.type==="state" && !!message.view.game);
+    assert.ok(packet.type==="state" && packet.view.game);
+    const game=packet.view.game;
+    const actor=players[game.players[game.toAct].id===packet.view.mySeatId?0:1];
+    stopping=stop();
+    for(let attempt=0;attempt<30;attempt++){
+      if((await (await fetch("http://127.0.0.1:"+PORT+"/health")).json()).draining) break;
+      await new Promise(resolve=>setTimeout(resolve,30));
+    }
+    actor.send({type:"start"});
+    await actor.waitAsync(message=>message.type==="error" && message.message.includes("Обновляем"));
+    const other=actor===players[0]?1:0;
+    const closed=once(players[other].socket,"close");
+    players[other].socket.close();
+    await closed;
+    players[other]=await connectAsync(PORT,code,proofs[other]);
+    await players[other].waitAsync(message=>message.type==="state" && !!message.view.mySeatId);
+    actor.send({type:"act",hand:game.handNumber,step:game.history.length,action:{type:"fold"}});
+    await actor.waitAsync(message=>message.type==="state" && !!message.view.game?.handOver);
+  }finally{
+    for(const player of players) player.socket.close();
+    await (stopping??stop());
   }
 });
 

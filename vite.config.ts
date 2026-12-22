@@ -3,16 +3,32 @@ import solid from "vite-plugin-solid";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { readFile, writeFile } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+
+function mediaVersion(paths:string[]) {
+  const hash=createHash("sha256");
+  for(const path of paths.sort()) hash.update(path).update(readFileSync(resolve("public",path)));
+  return hash.digest("hex").slice(0,16);
+}
 
 const publicKeys = ["GAME_PLATFORM", "TELEGRAM_BOT", "YANDEX_GAME_ID", "YANDEX_HOSTED", "VK_APP_ID", "PAIRING_ORIGIN"];
 export default defineConfig(() => {
   let cover = "";
   let platform = "web";
   const commit = process.env.SOURCE_COMMIT || "";
+  const audioVersion=mediaVersion(readdirSync("public",{recursive:true,encoding:"utf8"})
+    .filter(path=>path.endsWith(".mp3")));
+  const versioned=(path:string)=>"/"+path+"?v="+mediaVersion([path]);
   if (commit && !/^[a-f0-9]{40}$/.test(commit)) throw new Error("Invalid SOURCE_COMMIT");
   return {
   envPrefix: [],
+  experimental: {
+    renderBuiltUrl(filename,context) {
+      if(context.type==="public" && filename.startsWith("pixel/")) return versioned(filename.split("?")[0]);
+      return undefined;
+    }
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.DEV_PORT ?? 5191),
@@ -34,11 +50,11 @@ export default defineConfig(() => {
         if(pairing && (!pairing.startsWith("https://") || new URL(pairing).origin!==pairing)) throw new Error("Invalid pairing origin");
         const site = new URL(setting("SITE_URL") || "http://127.0.0.1:5191");
         if (!["http:", "https:"].includes(site.protocol)) throw new Error("Invalid site URL");
-        cover = site.origin + "/pixel/preview-v1.jpg";
+        cover = site.origin + versioned("pixel/preview-v1.jpg");
         return {
-          define: Object.fromEntries(publicKeys.map(_key => [
+          define: { "import.meta.env.AUDIO_VERSION": JSON.stringify(audioVersion), ...Object.fromEntries(publicKeys.map(_key => [
             "import.meta.env.VITE_" + _key, JSON.stringify(setting(_key))
-          ]))
+          ])) }
         };
       },
       transformIndexHtml(_html) {

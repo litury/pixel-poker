@@ -5,6 +5,9 @@
 !vite.config.ts
 !index.html
 !deploy/frontend.conf
+!deploy/routes.inc
+!deploy/publish.sh
+!deploy/edge.conf
 !deploy/nginx.conf
 !deploy/traefik.conf
 !scripts/revision.sh

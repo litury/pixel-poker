@@ -28,5 +28,4 @@
 - [ ] Проверить ошибки и метрики без секретов, установить лимиты затрат и подготовить откат. Монетизацию и рекламу рассматривать отдельно, после проверки правил.
 
 Официальные страницы: [Telegram Mini Apps](https://core.telegram.org/bots/webapps), [условия Telegram](https://telegram.org/tos/bot-developers), [параметры запуска VK](https://dev.vk.com/ru/mini-apps/development/launch-params). Допуск игры к модерации не подтверждён.
-- Dokploy: передавать полный SHA текущего checkout через build arg `SOURCE_COMMIT` (в Compose также поддержан `GIT_COMMIT`). После проверки метаданных включить GitHub Variable `REQUIRE_RELEASE_SHA=true`. Без SHA сверяется отпечаток исходников, несовпадающий SHA всегда отклоняется.
-- Для отдельного Telegram задайте GitHub Variable `TELEGRAM_APP_URL` (HTTPS-корень Mini App, не t.me) и Secret `DOKPLOY_TELEGRAM_WEBHOOK`, если нужен второй триггер. Сборка должна использовать `VITE_GAME_PLATFORM=telegram`. Без URL workflow предупреждает, что Telegram не проверен.
+- Перед переходом на GHCR выполните последовательность из `deploy/OPERATIONS.md`. Пустой REGISTRY_MODE оставляет прежнюю сборку сайта, prepare публикует только SHA-образы, live переключает обе площадки с обязательной проверкой версии.

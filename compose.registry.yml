@@ -1,0 +1,75 @@
+services:
+  db:
+    extends:
+      file: compose.production.yml
+      service: db
+  api:
+    image: ghcr.io/litury/pixel-poker-api:${RELEASE_TAG:-production}
+    pull_policy: always
+    restart: unless-stopped
+    mem_limit: 224m
+    cpus: 0.6
+    stop_grace_period: 210s
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      default:
+      game:
+        aliases: [poker-api]
+    environment:
+      DATABASE_URL: postgres://poker:${POSTGRES_PASSWORD:?}@db:5432/poker
+      APP_ORIGINS: https://${POKER_HOST:?},https://${TELEGRAM_HOST:?}
+      TRUST_PROXY: "true"
+      ALLOW_GUESTS: ${ALLOW_GUESTS:-true}
+      QUICK_PROGRESS: ${QUICK_PROGRESS:-true}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      VK_APP_ID: ${VK_APP_ID:-}
+      VK_APP_SECRET: ${VK_APP_SECRET:-}
+      VK_SERVICE_TOKEN: ${VK_SERVICE_TOKEN:-}
+      OWNER_PASSCODE: ${OWNER_PASSCODE:-}
+      POKER_REVIEW_KEY: ${POKER_REVIEW_KEY:-}
+      DRAIN_SECONDS: "180"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8790/health').then(res=>process.exit(res.ok?0:1))"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 15s
+      timeout: 4s
+      retries: 5
+  publish:
+    extends:
+      file: deploy/edge.yml
+      service: publish
+    image: ghcr.io/litury/pixel-poker-web:${RELEASE_TAG:-production}
+    depends_on:
+      api:
+        condition: service_healthy
+  proxy:
+    extends:
+      file: deploy/edge.yml
+      service: proxy
+    networks: [game]
+    labels:
+      traefik.http.services.pixel-poker.loadbalancer.server.port: "80"
+      traefik.http.routers.pixel-poker.rule: Host(`${POKER_HOST}`)
+      traefik.http.routers.pixel-poker.entrypoints: websecure
+      traefik.http.routers.pixel-poker.tls.certresolver: letsencrypt
+      traefik.http.routers.pixel-poker-http.rule: Host(`${POKER_HOST}`)
+      traefik.http.routers.pixel-poker-http.entrypoints: web
+      traefik.http.routers.pixel-poker-http.middlewares: pixel-poker-https
+      traefik.http.middlewares.pixel-poker-https.redirectscheme.scheme: https
+networks:
+  dokploy-network:
+    external: true
+  game:
+    name: pixel-poker-game
+    external: true
+volumes:
+  poker_data:
+  site:
+configs:
+  edge:
+    file: ./deploy/edge.conf
+  routes:
+    file: ./deploy/routes.inc

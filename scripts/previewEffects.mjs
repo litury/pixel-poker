@@ -11,7 +11,7 @@ for (const [source, target, status] of [["/solo/", "/solo", 308], ["/room/ABCDE/
 }
 const cover = await fetch(origin + "/pixel/preview-v1.jpg");
 assert.equal(cover.status, 200);
-assert.match(cover.headers.get("cache-control"), /stale-while-revalidate=604800/);
+assert.match(cover.headers.get("cache-control"), /no-cache/);
 const output = ".visual/effects";
 await mkdir(output, { recursive: true });
 const files = await Array.fromAsync(glob("public/{pixel,voice}/**/*.*"));

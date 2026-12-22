@@ -1,0 +1,11 @@
+[Unit]
+Description=Pixel Poker host and backup status
+After=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=pixel-poker-host
+EnvironmentFile=/etc/pixel-poker/host.env
+ExecStart=/bin/bash /etc/pixel-poker/host-check.sh
+TimeoutStartSec=45
+UMask=0077

@@ -1,0 +1,29 @@
+services:
+  publish:
+    extends:
+      file: deploy/edge.yml
+      service: publish
+    image: ghcr.io/litury/pixel-poker-telegram:${RELEASE_TAG:-production}
+  proxy:
+    extends:
+      file: deploy/edge.yml
+      service: proxy
+    networks: [game]
+    labels:
+      traefik.http.services.poker-tg-live.loadbalancer.server.port: "80"
+      traefik.http.routers.poker-tg-live.rule: Host(`${TELEGRAM_HOST:?}`)
+      traefik.http.routers.poker-tg-live.entrypoints: websecure
+      traefik.http.routers.poker-tg-live.tls.certresolver: letsencrypt
+networks:
+  dokploy-network:
+    external: true
+  game:
+    name: pixel-poker-game
+    external: true
+volumes:
+  site:
+configs:
+  edge:
+    file: ./deploy/edge.conf
+  routes:
+    file: ./deploy/routes.inc

@@ -36,6 +36,12 @@ interface Client {
   queued: number;
 }
 const entries = new WeakMap<Request, Entry>();
+function rejoin(_entry:Entry) {
+  const room=_entry.room.startsWith("QUICK-")
+    ? [...rooms.values()].find(candidate=>candidate.quick && candidate.hasPlace(_entry.player))
+    : rooms.get(_entry.room);
+  return room?.canRejoin(_entry.player) ? room : undefined;
+}
 const clients = new Map<string, Client>();
 const accounts=database.accounts(
   player=>[...clients.values()].some(client=>client.entry.player===player) ||
@@ -56,7 +62,7 @@ const revision = (await Bun.file("revision.txt").text().catch(() => "local")).tr
 const commit = (await Bun.file("commit.txt").text().catch(() => "")).trim();
 const routes = apiRoutes(tickets.issueAsync, async () => {
   await database.healthAsync();
-  return Response.json({ ok: true, rooms: rooms.size, connections: clients.size, runtime: Bun.version, revision, commit });
+  return Response.json({ ok: true, draining: stopping, rooms: rooms.size, connections: clients.size, runtime: Bun.version, revision, commit });
 }, collect(database.metricAsync), counters(database.countAsync), accounts, daily(database),
 database.progress, database.training);
 
@@ -119,13 +125,14 @@ const app = new Elysia({
       if (!origins.has(request.headers.get("origin") ?? "")) return status(403);
       const entry = tickets.consume(query.ticket, params.code);
       if (!entry) return status(401);
+      if (stopping && !rejoin(entry)) return status(503);
       entries.set(request, entry);
     },
     open(_socket) {
       const entry = entries.get(_socket.data.request);
       if (!entry) return _socket.close(1008);
       entries.delete(_socket.data.request);
-      const room = entry.room.startsWith("QUICK-")
+      const room = stopping ? rejoin(entry) : entry.room.startsWith("QUICK-")
         ? quickTable(entry.player, entry.room === "QUICK-DEEP") : getRoom(entry.room);
       if (!room) return _socket.close(1013);
       const raw = _socket.raw;
@@ -179,7 +186,7 @@ const app = new Elysia({
     if (/^\/(assets|pixel|voice)\/[\w./-]+$/.test(path) && !path.includes("..")) {
       const file = Bun.file("dist" + path);
       if (!await file.exists()) return status(404);
-      const cache = path.startsWith("/assets/") ? "public,max-age=31536000,immutable" : "public,max-age=86400,stale-while-revalidate=604800";
+      const cache = path.startsWith("/assets/") ? "public,max-age=31536000,immutable" : "no-cache";
       if (path.startsWith("/assets/") && /\.(js|css)$/.test(path) && /(?:^|,)\s*gzip\s*(?:,|$)/.test(request.headers.get("accept-encoding") ?? "")) {
         const compressed = Bun.file("dist" + path + ".gz");
         if (await compressed.exists()) return new Response(compressed, { headers: {
@@ -208,10 +215,19 @@ let stopping = false;
 async function shutdownAsync() {
   if (stopping) return;
   stopping = true;
+  stopRecovery();
+  const until=Date.now()+Math.min(180,Number(process.env.DRAIN_SECONDS??0))*1000;
+  if (!process.exitCode && until>Date.now()) {
+    const active=[...rooms.values()];
+    for (const room of active) room.beginDrain();
+    await Promise.all(active.map(room=>room.ready()));
+    while (!process.exitCode && Date.now()<until && active.some(room=>room.busy)) {
+      await Bun.sleep(200);
+    }
+  }
   const deadline = setTimeout(() => process.exit(1), 15000);
   deadline.unref();
   clearInterval(reset);
-  stopRecovery();
   tickets.dispose();
   await app.stop(true);
   await Promise.all([...rooms.values()].map(_room => _room.shutdownAsync()));

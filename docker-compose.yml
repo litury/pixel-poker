@@ -46,6 +46,8 @@ services:
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8790/health').then(res=>process.exit(res.ok?0:1))"]
       interval: 10s
+      start_period: 15s
+      start_interval: 1s
       timeout: 5s
       retries: 5
   proxy:
