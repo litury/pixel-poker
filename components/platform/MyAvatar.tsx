@@ -11,9 +11,9 @@ function Monogram(_props: {
 }) {
   const hash = () => Array.from(_props.seed).reduce((total, letter) => total * 31 + letter.charCodeAt(0) >>> 0, 0);
   const letter = () => _props.name.match(/[\p{L}\p{N}]/u)?.[0] ?? String.fromCharCode(65 + hash() % 26);
-  return <span aria-hidden class="pixel-initial" style={{
+  return <span aria-hidden class="pixel-initial" data-initial={Array.from(letter().toUpperCase())[0]} style={{
     "background-color": colors[hash() % colors.length]
-  }}>{Array.from(letter().toUpperCase())[0]}</span>;
+  }} />;
 }
 function Photo(_props: {
   url: string;

@@ -12,6 +12,7 @@
 .host-mark.vk {background:#0768d9}
 .avatar.seat-portrait {position:relative;container-type:inline-size}
 .avatar.own-avatar {background:#171934}
+.pixel-initial::before {content:attr(data-initial)}
 .avatar .pixel-initial {
   position:absolute;inset:0;display:grid;place-items:center;border:2px solid #ffdf97;
   border-radius:15%;font:400 49cqw/1 var(--pixel);color:#fff3d4;text-shadow:0 2px #151632
