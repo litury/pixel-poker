@@ -35,7 +35,7 @@ async function capture(page,name){
 async function languageCheck(){
   const page=await openPage({width:320,height:568},"en-US");
   await page.goto(base);
-  await page.getByRole("link",{name:"Quick table",exact:true}).waitFor();
+  await page.getByRole("link",{name:/Quick table.*200/}).waitFor();
   await capture(page,"english-lobby");
   await page.getByLabel("Settings",{exact:true}).click();
   const crt=page.getByRole("button",{name:"CRT effect"});
@@ -223,43 +223,6 @@ async function ranking(viewport){
   await page.close();
 }
 
-try{
-  await languageCheck();
-  for(const [width,height] of [[320,568],[390,844],[1280,800]]){
-    const viewport={width,height};
-    const page=await openPage(viewport);
-    await page.goto(base);
-    await page.locator(".lobby").waitFor();
-    await capture(page,"lobby");
-    const lobby=await page.evaluate(()=>({
-      readyMs:Math.round(performance.now()),
-      transferredKiB:Math.round([...performance.getEntriesByType("navigation"),...performance.getEntriesByType("resource")].reduce((total,entry)=>total+entry.transferSize,0)/1024),
-    }));
-    console.log("Lobby",width,lobby);
-    assert.ok(lobby.transferredKiB <= 250, "Lobby exceeds 250 KiB at " + width);
-    await page.getByRole("button",{name:"Мои фишки"}).click();
-    await page.locator(".progress-total").filter({hasText:"Сегодня"}).waitFor();
-    await capture(page,"progress");
-    await page.getByText("Итоги быстрого стола",{exact:true}).click();
-    await page.locator("dialog .segments button").last().click();
-    await page.getByText("Здесь раздачи",{exact:false}).waitFor();
-    await page.keyboard.press("Escape");
-    await page.locator("dialog[open]").waitFor({state:"detached"});
-    const artwork=await page.evaluate(()=>performance.getEntriesByType("resource")
-      .filter(entry=>entry.decodedBodySize>0).map(entry=>new URL(entry.name).pathname));
-    const background=await page.evaluate(()=>matchMedia("(max-aspect-ratio: 4/5)").matches?"portrait":"lake");
-    assert.ok(artwork.some(path=>path==="/pixel/"+background+".avif"||path==="/pixel/"+background+".webp"),"Missing lobby background");
-    assert.ok(!artwork.some(path=>path.startsWith("/voice/")),"Unexpected lobby voice download");
-    const quick=page.locator(".lobby-menu .gold");
-    assert.equal(await quick.getAttribute("href"),"/room/QUICK-PLAY");
-    if(width===390){
-      await quick.click();
-      await page.locator(".seat.mine .pocket").waitFor();
-      await page.locator(".table-back").click();
-      await page.locator(".exit-sheet .key.red").click();
-      await page.locator(".lobby").waitFor();
-    }
-    await page.locator('.lobby-menu a[href="/solo"]').click();
 async function privateSeatExitCheck(){
   const pages=await Promise.all([0,1,2].map(()=>openPage({width:911,height:700})));
   const [host,second,third]=pages;
@@ -323,6 +286,43 @@ async function interruptedExitCheck(){
   }
 }
 
+try{
+  await languageCheck();
+  for(const [width,height] of [[320,568],[390,844],[1280,800]]){
+    const viewport={width,height};
+    const page=await openPage(viewport);
+    await page.goto(base);
+    await page.locator(".lobby").waitFor();
+    await capture(page,"lobby");
+    const lobby=await page.evaluate(()=>({
+      readyMs:Math.round(performance.now()),
+      transferredKiB:Math.round([...performance.getEntriesByType("navigation"),...performance.getEntriesByType("resource")].reduce((total,entry)=>total+entry.transferSize,0)/1024),
+    }));
+    console.log("Lobby",width,lobby);
+    assert.ok(lobby.transferredKiB <= 250, "Lobby exceeds 250 KiB at " + width);
+    await page.getByRole("button",{name:"Мои фишки"}).click();
+    await page.locator(".progress-total").filter({hasText:"Сегодня"}).waitFor();
+    await capture(page,"progress");
+    await page.getByText("Итоги быстрого стола",{exact:true}).click();
+    await page.locator("dialog .segments button").last().click();
+    await page.getByText("Здесь раздачи",{exact:false}).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({state:"detached"});
+    const artwork=await page.evaluate(()=>performance.getEntriesByType("resource")
+      .filter(entry=>entry.decodedBodySize>0).map(entry=>new URL(entry.name).pathname));
+    const background=await page.evaluate(()=>matchMedia("(max-aspect-ratio: 4/5)").matches?"portrait":"lake");
+    assert.ok(artwork.some(path=>path==="/pixel/"+background+".avif"||path==="/pixel/"+background+".webp"),"Missing lobby background");
+    assert.ok(!artwork.some(path=>path.startsWith("/voice/")),"Unexpected lobby voice download");
+    const quick=page.locator(".lobby-menu .gold");
+    assert.equal(await quick.getAttribute("href"),"/room/QUICK-PLAY");
+    if(width===390){
+      await quick.click();
+      await page.locator(".seat.mine .pocket").waitFor();
+      await page.locator(".table-back").click();
+      await page.locator(".exit-sheet .key.red").click();
+      await page.locator(".lobby").waitFor();
+    }
+    await page.locator('.lobby-menu a[href="/solo"]').click();
     await page.locator(".seat.mine .pocket").waitFor();
     const navigation=page.locator(".table-back:visible");
     assert.equal(await navigation.count(),1);
@@ -392,11 +392,11 @@ async function interruptedExitCheck(){
     await ranking(viewport);
     console.log(width+"×"+height+" OK");
   }
+  await privateSeatExitCheck();
+  await interruptedExitCheck();
   assert.deepEqual(errors,[]);
 }finally{
   await browser.close();
   clearTimeout(deadline);
 }
 process.exit(process.exitCode??0);
-  await privateSeatExitCheck();
-  await interruptedExitCheck();

@@ -8,7 +8,8 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { currentLanguage } from "@/lib/language";
 import { readPractice, SERIES_LENGTH } from "@/lib/training";
 import { useGame } from "@/store";
-import { makeRoomCode } from "@/lib/room/protocol";
+import { makeRoomCode, START_STACK } from "@/lib/room/protocol";
+import { rankedTable } from "@/lib/room/progress";
 import { router } from "./navigation";
 import { count } from "@/lib/analytics";
 
@@ -62,10 +63,10 @@ export function Lobby() {
       <h1 class="logo" aria-label="Pixel Poker"/>
       <ProgressStrip/>
       <div class="lobby-menu">
-        <a class="key gold" href="/room/QUICK-PLAY" onClick={() => count("quick_click")} onPointerDown={() => void import("./Room").catch(() => {})}><Icon name="play"/>{en() ? "Quick table" : "Быстрый стол"}</a>
+        <a class="key gold" href="/room/QUICK-PLAY" onClick={() => count("quick_click")} onPointerDown={() => void import("./Room").catch(() => {})}><Icon name="play"/>{en() ? "Quick table" : "Быстрый стол"} <small><span class="chip" /> {START_STACK}</small></a>
         <div class="menu-links lobby-secondary">
           <a href="/solo"><Icon name="cards"/>{resume() ? (en() ? "Resume" : "Продолжить") + " · " + hands() + "/" + SERIES_LENGTH : en() ? "Practice" : "С ботами"}</a>
-          <a href="/league"><Icon name="duel"/>{en() ? "Duel · Elo" : "Дуэль · Elo"}</a>
+          <a href="/league"><Icon name="duel"/><span>{en() ? "Duel" : "Дуэль"}<br/><small>Elo · <span class="chip" />&nbsp;{rankedTable.stack}</small></span></a>
         </div>
         <div class="menu-links lobby-secondary">
           <a href="/daily"><Icon name="sun"/>{en() ? "Daily hand" : "Раздача дня"}</a>
