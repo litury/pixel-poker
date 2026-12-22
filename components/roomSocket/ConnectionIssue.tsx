@@ -19,6 +19,7 @@ export function ConnectionIssue(_props: {
     <strong>Нет связи с сервером</strong>
     <span>{_props.playing ?? false ? "Игра продолжается. Пытаемся вернуться…" : "Пробуем подключиться снова…"}</span>
     <button class="key gold" onClick={() => location.reload()}>Повторить</button>
+    <a class="small-link" href="/">В лобби</a>
     {!(_props.playing ?? false) && <a class="small-link" href="/solo">Играть с ботами</a>}
   </div>;
   };

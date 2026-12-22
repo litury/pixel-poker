@@ -30,7 +30,7 @@ function follow(_event: MouseEvent) {
   const anchor = _event.target instanceof Element && _event.target.closest<HTMLAnchorElement>("a[href]");
   if (!anchor || anchor.target || anchor.hasAttribute("download") || anchor.origin !== location.origin) return;
   _event.preventDefault();
-  if (anchor.dataset.replace) router.replace(anchor.href);
+  if (anchor.dataset.replace || anchor.pathname === "/" && !anchor.search && !anchor.hash) router.replace(anchor.href);
   else router.push(anchor.href);
 }
 
@@ -74,7 +74,7 @@ function Recovery() {
   count("client_error");
   return <main class="lab"><section class="frame" role="alert">
     <h1>Не удалось открыть экран</h1>
-    <p>Проверьте соединение и попробуйте снова.</p>
+    <p>Произошла ошибка в игре. Обновите экран или вернитесь в лобби.</p>
     <button class="key gold" onClick={() => location.reload()}>Обновить</button>
     <button class="key" onClick={() => location.assign("/")}>В лобби</button>
   </section></main>;

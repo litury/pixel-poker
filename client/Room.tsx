@@ -20,6 +20,7 @@ export default function Room(_props: { code: string }) {
   let joining = false;
   let joined = false;
   if (!quick) count("private_open");
+  let leaving = false;
   let timer: number | undefined;
 
   function notify(_text: string, _error: boolean) {
@@ -50,7 +51,7 @@ export default function Room(_props: { code: string }) {
           const label = currentLanguage() === "en" ? "Rejoined your previous table: " : "Вернулись за прежний стол ";
           notify(label + view.game.sb + "/" + view.game.bb, false);
         }
-        if (!view.mySeatId && !view.waitingForSeat) {
+        if (!leaving && !view.mySeatId && !view.waitingForSeat) {
           send({ type: "sit", name: savedName() || "P" + crypto.randomUUID().slice(0, 3).toUpperCase() });
         }
       }
@@ -67,7 +68,10 @@ export default function Room(_props: { code: string }) {
   return <>
     <Show when={notice()}><div role={error() ? "alert" : "status"} class="notice">{notice()}</div></Show>
     <TableIdentity><TableScreen quickLimit={quick ? (code === "QUICK-DEEP" ? "2/5" : "1/2") : undefined}
-      resume={() => send({type:"back"})} connected={connected()} leave={_afterHand => send({ type: "leave", afterHand: _afterHand })}
+      resume={() => send({type:"back"})} connected={connected()} leave={_afterHand => {
+        leaving = true;
+        send({ type: "leave", afterHand: _afterHand });
+      }}
       management={connected() ? <RoomPanel send={send}/> : <span>Подключение…</span>}/></TableIdentity>
   </>;
 }

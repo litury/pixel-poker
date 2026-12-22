@@ -223,6 +223,69 @@ try{
       await page.locator(".lobby").waitFor();
     }
     await page.locator('.lobby-menu a[href="/solo"]').click();
+async function privateSeatExitCheck(){
+  const pages=await Promise.all([0,1,2].map(()=>openPage({width:911,height:700})));
+  const [host,second,third]=pages;
+  try{
+    for(const [index,page] of pages.entries()){
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      await page.goto(base+"/room/EXIT3");
+      await page.locator(".room-panel input").fill("Test"+index);
+      if(page===third){
+        await host.getByRole("button",{name:"Начать",exact:true}).hover();
+        await host.mouse.down();
+      }
+      await page.locator(".room-panel form button").click();
+      await page.getByRole("button",{name:"Выйти из-за стола"}).waitFor();
+    }
+    await host.locator(".room-code").filter({hasText:"3/6"}).waitFor();
+    await host.mouse.up();
+    await second.locator(".move-feed button.table-back").hover();
+    await second.mouse.down();
+    await host.getByRole("button",{name:/^Рейз$/i}).click();
+    await host.locator(".submit-bet").click({delay:350});
+    await second.getByRole("button",{name:/^Колл /i}).waitFor();
+    await second.mouse.up();
+    await second.getByRole("button",{name:"Продолжить",exact:true}).click();
+    for(const page of [third,second]){
+      await page.getByRole("button",{name:"Выйти из-за стола"}).click();
+      await page.getByRole("button",{name:"Выйти сейчас",exact:true}).click();
+      await page.locator(".lobby").waitFor();
+    }
+    await host.waitForFunction(()=>document.querySelectorAll(".stage button.seat-tag").length===1 ||
+      document.body.innerText.includes("Не удалось открыть экран"));
+    assert.equal(await host.locator(".stage button.seat-tag").count(),1);
+  }finally{
+    await Promise.all(pages.map(page=>page.close()));
+  }
+}
+
+async function interruptedExitCheck(){
+  const page=await openPage({width:390,height:844});
+  try{
+    let interrupt=true;
+    await page.routeWebSocket("**/ws/**",socket=>{
+      const server=socket.connectToServer();
+      socket.onMessage(message=>{
+        if(interrupt && JSON.parse(String(message)).type==="leave"){
+          interrupt=false;
+          socket.close();
+          server.close();
+        }else server.send(message);
+      });
+    });
+    await page.goto(base+"/room/RETRY");
+    await page.locator(".room-panel input").fill("Retry");
+    await page.locator(".room-panel form button").click();
+    await page.locator("button.table-back").click();
+    await page.getByRole("button",{name:"Выйти сейчас"}).click();
+    await page.locator("dialog[open]").getByRole("button",{name:"Повторить"}).click();
+    await page.locator(".lobby").waitFor();
+  }finally{
+    await page.close();
+  }
+}
+
     await page.locator(".seat.mine .pocket").waitFor();
     const navigation=page.locator(".table-back:visible");
     assert.equal(await navigation.count(),1);
@@ -298,3 +361,5 @@ try{
   clearTimeout(deadline);
 }
 process.exit(process.exitCode??0);
+  await privateSeatExitCheck();
+  await interruptedExitCheck();
