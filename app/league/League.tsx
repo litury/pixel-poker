@@ -1,4 +1,5 @@
 import { usePortrait } from "@/components/platform/portrait";
+import { rankedTable } from "@/lib/room/progress";
 import { gamePlatform } from "@/lib/platform";
 import { untrack, For, createMemo, createSignal, Show } from "solid-js";
 import { useText } from "@/components/locale";
@@ -43,13 +44,13 @@ function League(_props: {
   const fallback = gamePlatform() === "vk" ? "VK" : "Telegram";
   const [name, rename] = createSignal(savedName());
   const [rules, setRules] = createSignal(false);
-  const contentView = () => {
   const ready = createMemo(() => !!leagueState.view);
   const showResult = createMemo(() => {
     const view = leagueState.view;
     return !_props.ranking && !leagueState.dismissed && !friends() && !!view && !view.waiting &&
       !!view.result && !!view.me && !!view.social && (!view.result.friendly || leagueState.played);
   });
+  const contentView = () => {
     const panelState = {
       get me() {
         return me();
@@ -101,7 +102,7 @@ function League(_props: {
         <button class="square" aria-label={rulesTitle()} aria-haspopup="dialog" onClick={() => setRules(true)}><Icon name="info" /></button>
       </div> : <div class="duel-heading"><h1>{textState.t("Рейтинговая дуэль")}</h1>
         <div class="duel-rules"><span><Icon name="cards" />{ROUNDS} {textState.t("раздач")}</span><span><Icon name="clock" />{DUEL_SECONDS}{textState.en ? "s per turn" : " с на ход"}</span><span><Icon name="duel" />{textState.t("1 на 1")}</span></div></div>}
-      {!_props.ranking && <p class="note">{textState.en ? "Autoplay counts toward Elo" : "Автоход тоже влияет на Elo"}</p>}
+      {!_props.ranking && <p class="note"><span class="chip" /> {rankedTable.stack} · {textState.en ? "Blinds 2/5 · Autoplay counts" : "Блайнды 2/5 · Автоход влияет на Elo"}</p>}
       <div class="rank-overview" aria-label={textState.t("Ваш рейтинг")} role="group">
         <MyAvatar />
         <span class="division"><RankBadge rating={panelState.me?.rating ?? 1000} />{textState.t(division(panelState.me?.rating ?? 1000))}</span>
@@ -134,7 +135,8 @@ function League(_props: {
       {leagueState.view && <Show keyed when={String(String(friends()))}>{_key => <Players view={leagueState.view!} send={leagueState.send} selected={leagueState.selected} select={leagueState.selectPlayer} />}</Show>}
       {!_props.ranking && !leagueState.view?.waiting && <a class="small-link desktop-return" href="/ranking"><Icon name="trophy" />{textState.t("Таблица лидеров")}</a>}
       {!_props.ranking && <Disclosure label="Как выиграть дуэль?" icon="info">
-        <p>На старте у каждого 200 фишек. Заберите все фишки соперника или наберите больше к концу шестой раздачи. При равном счёте будет ничья.</p>
+        <p>{textState.en ? "Bring 500 chips. Keep your final stack. Lead after six hands or win all chips to win the duel. Equal stacks draw." : "Каждый берёт 500 фишек и забирает свой итоговый стек. Побеждает тот, у кого больше фишек после шести раздач или кто забрал все фишки раньше. При равенстве ничья."}</p>
+        <p>{textState.en ? "If you quit or time out, your opponent takes the current pot. Rematches are free." : "При сдаче или поражении по времени текущий банк получает соперник. Реванш бесплатный."}</p>
         <p>{textState.en ? "First timeout: auto-check or fold. Two missed turns in a row or surrender lose the duel." : "Первый пропуск: авточек или пас. Два пропуска подряд или сдача означают поражение."}</p>
         <p>Пропала связь? Вернитесь за 45 секунд.</p>
       </Disclosure>}
@@ -143,7 +145,7 @@ function League(_props: {
       <Leaderboard view={leagueState.view!} send={leagueState.send} select={leagueState.selectPlayer} />
       <a class="small-link desktop-return" href="/league"><Icon name="duel" />{textState.t("К дуэли")}</a>
       {rules() && <Popup menu title={rulesTitle()} close={() => setRules(false)}>
-        <p>{textState.en ? "Chips: manual quick table profit, excluding bonuses. Season: 3 points per win, 1 per draw." : "Фишки: прибыль за быстрым столом без бонусов и автохода. Сезон: 3 очка за победу, 1 за ничью."}</p>
+        <p>{textState.en ? "Chips: quick tables and ranked duels, including autoplay, no bonuses. Season: 3 points per win, 1 per draw." : "Фишки: прибыль за быстрыми столами и в рейтинговых дуэлях с учётом автохода, без бонусов. Сезон: 3 очка за победу, 1 за ничью."}</p>
         <p>{textState.en ? "Start at 1000 Elo. Beating stronger players earns more points." : "Вы начинаете с 1000 Elo. Чем сильнее соперник, тем больше очков даёт победа."}</p>
         <p>{textState.en ? "Autoplay counts toward Elo. Practice, private challenges and rematches do not." : "Автоход влияет на Elo. Тренировки, личные вызовы и реванши не меняют рейтинг."}</p>
         <dl class="tiers">{<For each={[1000, ...levels]}>{points => <div><dt class="division"><RankBadge rating={points} />{textState.t(division(points))}</dt><dd>{points === 1000 ? textState.en ? "Below 1030" : "до 1030" : points} Elo</dd></div>}</For>}</dl>

@@ -18,7 +18,7 @@ export function parseReview(_value:string):Review|null{
       board.some(card=>!Number.isInteger(card) || card<0 || card>51)) return null;
     if(!Array.isArray(moves) || !moves.length || moves.length>60 ||
       moves.some(move=>!Array.isArray(move) || move.length!==5 || move.some((part,index)=>
-        !Number.isInteger(part) || part<0 || part>[3,1,7,400,400][index]))) return null;
+        !Number.isInteger(part) || part<0 || part>[3,1,7,1000,1000][index]))) return null;
     return {board,moves};
   }catch{return null;}
 }

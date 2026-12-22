@@ -10,6 +10,27 @@ function pair(){
 }
 
 describe("league",()=>{
+  it("возвращает конечный стек без повторной выплаты банка",()=>{
+    const state=pair();
+    const duel=findDuel(state,"Ada")!;
+    expect(duel.game).toMatchObject({sb:2,bb:5});
+    duel.game.handOver=true;
+    duel.game.players[0].stack=650;
+    duel.game.players[1].stack=350;
+    leagueMessage(state,duel.ids[1],{type:"leave"},1);
+    expect(duel.ids.map(token=>leagueView(state,token,2).result?.chipDelta)).toEqual([150,-150]);
+  });
+  it("отменяет дуэль без списаний и Elo при одинаковом сроке отключения",()=>{
+    const state=pair();
+    for(const token of ["Ada","Ben"]) presence(state,token,false,1);
+    advanceLeague(state,60000);
+    for(const token of ["Ada","Ben"]){
+      const result=leagueView(state,token,60000).result;
+      expect(result).toMatchObject({reason:"void",delta:0});
+      expect(result?.chipDelta).toBeUndefined();
+      expect(state.users.get(token)?.games).toBe(0);
+    }
+  });
   it("сохраняет готовность соперника, но не отключившегося игрока",()=>{
     const state=pair();
     const duel=findDuel(state,"Ada")!;
@@ -27,6 +48,7 @@ describe("league",()=>{
     leagueMessage(state,"Ada",{type:"deal",hand},6);
     advanceLeague(state,6);
     expect(duel.game.handNumber).toBe(hand+1);
+    expect(duel.game).toMatchObject({sb:2,bb:5});
   });
   it("ускоряет только текущую раздачу по согласию обоих игроков",()=>{
     const state=pair();

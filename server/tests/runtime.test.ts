@@ -397,6 +397,8 @@ test("возврат в комнату и лигу после перезапус
     const original = await players[0].waitAsync(packet => packet.type === "league" && !!packet.table);
     assert.ok(original.type === "league" && original.table);
     assert.equal(original.table.seats.filter(seat=>seat?.profile?.platform==="web").length,2);
+    assert.equal(original.table.game?.bb,5);
+    assert.equal((await (await post("progress",device,{})).json()).wallet.reserved,500);
     await stopAsync();
     stopAsync = await startAsync();
     const returned = await connectAsync(PORT,code,first);
@@ -414,6 +416,11 @@ test("возврат в комнату и лигу после перезапус
     const result = await winner.waitAsync(packet => packet.type === "league" && !!packet.result);
     assert.ok(result.type === "league");
     assert.equal(result.me?.rating,1016);
+    const paid=(await (await post("progress",device,{})).json()).wallet;
+    assert.equal(paid.reserved,0);
+    assert.equal(paid.balance,2082+result.result!.chipDelta!);
+    assert.equal(paid.entries[0].kind,"duel");
+    assert.equal(paid.balance+(await (await post("progress",second,{})).json()).wallet.balance,4082);
     assert.equal((await post("progress",first,{feedback:{kind:"conduct",target:result.me!.id}})).status,400);
     assert.equal((await post("progress",first,{feedback:{kind:"invalid"}})).status,400);
     assert.equal((await post("progress",second,{feedback:{kind:"conduct",target:result.me!.id}})).status,201);

@@ -62,7 +62,7 @@ export function Leaderboard(_props: Props) {
       {disabled() && model.tab === "chips" && <small>{textState.en ? "Chip tracking is off" : "Учёт фишек выключен"}</small>}
       {!disabled() && model.tab === "chips" && <>
         <Segments label={textState.en ? "Period" : "Период"} labels={textState.en ? ["All time", "This week"] : ["За всё время", "Эта неделя"]} index={period()} select={choose} />
-        <small>{textState.en ? "Quick table profit · No bonuses or autoplay" : "Прибыль за быстрым столом · Без бонусов и автохода"}</small>
+        <small>{textState.en ? "Quick tables and ranked duels · No bonuses" : "Прибыль за быстрым столом и в лиге · Без бонусов"}</small>
         {!!period() && <small>{textState.en ? "Resets Monday at 00:00 UTC" : "Новый зачёт: пн, 00:00 UTC"}</small>}
       </>}
       {model.tab === "season" && <small>{_props.view.month} · {textState.en ? "Win +3 · Draw +1" : "Победа +3 · Ничья +1"}</small>}

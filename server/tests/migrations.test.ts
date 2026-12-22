@@ -30,6 +30,7 @@ test("upgrades legacy league transactionally and persists independent matches",a
       await client.query("INSERT INTO poker_players(id,provider,subject) VALUES($1,'web',$2)",[token,String(index)]);
       leagueMessage(legacy,token,{type:"queue",name:"Guest"+index},1);
     }
+    for(const match of legacy.matches.values()) delete match.buyIn;
     leagueMessage(legacy,second,{type:"leave"},2);
     const rival=legacy.users.get(second)!.id;
     leagueMessage(legacy,first,{type:"follow",id:rival,enabled:true},3);
@@ -81,6 +82,8 @@ test("upgrades legacy league transactionally and persists independent matches",a
     const loaded=(await leagueRepositoryAsync(pool)).state;
     assert.equal(leagueView(loaded,first,0).social?.contacts[0].id,rival);
     assert.equal(leagueView(loaded,fourth,0).result?.delta,16);
+    assert.equal(leagueView(loaded,fourth,0).result?.chipDelta??null,null);
+    assert.equal((await client.query("SELECT FROM poker_chip_log WHERE kind='duel'")).rowCount,0);
     assert.equal(loaded.matches.size,0);
     assert.deepEqual((await client.query("SELECT sum(hands)::int hands,sum(folds)::int folds FROM poker_play_stats WHERE mode='duel'")).rows,[{hands:2,folds:1}]);
     await client.query(`WITH accounts AS (

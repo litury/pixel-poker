@@ -1,5 +1,6 @@
 import { applyAction, applyTimeout, newHand, type GameState, type PlayerAction } from "../game";
 import {publicReview,type Review} from "./review";
+import {rankedTable} from "./progress";
 import {blocked,clearChallenges,recordMeeting,socialAction,socialView,type Network,type SocialMessage,type SocialView} from "./social";
 import { DUEL_SECONDS, MAX_SEATS, NEXT_HAND_MS, react, redactGame, START_STACK, type RoomView } from "./protocol";
 
@@ -44,10 +45,12 @@ export interface Outcome {
   delta: number;
   opponent: string;
   score: number;
-  reason: "chips" | "timeout" | "quit";
+  chipDelta?:number;
+  reason: "chips" | "timeout" | "quit" | "void";
 }
 
 export interface Duel {
+  buyIn?:number;
   missed?:Record<string,boolean>;
   id:string;
   usedAuto?:string[];
@@ -129,23 +132,27 @@ function finish(_state:LeagueState, _duel:Duel, _score:number, _reason:Outcome["
   const month=new Date(_now).toISOString().slice(0,7);
   const [first,second] = _duel.ids.map(token=>_state.users.get(token)!);
   const expected = 1 / (1 + 10 ** ((second.rating-first.rating)/400));
-  const delta = _duel.friendly?0:Math.round(32 * (_score-expected));
+  const cancelled=_reason==="void";
+  const delta = _duel.friendly || cancelled?0:Math.round(32 * (_score-expected));
+  const final=_duel.game.players.map(player=>player.stack);
+  if(!_duel.game.handOver && !cancelled) final[_score===1?0:1]+=_duel.game.players.reduce((sum,player)=>sum+player.totalCommitted,0);
   const outcomes:Outcome[]=[];
   for (const [index,player] of [first,second].entries()) {
     const points = index && delta ? -delta : delta;
     const value = index ? 1-_score : _score;
     const rival=index?first:second;
-    recordMeeting(_state,player.id,rival.id,value);
-    if(!_duel.friendly){
+    if(!cancelled) recordMeeting(_state,player.id,rival.id,value);
+    if(!_duel.friendly && !cancelled){
       player.points=(player.month===month?player.points??0:0)+(value===1?3:value===0?0:1);
       player.month=month;
       player.rating += points;
       player.games++;
       if(value===1) player.wins++;
     }
-    const stacks=_reason==="chips" ? [_duel.game.players[index].stack,_duel.game.players[1-index].stack] : undefined;
+    const stacks=cancelled?undefined:[final[index],final[1-index]];
+    const chipDelta=_duel.buyIn && !cancelled ? final[index]-_duel.buyIn : undefined;
     const review=publicReview(_duel.game);
-    const outcome={score:value,delta:points,opponent:rival.name,opponentId:rival.id,friendly:!!_duel.friendly,reason: _reason,stacks,review};
+    const outcome={score:value,delta:points,chipDelta,opponent:rival.name,opponentId:rival.id,friendly:!!_duel.friendly,reason: _reason,stacks,review};
     outcomes.push(outcome);
     _state.results.set(player.id,outcome);
     _state.matches.delete(player.id);
@@ -172,10 +179,10 @@ function startMatch(_state:LeagueState,_ids:string[],_now:number,_friendly:boole
     const {id,name}=_state.users.get(entry)!;
     clearChallenges(_state,id);
     _state.results.delete(id);
-    return {id,name,stack:START_STACK,isHuman:true};
+    return {id,name,stack:_friendly?START_STACK:rankedTable.stack,isHuman:true};
   });
-  const game=newHand(seats,crypto.getRandomValues(new Uint8Array(1))[0]%2,{handNumber:1});
-  const match={id:crypto.randomUUID(),ids: _ids,game,offline:{},deadline:_now+turnMs,friendly: _friendly};
+  const game=newHand(seats,crypto.getRandomValues(new Uint8Array(1))[0]%2,{handNumber:1,...(!_friendly && rankedTable)});
+  const match={id:crypto.randomUUID(),ids: _ids,game,offline:{},deadline:_now+turnMs,friendly: _friendly,buyIn:_friendly?undefined:rankedTable.stack};
   _state.onEvent?.("match_start");
   for(const seat of seats) _state.matches.set(seat.id,match);
   _state.onDuelChange?.(match);
@@ -315,9 +322,10 @@ export function advanceLeague(_state:LeagueState,_now:number) {
   }
   for(const duel of new Set(_state.matches.values())) {
     const {game}=duel;
-    const expired=game.players.findIndex(player=>duel.offline[player.id]<=_now);
-    if(expired>=0) {
-      finish(_state,duel,Number(expired===1),"timeout",_now);
+    const [first,second]=game.players.map(player=>duel.offline[player.id]??Infinity);
+    if(Math.min(first,second)<=_now) {
+      if(first===second) finish(_state,duel,.5,"void",_now);
+      else finish(_state,duel,Number(second<first),"timeout",_now);
       continue;
     }
     if(!game.handOver && _now>=duel.deadline){
@@ -336,7 +344,7 @@ export function advanceLeague(_state:LeagueState,_now:number) {
       duel.reactions={};
       duel.readyIds=[];
       duel.usedAuto=[];
-      duel.game=newHand(game.players,1-game.button,{handNumber:game.handNumber+1});
+      duel.game=newHand(game.players,1-game.button,{handNumber:game.handNumber+1,sb:game.sb,bb:game.bb});
       settle(_state,duel,_now);
     }
     const actor=duel.game.players[duel.game.toAct];

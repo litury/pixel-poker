@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { signed } from "@/lib/room/progress";
 import { MenuDock } from "@/components/menu";
 import { SeatAvatar } from "@/components/table";
 import { MyAvatar } from "@/components/platform/MyAvatar";
@@ -55,8 +56,9 @@ export function DuelResultScreen(_props: Props) {
       <div class="result-summary">
         <div class="result-head" role="status">
           <div class="result-art" aria-hidden>{effect() === "loss" && <Icon name="cards" />}</div>
-          <h1>{title()}</h1>
-          <p>{reason()}</p>
+          <h1>{result.reason==="void" ? textState.en ? "Cancelled" : "Матч отменён" : title()}</h1>
+          <p>{result.reason==="void" ? textState.en ? "Both disconnected · No changes" : "Оба отключились · Без изменений" : reason()}
+            {result.chipDelta!=null && <> · <span class="chip" /> {signed(result.chipDelta)}</>}</p>
         </div>
         <div class="result-seats">
           <span><MyAvatar />{textState.t("Вы")}</span>

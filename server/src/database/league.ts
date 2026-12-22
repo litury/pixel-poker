@@ -3,6 +3,7 @@ import {newLeague,type Duel,type LeagueState,type Outcome,type Rank} from "../..
 import type {Network} from "../../../lib/room/social";
 import {handCounts} from "../../../lib/room/playStats";
 import {saveCountsAsync,type Sample} from "./playStats";
+import {settleChipsAsync} from "./chips";
 
 type LinkKind="contacts"|"pending"|"blocked"|"follows";
 const links:LinkKind[]=["contacts","pending","blocked","follows"];
@@ -29,7 +30,7 @@ async function loadAsync(_pool:Pool){
   const meetings=await _pool.query("SELECT owner,opponent AS id,wins,losses,ties FROM poker_meetings ORDER BY position");
   for(const {owner,...meeting} of meetings.rows) state.network.get(owner)!.recent.push(meeting as Network["recent"][number]);
   const outcomes=await _pool.query<Outcome & {profile:string}>(`
-    SELECT profile,opponent AS "opponentId",opponent_name AS opponent,friendly,reason,score,delta,stacks,review
+    SELECT profile,opponent AS "opponentId",opponent_name AS opponent,friendly,reason,score,delta,chip_delta AS "chipDelta",stacks,review
     FROM poker_outcomes WHERE current_result`);
   for(const {profile,stacks,review,...result} of outcomes.rows){
     state.results.set(profile,{...result,stacks:stacks??undefined,review:review??undefined});
@@ -86,7 +87,7 @@ export async function leagueRepositoryAsync(_pool:Pool){
     const updates=new Map<Duel,string>();
     for(const duel of dirty){
       const {game,deadline,reconnectUntil,offline,auto,usedAuto,coaching,reactions,missed}=duel;
-      const json=JSON.stringify({game,deadline,reconnectUntil,offline,auto,usedAuto,coaching,reactions,missed});
+      const json=JSON.stringify({game,deadline,reconnectUntil,offline,auto,usedAuto,coaching,reactions,missed,buyIn:duel.buyIn});
       updates.set(duel,json);
     }
     if(!changed.size && !updates.size && !completed.size && !samples.length) return;
@@ -105,14 +106,22 @@ export async function leagueRepositoryAsync(_pool:Pool){
         if(!state.results.has(id)) await client.query("UPDATE poker_outcomes SET current_result=false WHERE profile=$1 AND current_result",[id]);
       }
       for(const [duel,outcomes] of completed){
-        await client.query("UPDATE poker_duels SET ended_at=now(),runtime=NULL WHERE id=$1",[duel.id]);
+        const closed=await client.query("UPDATE poker_duels SET ended_at=now(),runtime=NULL WHERE id=$1 AND ended_at IS NULL",[duel.id]);
+        if(!closed.rowCount) throw new Error("Duel already settled or missing");
+        if(duel.buyIn){
+          const stakes=await client.query("DELETE FROM poker_stakes WHERE player=ANY($1::uuid[]) AND room='ranked-v1' AND amount=$2",[duel.ids,duel.buyIn]);
+          if(stakes.rowCount!==2 || outcomes.reduce((sum,result)=>sum+(result.chipDelta??0),0)!==0) throw new Error("Invalid duel settlement");
+        }
         for(const [index,result] of outcomes.entries()){
           const player=state.users.get(duel.ids[index])!;
+          if(result.chipDelta!=null) await settleChipsAsync(client,{
+            player:duel.ids[index],name:player.name,net:result.chipDelta,automatic:false,hand:duel.game.handNumber,session_id:duel.id
+          },duel.id);
           await client.query("UPDATE poker_outcomes SET current_result=false WHERE profile=$1 AND current_result",[player.id]);
-          await client.query(`INSERT INTO poker_outcomes(duel,profile,opponent,opponent_name,friendly,score,delta,rating_after,reason,stacks,review,current_result)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+          await client.query(`INSERT INTO poker_outcomes(duel,profile,opponent,opponent_name,friendly,score,delta,rating_after,reason,stacks,review,current_result,chip_delta)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
             [duel.id,player.id,result.opponentId,result.opponent,result.friendly,result.score,result.delta,player.rating,
-              result.reason,result.stacks,result.review,state.results.get(player.id)===result]);
+              result.reason,result.stacks,result.review,state.results.get(player.id)===result,result.chipDelta]);
         }
       }
       await client.query("COMMIT");
