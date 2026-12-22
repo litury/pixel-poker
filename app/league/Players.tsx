@@ -66,10 +66,10 @@ export function Players(_props: Props & {
     const meeting = social.recent.find(entry => entry.id === selected?.id)?.meeting;
     const saved = () => _props.view.friends?.some(entry => entry.id === selected?.id);
     const row = (_player: Rank) => {
-      const available = social.available.includes(_player.id);
+      const available = () => social.available.includes(_player.id);
       return <Show keyed when={String(_player.id)}>{_key => <div class="person">
-      <button onClick={() => _props.select(_player)}>{avatar(_player)}<span>{name(_player)}<small>{_player.rating} Elo{available ? " · В лиге" : ""}</small></span></button>
-      {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", _player.id)}>×</button></> : available && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
+      <button onClick={() => _props.select(_player)}>{avatar(_player)}<span>{name(_player)}<small>{_player.rating} Elo{available() ? " · В лиге" : ""}</small></span></button>
+      {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", _player.id)}>×</button></> : available() && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
     </div>}</Show>;
     };
     return <>

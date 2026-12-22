@@ -127,6 +127,24 @@ async function duel(viewport){
   await players[0].locator("dialog .key.red").click();
   await players[1].locator(".duel-result .share-button").waitFor();
   await capture(players[1],"result");
+  if(viewport.width===390){
+    const winner=players[1];
+    const visitor=await openPage(viewport);
+    await winner.evaluate(()=>document.querySelector('meta[name="platform"]').content="vk");
+    await winner.setViewportSize({width:390,height:490});
+    const result=await winner.locator(".results-page").elementHandle();
+    await result.evaluate(element=>element.scrollTop=100);
+    await visitor.goto(base+"/ranking");
+    await visitor.locator(".rank-name").first().click();
+    await visitor.waitForFunction(()=>!!history.state?.pixelPanel);
+    assert.equal(await result.evaluate(element=>element.scrollTop),100);
+    const profile=await visitor.locator("dialog[open]").elementHandle();
+    const online=await visitor.locator(".rank-heading [role=status]").textContent();
+    await players[0].close();
+    await visitor.waitForFunction(value=>document.querySelector(".rank-heading [role=status]")?.textContent!==value,online);
+    assert.ok(await profile.evaluate(element=>element.isConnected && element.open));
+    await visitor.close();
+  }
   for(const page of players) await page.close();
 }
 
@@ -138,6 +156,25 @@ async function ranking(viewport){
   const rows=page.locator(".rank-rows tbody tr");
   await rows.nth(1).waitFor();
   await capture(page,"leaderboard");
+  if(viewport.width===390){
+    await page.evaluate(()=>document.querySelector('meta[name="platform"]').content="vk");
+    await page.setViewportSize({width:911,height:460});
+    const ranking=page.locator(".ranking-page");
+    await page.mouse.move(450,340);
+    await page.mouse.wheel(0,120);
+    await page.waitForFunction(()=>document.querySelector(".ranking-page").scrollTop>0);
+    const before=await ranking.evaluate(element=>element.scrollTop);
+    const status=page.locator(".rank-heading [role=status]");
+    const online=await status.textContent();
+    const guest=await openPage(viewport);
+    await guest.goto(base+"/ranking");
+    await guest.locator(".rank-rows").waitFor();
+    await page.waitForFunction(value=>document.querySelector(".rank-heading [role=status]")?.textContent!==value,online);
+    assert.equal(await ranking.evaluate(element=>element.scrollTop),before);
+    await guest.close();
+    await page.setViewportSize(viewport);
+    await page.evaluate(()=>document.querySelector('meta[name="platform"]').content="web");
+  }
   await page.getByRole("button",{name:"Как меняется рейтинг?"}).click();
   await page.waitForFunction(()=>!!history.state?.pixelPanel);
   await page.goBack();

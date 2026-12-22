@@ -1,5 +1,6 @@
 import { watch } from "@/client/reactivity";
 import { createMemo, createSignal } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { useRoomSocket } from "@/components/roomSocket";
 import { useArcade } from "@/components/arcade";
 import type { ClientMessage } from "@/lib/room/protocol";
@@ -8,16 +9,17 @@ import { useGame } from "@/store";
 import { track } from "@/lib/analytics";
 import { cue, setScene } from "@/components/arcade/audio";
 export function useLeague(_token: string) {
+  const [menu, update] = createStore<{view?: LeagueView}>({});
+  const [match, setMatch] = createSignal<LeagueView>();
   const model = {
     get view() {
-      return view();
+      return match() ?? menu.view;
     }
   };
   const arcadeState = useArcade();
   const [change, setChange] = createSignal(0);
   const [dismissed, dismiss] = createSignal(false);
   const [played, markPlayed] = createSignal(false);
-  const [view, update] = createSignal<LeagueView>();
   const [selected, selectPlayer] = createSignal<Rank>();
   watch(() => [], () => {
     const resetSelection = () => selectPlayer(undefined);
@@ -68,7 +70,11 @@ export function useLeague(_token: string) {
         cue(promoted ? "promotion" : data.result.score === 1 ? "duelWin" : data.result.score === 0 ? "loss" : "split");
       }
       if (data.table) useGame.getState().applyRoomView(data.table);
-      update(data);
+      if (data.table) setMatch(data);
+      else {
+        update("view", reconcile({...data, finalHand: undefined}));
+        setMatch(undefined);
+      }
     }
   });
   const send = (_message: LeagueMessage) => {

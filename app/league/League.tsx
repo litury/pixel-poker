@@ -1,6 +1,6 @@
 import { usePortrait } from "@/components/platform/portrait";
 import { gamePlatform } from "@/lib/platform";
-import { untrack, For, createSignal, Show } from "solid-js";
+import { untrack, For, createMemo, createSignal, Show } from "solid-js";
 import { useText } from "@/components/locale";
 import { ConnectionIssue } from "@/components/roomSocket";
 import { playerToken, saveName, savedName } from "@/lib/room/identity";
@@ -44,6 +44,12 @@ function League(_props: {
   const [name, rename] = createSignal(savedName());
   const [rules, setRules] = createSignal(false);
   const contentView = () => {
+  const ready = createMemo(() => !!leagueState.view);
+  const showResult = createMemo(() => {
+    const view = leagueState.view;
+    return !_props.ranking && !leagueState.dismissed && !friends() && !!view && !view.waiting &&
+      !!view.result && !!view.me && !!view.social && (!view.result.friendly || leagueState.played);
+  });
     const panelState = {
       get me() {
         return me();
@@ -64,9 +70,9 @@ function League(_props: {
     </div>}
     {leagueState.error && <span class="notice">{leagueState.error}</span>}
   </>;
-    if (!leagueState.view) return <><MenuLoading label={_props.ranking ? "Рейтинг" : "Лига"} /><ConnectionIssue /></>;
+    if (!ready()) return <><MenuLoading label={_props.ranking ? "Рейтинг" : "Лига"} /><ConnectionIssue /></>;
     const me = () => leagueState.view?.me;
-    if (!_props.ranking && !leagueState.dismissed && !friends() && !leagueState.view.waiting && leagueState.view.result && panelState.me && leagueState.view.social && (!leagueState.view.result.friendly || leagueState.played)) {
+    if (showResult()) {
       return <DuelResultScreen view={leagueState.view!} send={leagueState.send} online={leagueState.online} error={leagueState.error} change={leagueState.change} dismiss={() => {
         leagueState.dismiss(true);
         leagueState.warn("");
@@ -80,7 +86,7 @@ function League(_props: {
         return rankProgress(panelState.me?.rating ?? 1000).floor;
       }
     };
-    const status = <span role="status" class={leagueState.online ? "connected" : ""}><Icon name="signal" />{leagueState.online ? textState.t("В сети:") + " " + leagueState.view.online : textState.t("Подключение…")}</span>;
+    const status = <span role="status" class={leagueState.online ? "connected" : ""}><Icon name="signal" />{leagueState.online ? textState.t("В сети:") + " " + leagueState.view?.online : textState.t("Подключение…")}</span>;
     const rulesTitle = () => textState.en ? "How ratings work" : "Как меняется рейтинг?";
     return <main class={"lab league" + (_props.ranking ? " ranking-page" : "")}>
     {!leagueState.online && <ConnectionIssue />}
@@ -90,7 +96,7 @@ function League(_props: {
         {!_props.ranking && status}
       </div>
       {_props.ranking ? <div class="rank-heading">
-        <h1>{leagueState.view.testLeague ? textState.en ? "Test rankings" : "Тестовый рейтинг" : textState.t("Рейтинг")}</h1>
+        <h1>{leagueState.view?.testLeague ? textState.en ? "Test rankings" : "Тестовый рейтинг" : textState.t("Рейтинг")}</h1>
         {status}
         <button class="square" aria-label={rulesTitle()} aria-haspopup="dialog" onClick={() => setRules(true)}><Icon name="info" /></button>
       </div> : <div class="duel-heading"><h1>{textState.t("Рейтинговая дуэль")}</h1>
@@ -133,7 +139,7 @@ function League(_props: {
         <p>Пропала связь? Вернитесь за 45 секунд.</p>
       </Disclosure>}
       {_props.ranking && <>
-      {leagueState.view.testLeague && <small class="note">{textState.en ? "Includes browser tests. Separate from live rankings." : "Здесь есть матчи автотестов. На основной рейтинг они не влияют."}</small>}
+      {leagueState.view?.testLeague && <small class="note">{textState.en ? "Includes browser tests. Separate from live rankings." : "Здесь есть матчи автотестов. На основной рейтинг они не влияют."}</small>}
       <Leaderboard view={leagueState.view!} send={leagueState.send} select={leagueState.selectPlayer} />
       <a class="small-link desktop-return" href="/league"><Icon name="duel" />{textState.t("К дуэли")}</a>
       {rules() && <Popup menu title={rulesTitle()} close={() => setRules(false)}>
@@ -145,7 +151,7 @@ function League(_props: {
       </>}
     </section>
     <MenuDock>
-      {_props.ranking ? <a class="key gold" href="/league"><Icon name="duel" />{textState.t("К дуэли")}</a> : !leagueState.view.waiting && <a class="key" href="/ranking"><Icon name="trophy" />{textState.t("Рейтинг")}</a>}
+      {_props.ranking ? <a class="key gold" href="/league"><Icon name="duel" />{textState.t("К дуэли")}</a> : !leagueState.view?.waiting && <a class="key" href="/ranking"><Icon name="trophy" />{textState.t("Рейтинг")}</a>}
     </MenuDock>
   </main>;
   };
