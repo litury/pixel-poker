@@ -2,6 +2,14 @@ name: Pixel Poker
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/bots.yml
+      - compose.bot-*.yml
+      - deploy/telegram.Dockerfile*
+      - deploy/telegram.mjs
+      - scripts/telegram-dev.mjs
+      - lib/telegramPractice.ts
+      - lib/__tests__/telegramPractice.test.ts
   pull_request:
     branches: [main]
   workflow_dispatch:
