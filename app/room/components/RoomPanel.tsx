@@ -1,3 +1,5 @@
+import { usePortrait } from "@/components/platform/portrait";
+import { gamePlatform } from "@/lib/platform";
 import { For } from "solid-js";
 import { createSignal, createMemo, Show } from "solid-js";
 import { savedName, saveName } from "@/lib/room/identity";
@@ -16,12 +18,15 @@ export function RoomPanel(_props: {
       return room();
     },
     get name() {
-      return name();
+      return hosted ? portrait()?.name || fallback : name();
     }
   };
   const textState = useText();
   const [picked, pick] = createSignal("");
   const room = createMemo(() => useGame(state => state.room));
+  const hosted = gamePlatform() !== "web";
+  const portrait = usePortrait();
+  const fallback = gamePlatform() === "vk" ? "VK" : "Telegram";
   const [name, rename] = createSignal(savedName());
   const contentView = () => {
     const panelState = {
@@ -48,15 +53,15 @@ export function RoomPanel(_props: {
     {!currentRoom.quick && !panelState.me && players() < 6 && <form class="inline-form" onSubmit={event => {
         event.preventDefault();
         if (!model.name.trim()) return;
-        saveName(model.name.trim());
+        if (!hosted) saveName(model.name.trim());
         const seatIndex = picked() !== "" && !currentRoom.seats[Number(picked())] ? Number(picked()) : undefined;
         _props.send({
           type: "sit",
-          name: model.name.trim(),
+          name: hosted ? fallback : model.name.trim(),
           seatIndex
         });
       }}>
-      <input id="name-input" placeholder="Имя" aria-label="Ваше имя" value={model.name} onInput={event => rename(event.target.value)} maxlength={16} />
+      {hosted ? <strong>{model.name}</strong> : <input id="name-input" placeholder="Имя" aria-label="Ваше имя" value={model.name} onInput={event => rename(event.target.value)} maxlength={16} />}
       <select aria-label="Место за столом" value={picked() && !currentRoom.seats[Number(picked())] ? picked() : ""} onInput={event => pick(event.target.value)}>
         <option value="">Любое</option>
         {<For each={currentRoom.seats}>{(seat, index) => !seat && <option value={index()}>№ {index() + 1}</option>}</For>}

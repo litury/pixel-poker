@@ -6,16 +6,14 @@ import { Feedback } from "@/components/progress/Feedback";
 import { ShareCard } from "@/components/sharing";
 import { gamePlatform } from "@/lib/platform";
 import { MyAvatar } from "@/components/platform/MyAvatar";
-import { selectPortrait, usePortrait, usePortraitSlot } from "@/components/platform/portrait";
-import { PlayStats, usePlayerSummary, requestProgress } from "@/components/progress";
+import { usePortrait } from "@/components/platform/portrait";
+import { PlayStats, usePlayerSummary } from "@/components/progress";
 import { savedName } from "@/lib/room/identity";
 import { BalanceStrip } from "../ProgressStrip";
 import { cue } from "@/components/arcade/audio";
-import { Disclosure, Icon, useArcade } from "@/components/arcade";
+import { Disclosure, Icon } from "@/components/arcade";
 import { useText } from "@/components/locale";
-import { Avatar } from "@/components/cards";
-import { avatarCosts, badges, newProfile, readProfile, saveProfile, readPractice, trainingTip } from "@/lib/training";
-const portraitsBySlot = ["Пика", "Бубна", "Трефа", "Черва", "Дама червей", "Король пик"];
+import { badges, newProfile, readProfile, readPractice, trainingTip } from "@/lib/training";
 const levels = ["6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 const thresholds = [0, 25, 50, 75, 100, 125, 160, 200, 300];
 function TrainingLevel(_props: {
@@ -52,7 +50,6 @@ export default function ProfilePage() {
       return portrait();
     }
   };
-  const arcadeState = useArcade();
   const textState = useText();
   const [ready, setReady] = createSignal(false);
   const [profile, setProfile] = createSignal(newProfile());
@@ -60,22 +57,7 @@ export default function ProfilePage() {
   const [best, record] = createSignal<number | null>(null);
   const [name, rename] = createSignal("");
   const summary = usePlayerSummary();
-  const [visibility, setVisibility] = createSignal<"idle" | "saving" | "error">("idle");
-  async function togglePrivacyAsync() {
-    setVisibility("saving");
-    try {
-      await requestProgress({
-        privateProfile: !model.summary?.privateProfile
-      });
-      setVisibility("idle");
-    } catch {
-      setVisibility("error");
-    }
-    window.dispatchEvent(new Event("pixel-progress-changed"));
-  }
-  const [portraits, showPortraits] = createSignal(false);
   const portrait = usePortrait();
-  const slot = usePortraitSlot();
   const goals = () => Number(model.profile.today >= 5) + Number(model.profile.todayWins >= 2);
   watch(() => [], () => {
     function refresh() {
@@ -105,18 +87,6 @@ export default function ProfilePage() {
       window.removeEventListener("pixel-training-updated", refresh);
     };
   });
-  function choose(_avatar: number) {
-    const next = {
-      ...readProfile(),
-      avatar: _avatar
-    };
-    if (next.xp < avatarCosts[_avatar] && _avatar !== slot()) return;
-    cue("avatar");
-    setProfile(next);
-    saveProfile(next);
-    selectPortrait(model.portrait?.account, true, _avatar);
-    showPortraits(false);
-  }
   const contentView = () => {
     if (!ready()) return <MenuLoading label="Профиль" />;
     const focus = () => trainingTip(model.profile.reviews);
@@ -124,21 +94,8 @@ export default function ProfilePage() {
     <section class="frame">
       <div class="duel-nav desktop-return"><a href="/"><Icon name="back" />Лобби</a><a href="/ranking">Мой рейтинг<Icon name="arrow" /></a></div>
       <div class="profile-id">
-        <button aria-label={textState.en ? "Choose avatar" : "Выбрать аватар"} aria-expanded={portraits()} aria-controls="portraits" onClick={() => showPortraits(!portraits())}><MyAvatar /><svg class="portrait-edit" aria-hidden viewBox="0 0 16 16" fill="currentColor"><path d="M2 10h2V8h2V6h2V4h2v2h2v2h-2v2H8v2H6v2H2zM11 3V1h2v2h2v2h-2v1h-1V4h-1z" /></svg></button>
+        <MyAvatar />
         <div><h1>{model.portrait?.name || model.summary?.name || name() || "Игрок"}</h1><TrainingLevel xp={model.profile.xp} /></div>
-      </div>
-      <div id="portraits" hidden={!portraits()}>
-        {portraits() && <div class="skins portrait-options">
-          {model.portrait && <button aria-label={model.portrait.label} aria-pressed={!model.portrait.manual} onClick={() => {
-              if (model.portrait) selectPortrait(model.portrait.account, false);
-              showPortraits(false);
-              cue("avatar");
-            }}><MyAvatar preview /><small>{model.portrait.label}</small></button>}
-          {<For each={avatarCosts}>{(xp, index) => <Show when={model.profile.xp >= xp || slot() === index()}><button aria-label={textState.en ? ["Spade", "Diamond", "Club", "Heart", "Queen of hearts", "King of spades"][index()] : portraitsBySlot[index()]} aria-pressed={(!model.portrait || model.portrait.manual) && slot() === index()} onClick={() => choose(index())}>
-            <Avatar slot={index()} />
-          </button></Show>}</For>}
-        </div>}
-        {avatarCosts.some(cost => cost > model.profile.xp) && <small>{textState.en ? "Next avatar: " : "Следующий аватар: "}{avatarCosts.find(cost => cost > model.profile.xp)} XP</small>}
       </div>
       <BalanceStrip progress={model.summary} />
       {focus() && <p>Совет тренера: {focus()?.text}</p>}
@@ -187,20 +144,6 @@ export default function ProfilePage() {
                     cue("avatar");
                   }}><i />{label}{locked() && <small>{index() === 1 ? "1 награда" : "2 награды"}</small>}</button>;
                 }}</For>}</div>
-      </Disclosure>
-      <Disclosure label={textState.t("Приватность")} icon="lock">
-        {model.portrait && <p>{textState.en ? "While in the league, your platform, name and photo may appear in rankings and friends lists." : "Пока вы в лиге, другие игроки могут видеть вашу платформу, имя и фото в рейтинге и списке друзей."}</p>}
-        <p>{textState.en ? "Daily counters exclude names, cards and IDs. Online stats are saved to your account without cards." : "В общих счётчиках нет имён, карт и ID. Статистика онлайн-игр хранится в аккаунте без карт."}</p>
-        {(model.summary?.premium || model.summary?.privateProfile) && gamePlatform() !== "yandex" && <button class="setting" disabled={visibility() === "saving"} aria-pressed={!!model.summary?.privateProfile} onClick={togglePrivacyAsync}>
-          <span>{textState.en ? "Hide from rankings" : "Скрыть из рейтингов"}</span><span class="lever" aria-hidden />
-        </button>}
-        {visibility() === "error" && <p role="alert">{textState.en ? "Could not save setting" : "Не удалось сохранить настройку"}</p>}
-        <p>{model.summary?.privateProfile ? textState.en ? "Hidden from rankings. Players at your table still see you." : "Профиль скрыт из рейтингов. За столом вас по-прежнему видно." : textState.en ? "Your nickname, balance and manual profit are public. Style appears after 50 manual hands in one mode." : "Ник, баланс и прибыль за ручную игру открыты. Стиль появится после 50 ручных раздач в одном режиме."}</p>
-        <button class="setting" disabled={navigator.doNotTrack === "1" && !arcadeState.options.analytics} aria-pressed={arcadeState.options.analytics} onClick={() => arcadeState.toggle("analytics")}>
-          {textState.t("Статистика возвращений")}<span class="lever" aria-hidden />
-        </button>
-        <p>{textState.en ? "A random ID links visits, game events and time to first move. Turning this off removes the ID, not past data." : "Случайный ID связывает визиты, игровые события и время до первого хода. Отключение удаляет ID с устройства, но не прошлые данные."}</p>
-        {navigator.doNotTrack === "1" && <p>{textState.en ? "Do Not Track is on." : "Включён Do Not Track."}</p>}
       </Disclosure>
       </div>
     </section>

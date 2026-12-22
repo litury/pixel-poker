@@ -49,7 +49,7 @@ export function Players(_props: Props & {
       me: own
     } = _props.view;
     const selected = _props.selected;
-    const profile = (_player: Rank) => _props.view.profiles?.[_player.id];
+    const profile = (_player: Rank) => _props.view.profiles?.[_player.id] ?? _player.profile;
     const name = (_player: Rank) => profile(_player)?.displayName ?? _player.name;
     const avatar = (_player: Rank) => <SeatAvatar mine={false} profile={profile(_player)} slot={_player.avatar ?? 0} />;
     if (!own || !social || _props.view.waiting || selected?.guest) return selected ? <Popup menu title={name(selected)} close={() => _props.select()}>
@@ -69,7 +69,7 @@ export function Players(_props: Props & {
       const available = social.available.includes(_player.id);
       return <Show keyed when={String(_player.id)}>{_key => <div class="person">
       <button onClick={() => _props.select(_player)}>{avatar(_player)}<span>{name(_player)}<small>{_player.rating} Elo{available ? " · В лиге" : ""}</small></span></button>
-      {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", _player.id)}>×</button></> : available && !social.hidden && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
+      {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", _player.id)}>×</button></> : available && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
     </div>}</Show>;
     };
     return <>
@@ -89,7 +89,6 @@ export function Players(_props: Props & {
       {social.pending.length > 0 && <><h3>Заявки</h3>{social.pending.map(row)}</>}
       {social.contacts.length ? social.contacts.map(row) : <p>Откройте карточку соперника после дуэли и отправьте заявку.</p>}
       {!!social.recent.length && <><h3>Недавние соперники</h3>{social.recent.map(row)}</>}
-      <button class="setting" aria-pressed={social.hidden} onClick={() => action("privacy", own.id)}><span>Не беспокоить<small>Скрыть онлайн и отключить вызовы и заявки</small></span><span class="lever" /></button>
       {<For each={social.blocked}>{entry => <button class="small-link" onClick={() => action("unblock", entry.id)}>Разблокировать · {entry.name}</button>}</For>}
     </Disclosure>}
     {selected && <Popup menu title={name(selected)} close={() => _props.select()}>
@@ -97,7 +96,7 @@ export function Players(_props: Props & {
         <PublicStats player={selected} profile={profile(selected)} />
         {friend(selected.id) && <small>{social.available.includes(selected.id) ? "В лиге" : "Сейчас недоступен"}</small>}
         {meeting && <strong>Личный счёт: {meeting.wins} : {meeting.losses}{meeting.ties > 0 && <> · Ничьих: {meeting.ties}</>}</strong>}
-        {social.available.includes(selected.id) && !social.hidden && !social.outgoing && !social.incoming.length && <button class="key mint" onClick={() => {
+        {social.available.includes(selected.id) && !social.outgoing && !social.incoming.length && <button class="key mint" onClick={() => {
             action("challenge", selected.id);
             _props.select();
           }}>Вызвать без Elo</button>}

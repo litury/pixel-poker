@@ -79,17 +79,6 @@ export class PokerRoom {
     if(this.p_league) await this.saveLeagueAsync(this.p_league);
     else this.broadcastState();
   }
-  updateAvatar(_token:string,_slot:number){
-    this.enqueue(async()=>{
-      const state=this.p_league;
-      const user=state?.users.get(_token);
-      if(!state || !user || user.avatar===_slot) return;
-      user.avatar=_slot;
-      state.revision=(state.revision??0)+1;
-      state.onChange?.(_token);
-      await this.saveLeagueAsync(state);
-    });
-  }
   refreshVisibility(){
     this.enqueue(async()=>{
       if(this.p_league && this.p_publisher.needsRefresh(this.database)) await this.saveLeagueAsync(this.p_league);
@@ -193,7 +182,7 @@ export class PokerRoom {
   async disconnectAsync(_conn: Connection) {
     if (!this.p_clients.delete(_conn)) return;
     const { token } = _conn;
-    if ([...this.p_clients].some(client => client.token === token)) return;
+    if ([...this.p_clients].some(client => client.token === token)) return this.refreshPortraitAsync();
     const queued = this.p_waiting.delete(token);
     const reserved = this.p_reservations.delete(token);
     if (this.p_league) {
@@ -535,7 +524,7 @@ export class PokerRoom {
     if (_conn.socket.readyState !== WebSocket.OPEN) return;
     if (_conn.socket.bufferedAmount > 512 * 1024) return _conn.socket.terminate();
     const view=_msg.type==="state"?_msg.view:undefined;
-    if(view?.mySeatId){
+    if(view){
       for(const client of this.p_clients){
         const id=this.p_room.tokens[client.token];
         const seat=id && view.seats.find(item=>item?.seatId===id);

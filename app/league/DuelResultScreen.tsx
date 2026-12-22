@@ -62,7 +62,7 @@ export function DuelResultScreen(_props: Props) {
           <span><MyAvatar />{textState.t("Вы")}</span>
           <strong>{result.stacks ? result.stacks.join(" : ") : "VS"}</strong>
           <button disabled={!opponent} onClick={() => select(opponent)}><span>{_props.view.rivalPortrait?.displayName ?? result.opponent}</span>
-            <SeatAvatar mine={false} crew={false} profile={_props.view.rivalPortrait} slot={_props.view.rivalPortrait?.avatar ?? opponent?.avatar ?? 0} /></button>
+            <SeatAvatar mine={false} profile={_props.view.rivalPortrait} slot={0} /></button>
         </div>
         <div class="result-rating">
           <div><span class="division"><RankBadge rating={me.rating} />{promoted() ? "Новая лига: " : ""}{textState.t(division(me.rating))}</span>{me.place && <span>№ {me.place}</span>}</div>

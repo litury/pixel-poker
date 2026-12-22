@@ -6,7 +6,7 @@ it("отсекает некорректные сообщения до очере
   expect(validInput(move)).toBe(true);
   expect(validInput({type:"deal",hand:1})).toBe(true);
   expect(validInput({type:"deal",hand:-1})).toBe(false);
-  expect(validInput({ type: "portrait", avatar: 0, shareTelegram: false })).toBe(true);
+  expect(validInput({ type: "portrait", avatar: 0, shareTelegram: false })).toBe(false);
   for (const input of [
     null, [], {}, { type: "sit", name: 7 }, { type: "auto", on: "false" },
     { ...move, automatic: 1 }, { ...move, step: -1 }, { ...move, action: null },

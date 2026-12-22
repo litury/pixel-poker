@@ -18,8 +18,7 @@ const origins = new Set((process.env.APP_ORIGINS ?? "http://127.0.0.1:" + port).
 if (!process.env.DATABASE_URL) throw new Error("Missing DATABASE_URL");
 const rooms = new Map<string, PokerRoom>();
 const database = await connectAsync(process.env.DATABASE_URL, fail,
-  () => rooms.get(LEAGUE)?.refreshVisibility(),
-  (_player, _slot) => rooms.get(LEAGUE)?.updateAvatar(_player, _slot));
+  () => rooms.get(LEAGUE)?.refreshVisibility());
 const { getRoom, quickTable, stopRecovery } = roomDirectory(rooms, database, _room => {
   for (const client of clients.values()) {
     if (client.room === _room) client.connection.socket.terminate();
@@ -43,6 +42,7 @@ function rejoin(_entry:Entry) {
   return room?.canRejoin(_entry.player) ? room : undefined;
 }
 const clients = new Map<string, Client>();
+const latestLogin = new Map<string, Entry>();
 const accounts=database.accounts(
   player=>[...clients.values()].some(client=>client.entry.player===player) ||
     [...rooms.values()].some(room=>room.hasPlace(player)),
@@ -111,7 +111,7 @@ const app = new Elysia({
   .get("/health", ({ request }) => handleAsync(request))
   .get("/api/*", ({ request }) => handleAsync(request))
   .get("/api/portrait/:id", async ({ path, status }) => {
-    const image = await photos.readAsync(path);
+    const image = await photos.readAsync(path) ?? await database.photoAsync(path.slice("/api/portrait/".length));
     if (!image) return status(404);
     return new Response(new Uint8Array(image), { headers: {
       "content-type": "image/jpeg", "cache-control": "private, no-store", "x-content-type-options": "nosniff"
@@ -149,28 +149,31 @@ const app = new Elysia({
           terminate() { raw.terminate(); }
         }
       };
-      const release = photos.register(entry.identity, () => room.enqueue(() => room.refreshPortraitAsync()));
+      latestLogin.set(entry.player,entry);
+      const persistAsync = async () => {
+        const {photo,displayName}=connection.profile;
+        const image=photo ? await photos.readAsync(photo) : undefined;
+        if(latestLogin.get(entry.player)!==entry) return;
+        await database.saveIdentityAsync(entry.player,entry.provider,entry.subject,displayName,image);
+      };
+      const persist = () => void persistAsync().catch(()=>console.warn("Could not save player portrait"));
+      const release = photos.register(entry.identity, () => {
+        room.enqueue(() => room.refreshPortraitAsync());
+        persist();
+      });
       clients.set(_socket.id, { room, connection, entry, release, queued: 0 });
+      if(!entry.identity.vkId) persist();
       room.enqueue(() => room.connectAsync(connection));
     },
     message(_socket, _message) {
       const client = clients.get(_socket.id);
       if (!client || client.queued >= 16 || limited(client.connection.token, Date.now())) return _socket.close(1008);
       if (!validInput(_message)) return _socket.send({ type: "error", message: "Неверное действие" });
-      const { connection, room, entry } = client;
+      const { connection, room } = client;
       client.queued++;
       room.enqueue(async () => {
         try {
-          if (_message.type === "portrait") {
-            if (connection.socket.readyState !== 1) return;
-            const next = entry.refresh(_message);
-            client.release?.();
-            client.release = photos.register(next, () => room.enqueue(() => room.refreshPortraitAsync()));
-            connection.profile = next.profile;
-            await room.refreshPortraitAsync();
-          } else {
-            await room.messageAsync(connection, _message);
-          }
+          await room.messageAsync(connection, _message);
         } finally {
           client.queued--;
         }
@@ -179,6 +182,7 @@ const app = new Elysia({
     close(_socket) {
       const client = clients.get(_socket.id);
       clients.delete(_socket.id);
+      if(client && latestLogin.get(client.entry.player)===client.entry) latestLogin.delete(client.entry.player);
       client?.release?.();
       if (client) client.room.enqueue(() => client.room.disconnectAsync(client.connection));
     }

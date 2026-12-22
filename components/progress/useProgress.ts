@@ -13,14 +13,7 @@ type Query = {
   chipBoard: string[];
   weekly?: boolean;
 } | {
-  privateProfile: boolean;
-} | {
   summaryOnly: false;
-} | {
-  portrait: "read" | {
-    slot: number;
-    manual: boolean;
-  };
 };
 export async function requestProgressAsync<Data>(_query: Query, _signal?: AbortSignal): Promise<Data> {
   const login = loginProof(playerToken());

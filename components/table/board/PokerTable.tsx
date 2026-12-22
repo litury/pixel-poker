@@ -10,7 +10,6 @@ import type { Replay } from "@/lib/training/archive";
 import { PlayingCard } from "@/components/cards";
 import { TableSeats, Assistance, assistance } from "./TableSeats";
 import { useTableMotion } from "./useTableMotion";
-import { gamePlatform } from "@/lib/platform";
 import { Disclosure, Popup, useArcade } from "@/components/arcade";
 import { cue, foley, playVoiceAsync, stopVoice, setTension, accent } from "@/components/arcade/audio";
 import { clip } from "@/components/arcade/audio/coach";
@@ -281,7 +280,6 @@ export function PokerTable(_props: {
   const detailMode = () => opponent() && control(opponent()!.id, opponent()!.isHuman);
   const detailSeat = () => model.room?.seats.find(seat => seat?.seatId === model.detail);
   const style = () => model.room ? detailSeat()?.personality : seats().find(seat => seat.id === model.detail)?.personality;
-  const telegramUsername = () => detailSeat()?.profile?.telegramUsername;
   const winningHand = () => highlighted().length ? combinationOf(highlighted()).name : model.stage === "showdown" ? "Вскрытие" : "Без вскрытия";
   return <section ref={_element => {
     stageRef.current = _element;
@@ -307,14 +305,11 @@ export function PokerTable(_props: {
           })}</div>
         {!model.room && model.skipped && model.skipped.hand === model.hand && !model.over && model.stage === "preflop" && <Show keyed when={String(model.hand)}>{_key => <SkipNote summary={model.skipped!.summary} />}</Show>}
         <Show keyed when={String(model.hand + ":" + model.stage + ":" + model.over)}>{_key => <div class="street">{model.over ? textState.t(winningHand()) : <>{model.stage && textState.t(streets[model.stage])}{combination().name && !model.hero?.folded ? <> · <strong>{textState.t(combination().name)}</strong></> : teaching() && !model.hero?.folded && model.stage === "preflop" && hole().length === 2 && <> · {pocketName(hole(), textState.t)}</>}</>}</div>}</Show>
-      </> : model.room?.quick ? <div class="board">{Array.from({ length: 5 }, () => <span class="card-slot" />)}</div> : <div class="text-center">{model.room ? "Стол " + model.room.code : "Подключение…"}<br /><small>{model.room?.mySeatId ? "Вы за столом" : model.room ? "Введите имя" : ""}</small></div>}
+      </> : model.room?.quick ? <div class="board">{Array.from({ length: 5 }, () => <span class="card-slot" />)}</div> : <div class="text-center">{model.room ? "Стол " + model.room.code : "Подключение…"}<br /><small>{model.room?.mySeatId ? "Вы за столом" : model.room ? "Выберите место" : ""}</small></div>}
     </div>
     <TableSeats animate={animate()} highlighted={highlighted()} net={model.net} inspect={inspect} control={control} />
     {animate() && model.over && model.victory && <Show keyed when={String("prize" + model.hand)}>{_key => <i class={"pixel-fx " + (rare() || model.tier === 3 ? "fx-royal" : model.tier === 2 ? "fx-payout major-payout" : "fx-payout")} aria-hidden />}</Show>}
     {opponent() && <Popup menu title={textState.playerName(opponent()!, model.room)} close={() => inspect("")}>
-      {gamePlatform() !== "yandex" && telegramUsername() && model.detail !== heroId() && <a class="small-link" href={"https://t.me/" + telegramUsername()} target="_blank" rel="noopener noreferrer">
-        {textState.en ? "Open Telegram" : "Открыть Telegram"} ↗
-      </a>}
       <strong class="control-info">{detailMode() ? <><Assistance mode={detailMode()!} />{assistance[detailMode()!]}</> : "Играет самостоятельно"}</strong>
       <p class="note">{style() ? "Pixel Poker Crew" : opponent()!.isHuman ? "Игрок" : "Бот"} · {model.game && positionName(model.game, model.game.players.indexOf(opponent()!))}</p>
       {style() && <p class="note">{textState.en ? rivals[style()!].hintEn : rivals[style()!].hint}</p>}

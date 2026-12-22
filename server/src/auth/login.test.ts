@@ -9,7 +9,7 @@ afterEach(() => {vi.unstubAllEnvs();vi.unstubAllGlobals();});
 it("повторяет загрузку после сетевого сбоя и отдаёт SVG только как JPEG",async()=>{
   const photo_url="https://t.me/i/userpic/320/alice.svg?size=160";
   const proof=new URLSearchParams({user:JSON.stringify({id:42,first_name:"Ира",photo_url})}).toString();
-  const identity=tableIdentity({provider:"telegram",proof,shareTelegram:true});
+  const identity=tableIdentity({provider:"telegram",proof},"42");
   const path=identity.profile.photo!;
   expect(identity.source).toBe(photo_url);
   const fetchPhoto=vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(
@@ -33,7 +33,7 @@ it("повторяет загрузку после сетевого сбоя и 
 it.each(["cdn1.telesco.pe","cdn1.telesco.pe.example.org"])("проверяет переход Telegram на %s",async host=>{
   const photo_url="https://t.me/i/userpic/320/alice.jpg";
   const proof=new URLSearchParams({user:JSON.stringify({id:42,first_name:"Ира",photo_url})}).toString();
-  const identity=tableIdentity({provider:"telegram",proof,shareTelegram:true});
+  const identity=tableIdentity({provider:"telegram",proof},"42");
   const jpeg=await sharp({create:{width:32,height:32,channels:3,background:"blue"}}).jpeg().toBuffer();
   const request=vi.fn().mockResolvedValueOnce(Response.redirect("https://"+host+"/avatar.jpg",302))
     .mockResolvedValueOnce(new Response(new Uint8Array(jpeg),{headers:{"content-type":"image/jpeg"}}));
@@ -46,43 +46,49 @@ it.each(["cdn1.telesco.pe","cdn1.telesco.pe.example.org"])("проверяет �
   release();
 });
 
-it("отделяет имя VK от фото и игнорирует отозванное разрешение",async()=>{
+it("использует полное имя VK и игнорирует ответ после выхода",async()=>{
   vi.stubEnv("VK_SERVICE_TOKEN","test");
   const request=vi.fn(async()=>Response.json({response:[{id:42,first_name:"Ира",last_name:"Ива\u202eнова"}]}));
   vi.stubGlobal("fetch",request);
   const photos=portraits();
   const login={provider:"vk" as const,proof:"",shareVKName:true,displayName:"Подмена"};
   const notify=vi.fn();
-  photos.register(tableIdentity({...login,shareVKName:false,shareFullName:true},"42"),notify);
-  expect(request).not.toHaveBeenCalled();
   const stale=tableIdentity(login,"42");
   photos.register(stale,notify)();
   const first=tableIdentity(login,"42");
-  const full=tableIdentity({...login,shareFullName:true},"42");
   photos.register(first,notify);
-  photos.register(full,notify);
-  await vi.waitFor(()=>expect(notify).toHaveBeenCalledTimes(2));
+  await vi.waitFor(()=>expect(notify).toHaveBeenCalledTimes(1));
   expect(stale.profile.displayName).toBeUndefined();
-  expect(first.profile.displayName).toBe("Ира");
-  expect(full.profile).toEqual({platform:"vk",displayName:"Ира Иванова"});
+  expect(first.profile).toEqual({platform:"vk",displayName:"Ира Иванова"});
 });
 
-it("использует фото VK только с разрешением и подтверждённым ID",async()=>{
+it("повторяет запрос имени VK после обрыва сети без повторной регистрации",async()=>{
+  vi.stubEnv("VK_SERVICE_TOKEN","test");
+  const request=vi.fn().mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({response:[{id:42,first_name:"Ира"}]}));
+  vi.stubGlobal("fetch",request);
+  const identity=tableIdentity({provider:"vk",proof:""},"42");
+  const release=portraits().register(identity);
+  await vi.waitFor(()=>expect(identity.profile.displayName).toBe("Ира"));
+  expect(request).toHaveBeenCalledTimes(2);
+  release();
+});
+
+it("использует фото VK только с подтверждённым ID",async()=>{
   vi.stubEnv("VK_SERVICE_TOKEN","test");
   const login={provider:"vk" as const,proof:"",shareVK:true};
   expect(tableIdentity(login).profile.photo).toBeUndefined();
-  expect(tableIdentity({...login,shareVK:false},"42").profile.photo).toBeUndefined();
   const identity=tableIdentity(login,"42");
   const photos=portraits();
-  const release=photos.register(identity)!;
   const request=vi.fn(async()=>Response.json({response:[{id:43,photo_200:"https://test.userapi.com/test.jpg"}]}));
   vi.stubGlobal("fetch",request);
+  const release=photos.register(identity);
   expect(await photos.readAsync(identity.profile.photo!)).toBeUndefined();
   expect(request).toHaveBeenCalledOnce();
   release();
 });
 
-it("показывает только подтверждённое имя и временное фото по выбору игрока",async()=>{
+it("показывает только подтверждённое имя и фото независимо от старых настроек",async()=>{
   vi.stubEnv("TELEGRAM_BOT_TOKEN","bot-test");
   const source="https://t.me/i/userpic/320/abc_1.jpg";
   const user=JSON.stringify({id:42,first_name:"Ира",last_name:"Иванова",username:"ira_test",photo_url:source});
@@ -90,9 +96,7 @@ it("показывает только подтверждённое имя и в�
   const secret=createHmac("sha256","WebAppData").update("bot-test").digest();
   const hash=createHmac("sha256",secret).update("auth_date="+timestamp+"\nuser="+user).digest("hex");
   const proof=new URLSearchParams({user,hash,auth_date:timestamp}).toString();
-  expect(tableIdentity({provider:"telegram",proof,shareTelegram:true,hidePhoto:true,avatar:2})).toEqual({
-    profile:{platform:"telegram",displayName:"Ира",avatar:2},
-  });
+  expect(tableIdentity({provider:"telegram",proof},"43").profile).toEqual({platform:"telegram"});
   const tickets=createTickets({playerAsync:async()=>"internal"});
   const issue=(shareTelegram:boolean,auth=proof,shareFullName=false,shareLink=false)=>tickets.issueAsync(new Request("http://localhost/api/ticket",{
     method:"POST",body:JSON.stringify({provider:"telegram",proof:auth,room:"ABCDE",shareTelegram,shareFullName,shareLink,displayName:"Подмена",telegramUsername:"fake_user"}),
@@ -100,15 +104,10 @@ it("показывает только подтверждённое имя и в�
   try{
     expect((await issue(true,proof+"&user=other")).status).toBe(401);
     const privateEntry=tickets.consume((await (await issue(false,proof,true,true)).json()).ticket,"ABCDE");
-    expect(privateEntry?.identity).toEqual({profile:{platform:"telegram"}});
-    const full=tickets.consume((await (await issue(true,proof,true)).json()).ticket,"ABCDE")!;
-    expect(full.identity.profile.displayName).toBe("Ира Иванова");
-    expect(full.identity.profile.telegramUsername).toBeUndefined();
-    const linked=tickets.consume((await (await issue(true,proof,true,true)).json()).ticket,"ABCDE")!;
-    expect(linked.identity.profile.telegramUsername).toBe("ira_test");
+    expect(privateEntry?.identity.profile.displayName).toBe("Ира Иванова");
     const entry=tickets.consume((await (await issue(true)).json()).ticket,"ABCDE")!;
     const {profile}=entry.identity;
-    expect(profile).toEqual({platform:"telegram",displayName:"Ира",photo:expect.stringMatching(/^\/api\/portrait\//)});
+    expect(profile).toEqual({platform:"telegram",displayName:"Ира Иванова",photo:expect.stringMatching(/^\/api\/portrait\//)});
     const jpeg=await sharp({create:{width:320,height:240,channels:3,background:"red"}}).withMetadata().jpeg().toBuffer();
     const fetchPhoto=vi.fn(async()=>new Response(new Uint8Array(jpeg),{headers:{"Content-Type":"image/jpeg"}}));
     vi.stubGlobal("fetch",fetchPhoto);
@@ -130,8 +129,8 @@ it("показывает только подтверждённое имя и в�
 
 it("не принимает произвольные адреса фото и данные Telegram от гостей",()=>{
   const proof=new URLSearchParams({user:JSON.stringify({id:1,first_name:"Аня",photo_url:"https://t.me.evil.org/i/userpic/a.jpg"})}).toString();
-  expect(tableIdentity({provider:"telegram",proof,shareTelegram:true}).source).toBeUndefined();
-  expect(tableIdentity({provider:"web",proof,shareTelegram:true,avatar:88}).profile).toEqual({platform:"web"});
+  expect(tableIdentity({provider:"telegram",proof},"1").source).toBeUndefined();
+  expect(tableIdentity({provider:"web",proof}).profile).toEqual({platform:"web"});
 });
 
 it("проверяет подпись, время и уникальность параметров Telegram", () => {

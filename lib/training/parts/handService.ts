@@ -1,5 +1,5 @@
 import type { Grade } from "../../coach/analysis";
-import { avatarCosts, badges, progress } from "./profile";
+import { badges, progress } from "./profile";
 import { SERIES_LENGTH, updatePractice, type Practice } from "./series";
 import { readProfile, savePractice, saveProfile } from "./storage";
 
@@ -31,8 +31,7 @@ export function recordTrainingHand(_previous: Practice, _hand: TrainingHand) {
       decisions:_hand.decisions.map(({street,grade})=>({street,grade}))};
     window.dispatchEvent(new CustomEvent("pixel-training-hand",{detail:{event,before,previous:_previous,complete:practice.hands===SERIES_LENGTH}}));
   }
-  const newAvatar = avatarCosts.some(cost => cost > before.xp && cost <= after.xp);
   const badge = after.earned.slice(before.earned.length).at(-1);
-  const title = newAvatar ? "Новый аватар" : badge !== undefined ? badges[badge] : gain >= 25 ? "Задание дня" : "";
+  const title = badge !== undefined ? badges[badge] : gain >= 25 ? "Задание дня" : "";
   return { practice, reward: title ? title + " · +" + gain + " XP" : "" };
 }

@@ -81,7 +81,6 @@ const dictionary: Record<string, string> = {
   "Подсказки": "Hints",
   "Включите «Звук», чтобы услышать тренера.": "Turn on sound to hear the coach.",
   "Увеличьте громкость голоса.": "Turn up the voice volume.",
-  "Приватность": "Privacy",
   "Статистика возвращений": "Returning players",
   "Закрыть": "Close",
   "Игрок": "Player",

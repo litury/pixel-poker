@@ -14,16 +14,14 @@ function players(){
 }
 
 it("offers rematches only when the last opponent can receive them",()=>{
-  const {state,second}=players();
+  const {state}=players();
   const ready=()=>leagueView(state,"Ada",2).social?.rematchReady;
   const now=Date.now();
   expect(ready()).toBe(true);
   presence(state,"Ben",false,now);
   expect(ready()).toBe(false);
   presence(state,"Ben",true,now);
-  leagueMessage(state,"Ben",{type:"social",action:"privacy",id:second},now);
-  expect(ready()).toBe(false);
-  leagueMessage(state,"Ben",{type:"social",action:"privacy",id:second},now);
+  expect(ready()).toBe(true);
   leagueMessage(state,"Ben",{type:"queue",name:"Ben"},now);
   expect(ready()).toBe(false);
 });

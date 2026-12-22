@@ -155,7 +155,7 @@ it("сохраняет серию и награду за один и тот же
   });
   saveProfile({ ...newProfile(), xp: 15 });
   const result = recordTrainingHand(emptyPractice, { net: 3, category: 4, decisions: [] });
-  expect(result.reward).toBe("Новый аватар · +10 XP");
+  expect(result.reward).toBe("Стрит · +10 XP");
   expect(readPractice()).toEqual(result.practice);
   expect(readProfile()).toMatchObject({ xp: 25, earned: [0, 1], hands: 1, net: 3 });
 });

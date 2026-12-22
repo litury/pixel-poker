@@ -1,3 +1,4 @@
+import { usePortrait } from "@/components/platform/portrait";
 import { untrack, For, useContext, createSignal, createMemo, Show } from "solid-js";
 import { useGame } from "@/store";
 import { useText } from "@/components/locale";
@@ -61,6 +62,7 @@ type SeatProps = {
   control: (id: string, human: boolean) => keyof typeof assistance | null;
 };
 export function TableSeats(_props: SeatProps) {
+  const portrait = usePortrait();
   const model = {
     get game() {
       return game();
@@ -183,7 +185,7 @@ export function TableSeats(_props: SeatProps) {
           </>}
           {model.over && model.room?.reactions?.[position.player!.id] !== undefined ? <Show keyed when={String("reaction" + model.hand)}>{_key => <span class="table-emote" data-face={model.room!.reactions![position.player!.id]}>{["Класс!", "Ого!", "GG"][model.room!.reactions![position.player!.id]]}</span>}</Show> : _props.animate && model.over && position.winner && <Show keyed when={String("smile" + model.hand)}>{_key => <i class="pixel-fx fx-reaction" aria-hidden />}</Show>}
           {face}
-          <span class="identity"><span class="player-name">{position.mine ? textState.t("Вы") : textState.playerName(position.player, model.room)}</span>
+          <span class="identity"><span class="player-name">{position.seat?.profile?.displayName || (position.mine ? portrait()?.name || position.seat?.name || textState.t("Вы") : textState.playerName(position.player, model.room))}</span>
           <span class="stack" aria-label={"Фишки: " + position.player!.stack}><span class="chip" />{contextState.blinds ? (position.player!.stack / model.game.bb).toLocaleString("ru-RU", {
                 maximumFractionDigits: 1
               }) + " ББ" : <Show keyed when={String(model.hand + ":" + position.paid + ":" + _props.animate)}>{_key => <Counter amount={position.player!.stack} paid={_props.animate ? position.paid ?? 0 : 0} delay={cashAt} />}</Show>}</span></span>

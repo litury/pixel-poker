@@ -2,8 +2,6 @@ import { onCleanup } from "solid-js";
 import { setConnectionError } from "./ConnectionIssue";
 import { loginProof } from "../platform/host";
 import {archivePlatform} from "@/lib/platform";
-import {tableSharing} from "../platform/TableIdentity";
-import {portraitSlot} from "../platform/portrait";
 export {ConnectionIssue} from "./ConnectionIssue";
 
 const CONNECT_TIMEOUT_MS=8000;
@@ -26,18 +24,6 @@ export function openRoomSocket(_options: SocketOptions) {
    let retry: ReturnType<typeof setTimeout>;
    let delay = INITIAL_RETRY_MS;
    let controller:AbortController|undefined;
-   let lastIdentity="";
-   function identity(){
-     return {...tableSharing(loginProof(token).proof),avatar:portraitSlot()};
-   }
-   function updateIdentity(){
-     const socket=socketRef;
-     if(!active || socket?.readyState!==WebSocket.OPEN) return;
-     const next=JSON.stringify({type:"portrait",...identity()});
-     if(lastIdentity===next) return;
-     socket.send(next);
-     lastIdentity=next;
-   }
    function resume() {
      window.removeEventListener("online", resume);
      if (active) void connectAsync();
@@ -59,11 +45,9 @@ export function openRoomSocket(_options: SocketOptions) {
      const requestTimeout=setTimeout(()=>controller?.abort(),CONNECT_TIMEOUT_MS);
      try {
        const login=loginProof(token);
-       const options=identity();
-       lastIdentity=JSON.stringify({type:"portrait",...options});
        const response = await fetch("/api/ticket", {
          method:"POST", headers:{"Content-Type":"application/json"},
-         body:JSON.stringify({room,...login,...options}), signal:controller.signal,
+         body:JSON.stringify({room,...login}), signal:controller.signal,
        });
        if (!response.ok) {
          if (!active) return;
@@ -96,7 +80,6 @@ export function openRoomSocket(_options: SocketOptions) {
          clearTimeout(timeout);
          if (!active) return socket.close();
          delay = INITIAL_RETRY_MS;
-         updateIdentity();
          _options.onOpen();
        };
        socket.onmessage = event => { if (active) _options.onMessage(event); };
@@ -116,13 +99,9 @@ export function openRoomSocket(_options: SocketOptions) {
      }
    }
    void connectAsync();
-   window.addEventListener("pixel-table-identity",updateIdentity);
-   window.addEventListener("storage",updateIdentity);
    function close() {
      window.removeEventListener("online", resume);
      setConnectionError("");
-     window.removeEventListener("pixel-table-identity",updateIdentity);
-     window.removeEventListener("storage",updateIdentity);
      active = false;
      controller?.abort();
      clearTimeout(retry);

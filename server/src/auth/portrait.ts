@@ -4,22 +4,16 @@ import {vkName,vkPhoto} from "../../../lib/room/vkPhoto";
 import {telegramPreview} from "../../../lib/room/telegram";
 import type {TableProfile} from "../../../lib/room/protocol";
 
-export function tableIdentity(_login:{provider:TableProfile["platform"];proof:string;shareTelegram?:boolean;shareFullName?:boolean;shareLink?:boolean;hidePhoto?:boolean;shareVK?:boolean;shareVKName?:boolean;publicIdentity?:boolean;avatar?:number},_verifiedSubject?:string){
+export function tableIdentity(_login:{provider:TableProfile["platform"];proof:string},_verifiedSubject?:string){
   const profile:TableProfile={platform:_login.provider};
-  if(_login.publicIdentity===true) profile.publicIdentity=true;
-  const slot=_login.avatar;
-  if(typeof slot==="number" && Number.isInteger(slot) && slot>=0 && slot<6) profile.avatar=slot;
   if(_login.provider==="vk" && _verifiedSubject && process.env.VK_SERVICE_TOKEN){
-    if(_login.shareVK===true && !_login.hidePhoto) profile.photo="/api/portrait/"+randomUUID();
-    if(profile.photo || _login.shareVKName===true) return {profile,vkId:_verifiedSubject,showName:_login.shareVKName===true,full:_login.shareFullName===true};
+    profile.photo="/api/portrait/"+randomUUID();
+    return {profile,vkId:_verifiedSubject};
   }
-  const preview=_login.provider==="telegram" && _login.shareTelegram===true ? telegramPreview(_login.proof) : undefined;
-  if(preview){
-    profile.displayName=_login.shareFullName===true?preview.fullName:preview.name;
-    if(!preview.photo && !_login.hidePhoto) profile.monogram=true;
-    if(_login.shareLink===true && preview.username) profile.telegramUsername=preview.username;
-  }
-  if(!preview?.photo || _login.hidePhoto===true) return {profile};
+  const preview=_login.provider==="telegram" ? telegramPreview(_login.proof) : undefined;
+  if(!preview || preview.id!==_verifiedSubject) return {profile};
+  profile.displayName=preview.fullName;
+  if(!preview.photo) return {profile};
   profile.photo="/api/portrait/"+randomUUID();
   return {profile,source:preview.photo};
 }
@@ -79,13 +73,16 @@ export function portraits(){
       const path=profile.photo;
       let released=false;
       let lookup:ReturnType<typeof lookupVKAsync>|undefined;
-      const userAsync=()=>lookup??=lookupVKAsync(vkId!,!!path).catch(()=>undefined);
-      if(vkId && _identity.showName){
+      const userAsync=()=>lookup??=lookupVKAsync(vkId!,!!path).catch(async()=>{
+        await new Promise(resolve=>setTimeout(resolve,500));
+        if(!released) return lookupVKAsync(vkId!,!!path).catch(()=>undefined);
+      });
+      if(vkId){
         void userAsync().then(user=>{
           if(released || !user) return;
-          const name=vkName(user,_identity.full);
-          if(!name) return;
-          profile.displayName=name;
+          const name=vkName(user,true);
+          if(!vkPhoto(user.photo_200) && !vkPhoto(user.photo_100)) delete profile.photo;
+          if(name) profile.displayName=name;
           _onName?.();
         });
       }

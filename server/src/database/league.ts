@@ -9,14 +9,13 @@ const links:LinkKind[]=["contacts","pending","blocked","follows"];
 
 async function loadAsync(_pool:Pool){
   const state=newLeague();
-  const profiles=await _pool.query<Rank & {player:string;hidden:boolean;form:number[]}>(`
-    SELECT p.id,p.player,p.name,p.hidden,p.form,coalesce(a.portrait_slot,p.avatar) AS avatar,r.games,r.wins,r.rating,s.month,s.points
+  const profiles=await _pool.query<Rank & {player:string;form:number[]}>(`
+    SELECT p.id,p.player,p.name,p.form,r.games,r.wins,r.rating,s.month,s.points
     FROM poker_profiles p JOIN poker_ratings r ON r.profile=p.id
-    JOIN poker_players a ON a.id=p.player
     LEFT JOIN LATERAL (SELECT month,points FROM poker_seasons WHERE profile=p.id ORDER BY month DESC LIMIT 1) s ON true`);
-  for(const {player,hidden,form,avatar,month,points,...rank} of profiles.rows){
-    state.users.set(player,{...rank,avatar:avatar??undefined,month:month??undefined,points:points??undefined});
-    state.network.set(rank.id,{hidden,form,recent:[],contacts:[],blocked:[],pending:[]});
+  for(const {player,form,month,points,...rank} of profiles.rows){
+    state.users.set(player,{...rank,month:month??undefined,points:points??undefined});
+    state.network.set(rank.id,{form,recent:[],contacts:[],blocked:[],pending:[]});
   }
   const relations=await _pool.query<{owner:string;target:string;kind:LinkKind}>("SELECT * FROM poker_relations ORDER BY position");
   state.follows=new Map();
@@ -45,11 +44,11 @@ async function loadAsync(_pool:Pool){
 
 async function saveProfileAsync(_client:PoolClient,_state:LeagueState,_token:string){
   const player=_state.users.get(_token)!;
-  const {id,name,avatar,rating,games,wins,points,month}=player;
+  const {id,name,rating,games,wins,points,month}=player;
   const social=_state.network.get(id);
-  await _client.query(`INSERT INTO poker_profiles(id,player,name,avatar,hidden,form) VALUES($1,$2,$3,$4,$5,$6)
-    ON CONFLICT(id) DO UPDATE SET name=excluded.name,avatar=excluded.avatar,hidden=excluded.hidden,form=excluded.form`,
-    [id,_token,name,avatar,social?.hidden??false,social?.form??[]]);
+  await _client.query(`INSERT INTO poker_profiles(id,player,name,form) VALUES($1,$2,$3,$4)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name,form=excluded.form`,
+    [id,_token,name,social?.form??[]]);
   await _client.query(`INSERT INTO poker_ratings VALUES($1,$2,$3,$4)
     ON CONFLICT(profile) DO UPDATE SET rating=excluded.rating,games=excluded.games,wins=excluded.wins`,[id,rating,games,wins]);
   if(month) await _client.query(`INSERT INTO poker_seasons VALUES($1,$2,$3)

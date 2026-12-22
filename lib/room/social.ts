@@ -1,13 +1,12 @@
 import type {LeagueState,Rank} from "./league";
 
-export type SocialAction="request"|"remove"|"block"|"unblock"|"privacy"|"challenge"|"decline"|"accept";
+export type SocialAction="request"|"remove"|"block"|"unblock"|"challenge"|"decline"|"accept";
 export type SocialMessage={type:"social";action:SocialAction;id:string};
 export interface Meeting {id:string;wins:number;losses:number;ties:number}
 export interface Network {
   contacts:string[];
   pending:string[];
   blocked:string[];
-  hidden:boolean;
   recent:Meeting[];
   form:number[];
 }
@@ -21,12 +20,11 @@ export interface SocialView {
   outgoing?:Rank;
   available:string[];
   rematchReady:boolean;
-  hidden:boolean;
 }
 function network(_state:LeagueState,_id:string){
   let value=_state.network.get(_id);
   if(!value){
-    value={contacts:[],pending:[],blocked:[],hidden:false,recent:[],form:[]};
+    value={contacts:[],pending:[],blocked:[],recent:[],form:[]};
     _state.network.set(_id,value);
   }
   return value;
@@ -56,14 +54,6 @@ export function socialAction(_state:LeagueState,_token:string,_message:SocialMes
   if(!player || !target) throw new Error("Нет игрока");
   const [otherToken,other]=target;
   const self=network(_state,player.id);
-  if(_message.action==="privacy" && player===other){
-    self.hidden=!self.hidden;
-    if(self.hidden){
-      clearChallenges(_state,player.id);
-      self.pending=[];
-    }
-    return;
-  }
   if(player===other) throw new Error("Нужен соперник");
   const peer=network(_state,other.id);
   if(_message.action==="unblock") return remove(self.blocked,other.id);
@@ -84,7 +74,7 @@ export function socialAction(_state:LeagueState,_token:string,_message:SocialMes
   if(blocked(_state,player.id,other.id)) throw new Error("Недоступно");
   if(_message.action==="request"){
     if(self.contacts.includes(other.id)) return;
-    if(peer.hidden || self.contacts.length>=50 || peer.contacts.length>=50) throw new Error("Недоступно");
+    if(self.contacts.length>=50 || peer.contacts.length>=50) throw new Error("Недоступно");
     if(self.pending.includes(other.id)){
       remove(self.pending,other.id);
       self.contacts.push(other.id);
@@ -101,7 +91,7 @@ export function socialAction(_state:LeagueState,_token:string,_message:SocialMes
     if(_state.invites.get(player.id)?.to===other.id) _state.invites.delete(player.id);
     return;
   }
-  if(peer.hidden || self.hidden || !_state.connected.has(otherToken) || _state.matches.has(other.id)
+  if(!_state.connected.has(otherToken) || _state.matches.has(other.id)
     || _state.waiting.has(_token) || _state.waiting.has(otherToken)) throw new Error("Игрок недоступен");
   if(_message.action==="challenge" && (self.contacts.includes(other.id) || _state.results.get(player.id)?.opponentId===other.id)){
     if((_state.cooldown.get(player.id)??0)>_now) throw new Error("Подождите");
@@ -127,14 +117,14 @@ export function socialView(_state:LeagueState,_user:Rank,_byId:Map<string,Rank>,
   let rematchReady=false;
   const available=[..._state.connected].flatMap(token=>{
     const id=_state.users.get(token)?.id;
-    if(!id || !_byId.has(id) || _state.network.get(id)?.hidden || _state.matches.has(id) || _state.waiting.has(token) || blocked(_state,_user.id,id)) return [];
-    if(id===rival && !self.hidden && !outgoing && !incoming.length && (_state.cooldown.get(_user.id)??0)<=_now) rematchReady=true;
+    if(!id || !_byId.has(id) || _state.matches.has(id) || _state.waiting.has(token) || blocked(_state,_user.id,id)) return [];
+    if(id===rival && !outgoing && !incoming.length && (_state.cooldown.get(_user.id)??0)<=_now) rematchReady=true;
     return self.contacts.includes(id)?[id]:[];
   });
   const sent=[..._state.network].flatMap(([id,entry])=>entry.pending.includes(_user.id)?[id]:[]);
   return {sent,rematchReady,contacts:lookup(self.contacts).sort((left,right)=>right.rating-left.rating),pending:lookup(self.pending),
     blocked:self.blocked.map(id=>({id,name:_byId.get(id)?.name??"#"+id.slice(0,6)})),
-    hidden:self.hidden,available,incoming:lookup(incoming),outgoing,
+    available,incoming:lookup(incoming),outgoing,
     recent:self.recent.flatMap(entry=>{
       const player=_byId.get(entry.id);
       return player && !blocked(_state,_user.id,entry.id)?[{...player,meeting:entry}]:[];

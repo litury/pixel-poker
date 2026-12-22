@@ -63,19 +63,13 @@ html:has(meta[name="platform"][content="vk"]) :is(.lab,.lobby) {
 .league .mine {color:var(--aqua)}
 .game-shell::before {--shade:radial-gradient(ellipse at 50% 45%,#11122c18 28%,#0a0c27a1 85%,#090921dc)}
 .lobby nav .avatar {width:30px}
-.profile .stats,.skins {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center}
-.stats div,.skins button {background:#12152f;padding:9px 0;border-radius:6px;overflow-wrap:anywhere}
-.stats small,.skins small {display:block;color:#b9c9e8;font-size:12px}
+.profile .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center}
+.stats div{background:#12152f;padding:9px 0;border-radius:6px;overflow-wrap:anywhere}
+.stats small{display:block;color:#b9c9e8;font-size:12px}
 .profile progress {width:100%;height:9px;accent-color:var(--aqua);display:block;margin-top:5px}
 .badges {display:flex;gap:7px;flex-wrap:wrap}
 .badges span {font-size:13px;border:1px solid #757394;padding:5px 8px;color:#b7bfdb;border-radius:5px}
-.badges .unlocked,.skins button[aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
-.skins button {font-size:clamp(11px,3vw,15px);border:2px solid transparent}
-.skins button:disabled {filter:none;opacity:.8}
-.skins.portrait-options {display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.portrait-options button {min-width:54px;min-height:54px;display:grid;place-items:center}
-.portrait-options small {font-size:11px;padding:0 3px}
-#portraits:not([hidden]) {display:grid;gap:6px;text-align:center}
+.badges .unlocked{border-color:var(--gold);color:var(--gold)}
 .league summary {cursor:pointer}
 @media (max-height:740px) {
   .lobby .logo {width:min(72vw,51svh)}

@@ -60,7 +60,7 @@ export function verifyLogin(_login: Login, _now = Date.now()) {
 }
 
 export function createTickets(_database: Pick<Database, "playerAsync">) {
-  const pending = new Map<string, {player:string; provider:string; subject:string; session:string; room: string; expires: number; identity:ReturnType<typeof tableIdentity>;refresh:(_options:object)=>ReturnType<typeof tableIdentity>}>();
+  const pending = new Map<string, {player:string; provider:string; subject:string; session:string; room: string; expires: number; identity:ReturnType<typeof tableIdentity>}>();
   const sweep = setInterval(() => {
     for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key);
   }, 30000);
@@ -77,8 +77,7 @@ export function createTickets(_database: Pick<Database, "playerAsync">) {
       const player = await _database.playerAsync(data.provider, subject);
       const ticket = randomBytes(32).toString("base64url");
       const {provider,proof}=data;
-      const refresh=(_options:object)=>tableIdentity({..._options,provider,proof},subject);
-      pending.set(ticket, {player,provider,subject,session:currentSession(_request),room:data.room, expires:Date.now()+30000, identity:refresh(data),refresh});
+      pending.set(ticket, {player,provider,subject,session:currentSession(_request),room:data.room, expires:Date.now()+30000, identity:tableIdentity({provider,proof},subject)});
       return Response.json({ticket,archiveOwner:createHash("sha256").update("archive:"+player).digest("hex")});
     },
     consume(_ticket: string, _room: string) {

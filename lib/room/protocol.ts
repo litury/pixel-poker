@@ -11,13 +11,9 @@ export const NEXT_HAND_MS = 3200;
 const HIDDEN_CARD = -1;
 
 export interface TableProfile {
-  publicIdentity?:boolean;
   platform:"web"|"telegram"|"vk";
   displayName?:string;
-  telegramUsername?:string;
   photo?:string;
-  monogram?:boolean;
-  avatar?:number;
 }
 
 export interface RoomSeat {

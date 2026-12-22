@@ -10,8 +10,10 @@ import {saveCountsAsync} from "./playStats";
 import {settleChipsAsync} from "./chips";
 import {INITIAL_CHIPS} from "../../../lib/room/progress";
 import {LEAGUE} from "../../../lib/room/league";
+import type {TableProfile} from "../../../lib/room/protocol";
+import {isUuid} from "../uuid";
 
-export async function connectAsync(_url: string, _onFailure: (error: Error) => void,_notifyVisibility?:()=>void,_notifyPortrait?:(_player:string,_slot:number)=>void) {
+export async function connectAsync(_url: string, _onFailure: (error: Error) => void,_notifyVisibility?:()=>void) {
   const pool = new Pool({ connectionString: _url, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
   pool.on("error", _error => console.warn(JSON.stringify({ event: "idle_database_connection_lost", error: _error.name })));
   const lock = await pool.connect();
@@ -67,8 +69,27 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
   }
   return {
     loadLeagueAsync:()=>leagueRepositoryAsync(pool),
-    progress:progressHandler(pool,visibilityChanged,playerAsync,_notifyPortrait),
+    progress:progressHandler(pool,playerAsync),
     get visibilityRevision(){return visibilityRevision;},
+    async saveIdentityAsync(_player:string,_provider:string,_subject:string,_name?:string,_photo?:Buffer){
+      const saved=await pool.query(`INSERT INTO poker_platform_profiles AS previous(player,login,display_name,photo_id,photo)
+        SELECT player,id,$4,$5::uuid,$6::bytea FROM poker_logins WHERE player=$1 AND provider=$2 AND subject=$3
+        ON CONFLICT(player) DO UPDATE SET login=excluded.login,display_name=excluded.display_name,
+          photo_id=excluded.photo_id,photo=excluded.photo
+        WHERE (previous.login,previous.display_name,previous.photo) IS DISTINCT FROM
+          (excluded.login,excluded.display_name,excluded.photo)`,
+        [_player,_provider,_subject,_name,_photo ? randomUUID() : null,_photo]);
+      if(saved.rowCount) visibilityChanged();
+    },
+    async photoAsync(_id:string):Promise<Buffer|undefined>{
+      if(!isUuid(_id)) return;
+      return (await pool.query("SELECT photo FROM poker_platform_profiles WHERE photo_id=$1",[_id])).rows[0]?.photo;
+    },
+    async rankedProfilesAsync(){
+      const {rows}=await pool.query<{pixel_id:string;profile:TableProfile}>(`SELECT pixel_id,profile
+        FROM poker_public_identity JOIN poker_profiles USING(player)`);
+      return new Map(rows.map(row=>[row.pixel_id,row.profile]));
+    },
     async privateProfilesAsync(){
       const {rows}=await pool.query<{player:string}>("SELECT player FROM poker_private_profiles");
       return new Set(rows.map(row=>row.player));
@@ -108,7 +129,10 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     lookupAsync,
     sessionAsync:(_request:Request)=>platformSessionAsync(pool,_request),
     accounts:(_busy:Parameters<typeof accountLink>[2],_disconnect:Parameters<typeof accountLink>[3])=>
-      accountLink(pool,playerAsync,_busy,_disconnect),
+      accountLink(pool,playerAsync,_busy,(_login,_session)=>{
+        visibilityChanged();
+        _disconnect(_login,_session);
+      }),
     async pixelIdAsync(_player:string):Promise<string>{
       return (await pool.query("SELECT pixel_id FROM poker_players WHERE id=$1",[_player])).rows[0].pixel_id;
     },

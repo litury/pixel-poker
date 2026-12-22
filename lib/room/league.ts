@@ -20,6 +20,7 @@ const turnMs = DUEL_SECONDS * 1000;
 const graceMs = 45000;
 
 export interface Rank {
+  profile?:import("./protocol").TableProfile;
   balance?:number;
   profit?:number;
   guest?:boolean;
@@ -111,7 +112,7 @@ export type LeagueMessage =
   | {type:"deal";hand:number}
   | SocialMessage
   | {type:"follow";id:string;enabled:boolean}
-  | {type:"queue"; name:string;avatar?:number;practice?:boolean}
+  | {type:"queue"; name:string;practice?:boolean}
   | {type:"cancelQueue"}
   | {type:"leave"}
   | {type:"act"; action:PlayerAction; hand:number; step:number;automatic?:boolean};
@@ -243,10 +244,6 @@ export function leagueMessage(_state:LeagueState,_token:string,_message:LeagueMe
     if(!name) throw new Error("Укажите имя");
     const player=_state.users.get(_token) ?? {id:_pixelId??crypto.randomUUID(),rating:1000,games:0,wins:0,name};
     if(!_state.users.has(_token) || player.name!==name) _state.revision=(_state.revision??0)+1;
-    if(typeof _message.avatar==="number" && Number.isInteger(_message.avatar) && _message.avatar>=0 && _message.avatar<6 && player.avatar!==_message.avatar){
-      player.avatar=_message.avatar;
-      _state.revision=(_state.revision??0)+1;
-    }
     player.name=name;
     _state.users.set(_token,player);
     _state.onChange?.(_token);

@@ -6,7 +6,7 @@ import type { Database } from "../database";
 it("повторяет загрузку скрытых профилей после сбоя базы",async()=>{
   const publisher=new LeaguePublisher();
   let attempts=0;
-  const database={visibilityRevision:1,privateProfilesAsync:async()=>{
+  const database={visibilityRevision:1,rankedProfilesAsync:async()=>new Map(),privateProfilesAsync:async()=>{
     if(++attempts===1) throw new Error("offline");
     return new Set<string>();
   }} as Database;
@@ -21,10 +21,10 @@ it("повторяет загрузку скрытых профилей посл
 
 it("показывает профиль лиги без ссылки и не записывает его в рейтинг",async()=>{
   const publisher=new LeaguePublisher();
-  const database={visibilityRevision:1,privateProfilesAsync:async()=>new Set<string>()} as Database;
+  const database={visibilityRevision:1,rankedProfilesAsync:async()=>new Map([["one",{platform:"vk",displayName:"Вера"}]]),privateProfilesAsync:async()=>new Set<string>()} as Database;
   const state=newLeague();
   state.users.set("first",{id:"one",name:"Alias",rating:1000,games:1,wins:1});
-  const player={token:"first",profile:{platform:"telegram" as const,publicIdentity:true,displayName:"Анна",photo:"/api/portrait/test",telegramUsername:"hidden"}};
+  const player={token:"first",profile:{platform:"telegram" as const,displayName:"Анна",photo:"/api/portrait/test",telegramUsername:"hidden"}};
   const guest={token:"second",profile:undefined};
   const clients=new Set([player,guest]);
   const read=async()=>{
@@ -35,10 +35,14 @@ it("показывает профиль лиги без ссылки и не з�
   const view=await read();
   expect(view.profiles?.one).toEqual({platform:"telegram",displayName:"Анна",photo:"/api/portrait/test"});
   expect(view.top[0].name).toBe("Alias");
-  player.profile.publicIdentity=false;
-  expect((await read()).profiles).toBeUndefined();
+  for(const token of ["first","second"]) leagueMessage(state,token,{type:"queue",name:token},1);
+  leagueMessage(state,"second",{type:"leave"},2);
+  expect((await read()).rivalPortrait).toEqual(view.profiles?.one);
+  state.network.get("one")!.blocked.push(state.users.get("second")!.id);
+  expect((await read()).rivalPortrait).toBeUndefined();
+  state.network.get("one")!.blocked=[];
   clients.delete(player);
-  expect((await read()).profiles).toBeUndefined();
+  expect((await read()).profiles?.one).toEqual({platform:"vk",displayName:"Вера"});
 });
 
 it("сбрасывает автоход при потере связи",()=>{

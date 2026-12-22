@@ -4,7 +4,6 @@ import Script from "@/client/Script";
 import { usePathname, useRouter } from "@/client";
 import { bindBack, impact, initializeHostAsync, loginProof, refreshHostPortraitAsync, SDK_SOURCE } from "./host";
 import { gamePlatform } from "@/lib/platform";
-import { syncPortraitAsync } from "./portrait";
 import { startTrainingSync } from "@/client/trainingSync";
 export default function Platform(_props: { children: JSX.Element }) {
   const telegram = gamePlatform() === "telegram";
@@ -37,7 +36,6 @@ export default function Platform(_props: { children: JSX.Element }) {
       setReady(true);
       window.dispatchEvent(new Event("pixel-platform-ready"));
       window.dispatchEvent(new Event("pixel-table-identity"));
-      void syncPortraitAsync();
     } catch {
       started = false;
       setFailed(true);
@@ -54,10 +52,8 @@ export default function Platform(_props: { children: JSX.Element }) {
       } else {
         void refreshHostPortraitAsync(window).catch(() => {});
         window.dispatchEvent(new Event("pixel-table-identity"));
-        void syncPortraitAsync();
       }
     }
-    if (!SDK_SOURCE) void syncPortraitAsync();
     window.addEventListener("online", resume);
     window.addEventListener("pixel-account-linked", resume);
     document.addEventListener("visibilitychange", resume);

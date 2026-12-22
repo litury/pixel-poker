@@ -4,7 +4,6 @@ import { useRoomSocket } from "@/components/roomSocket";
 import { useArcade } from "@/components/arcade";
 import type { ClientMessage } from "@/lib/room/protocol";
 import { division, LEAGUE, type LeagueMessage, type LeagueView, type Rank } from "@/lib/room/league";
-import { portraitSlot } from "@/components/platform/portrait";
 import { useGame } from "@/store";
 import { track } from "@/lib/analytics";
 import { cue, setScene } from "@/components/arcade/audio";
@@ -75,10 +74,7 @@ export function useLeague(_token: string) {
   const send = (_message: LeagueMessage) => {
     if (_message.type === "queue") track("queue");
     warn("");
-    transmit(JSON.stringify(_message.type === "queue" ? {
-      ..._message,
-      avatar: portraitSlot()
-    } : _message));
+    transmit(JSON.stringify(_message));
   };
   const inMatch = createMemo(() => !!model.view?.table);
   watch(() => [inMatch()], () => {
