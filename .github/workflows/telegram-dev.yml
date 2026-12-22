@@ -1,0 +1,66 @@
+name: Telegram Mini App Dev
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Pixel Poker]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - compose.telegram-dev.yml
+      - .github/workflows/telegram-dev.yml
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: telegram-mini-dev
+  cancel-in-progress: false
+jobs:
+  release:
+    if: >-
+      github.repository == 'litury/pixel-poker' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TELEGRAM_DEV_HOST: ${{ vars.TELEGRAM_DEV_HOST }}
+      IMAGE: ghcr.io/litury/pixel-poker-api:telegram-dev
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build isolated Telegram Dev image
+        run: |
+          POSTGRES_PASSWORD=ci TELEGRAM_BOT_TOKEN=ci docker compose -f compose.telegram-dev.yml config -q
+          docker build --target api --build-arg SOURCE_COMMIT="$GITHUB_SHA" \
+            --build-arg VITE_GAME_PLATFORM=telegram --build-arg VITE_TELEGRAM_BOT=PixelPokerDevBot \
+            --build-arg VITE_SITE_URL="https://$TELEGRAM_DEV_HOST" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" .
+          test "$(docker run --rm "$IMAGE" cat /app/commit.txt)" = "$GITHUB_SHA"
+          docker run --rm "$IMAGE" grep -F 'name="platform" content="telegram"' /app/dist/index.html >/dev/null
+      - name: Publish only the Dev tag
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push --platform linux/amd64 "$IMAGE"
+      - name: Deploy and verify Telegram Dev
+        if: vars.TELEGRAM_DEV_ENABLED == 'true'
+        env:
+          WEBHOOK: ${{ secrets.DOKPLOY_TELEGRAM_DEV_WEBHOOK }}
+          EXPECTED_PLATFORM: telegram
+        run: |
+          [[ "$WEBHOOK" == https://* ]]
+          payload=$(jq -nc --arg sha "$GITHUB_SHA" '{ref:"refs/heads/main",after:$sha,head_commit:{id:$sha,message:"Verified Telegram Dev"},commits:[]}')
+          status=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' --data "$payload" "$WEBHOOK")
+          [[ "$status" == 2* ]]
+          export EXPECTED_COMMIT="$GITHUB_SHA" EXPECTED_REVISION="$(sh scripts/revision.sh)"
+          for attempt in {1..45}; do
+            if node scripts/monitor.mjs "https://$TELEGRAM_DEV_HOST"; then exit 0; fi
+            sleep 5
+          done
+          exit 1
