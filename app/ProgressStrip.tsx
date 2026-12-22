@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import { Disclosure, Icon, Popup, Segments } from "@/components/arcade";
 import { useText } from "@/components/locale";
 import { usePlayerSummary, Trend } from "@/components/progress";
-import { chips, DAILY_CHIPS, deepTable, INITIAL_CHIPS, signed } from "@/lib/room/progress";
+import { chips, DAILY_CHIPS, DAILY_REFILLS, deepTable, INITIAL_CHIPS, signed } from "@/lib/room/progress";
 import { START_STACK } from "@/lib/room/protocol";
 import { count } from "@/lib/analytics";
 export function ProgressStrip() {
@@ -28,6 +28,7 @@ export function BalanceStrip(_props: {
   const wallet = () => _props.progress?.wallet;
   const labels = () => textState.en ? {
     start: "Starting balance",
+    duel: "Ranked duel",
     manual: "Hand",
     auto: "Autoplay",
     daily: "Daily bonus",
@@ -35,6 +36,7 @@ export function BalanceStrip(_props: {
     carry: "Carryover"
   } : {
     start: "Старт",
+    duel: "Дуэль",
     manual: "Раздача",
     auto: "Автоход",
     daily: "Бонус дня",
@@ -57,6 +59,8 @@ export function BalanceStrip(_props: {
     {open() && model.stats && model.wallet && <Popup menu title={title()} close={() => setOpen(false)}>
       <div class="progress-total">
         <strong><span class="chip" />{chips(model.wallet.balance)}</strong>
+        {!!model.wallet.reserved && <small>{textState.en ? "At table or in queue: " : "За столом или в поиске: "}{chips(model.wallet.reserved)}</small>}
+        <small>{textState.en ? "Refills left today: " : "Осталось пополнений: "}{model.wallet.refills}/{DAILY_REFILLS}</small>
         <span>{textState.en ? "Today" : "Сегодня"} · UTC · {signed(model.wallet.today)}</span>
         <small>{textState.en ? "Play" : "Игра"} {signed(model.wallet.played)} · {textState.en ? "Credits" : "Начисления"} {signed(model.wallet.today - model.wallet.played)}</small>
       </div>
@@ -69,9 +73,9 @@ export function BalanceStrip(_props: {
       </a> : <small>{textState.en ? "Table 2/5 unlocks at " : "Стол 2/5 от "}{chips(deepTable.unlock)} <span class="chip" /></small>}
       <Disclosure label={textState.en ? "How it works" : "Как считаем"} icon="info">
         <p>{textState.en ? "Pot record includes shared pots at their full size." : "Рекорд банка учитывает весь выигранный банк, даже если вы разделили его с соперником."}</p>
-        <p>{textState.en ? `Start with ${INITIAL_CHIPS}. Table chips are part of your balance. Standard: up to ${START_STACK}. Table 2/5: ${deepTable.stack}.` : `На старте ${INITIAL_CHIPS}. На обычный стол берём до ${START_STACK}, на стол 2/5 берём ${deepTable.stack}. Они остаются частью баланса.`}</p>
-        <p>{textState.en ? "Only quick hands change your balance, including autoplay." : "Учитываем только результат раздач за быстрым столом, включая автоход."}</p>
-        <p>{textState.en ? `First hand on each new UTC day: +${DAILY_CHIPS}. At zero: +${START_STACK}.` : `С нового дня по UTC за первую раздачу +${DAILY_CHIPS}. При нуле +${START_STACK}.`}</p>
+        <p>{textState.en ? `Start with ${INITIAL_CHIPS}. Table chips are part of your balance. Standard: ${START_STACK}. Table 2/5: ${deepTable.stack}.` : `На старте ${INITIAL_CHIPS}. На обычный стол берём ${START_STACK}, на стол 2/5 берём ${deepTable.stack}. Они остаются частью баланса.`}</p>
+        <p>{textState.en ? "Quick tables and ranked duels count, including autoplay. Practice and friendly games are free." : "Баланс меняют быстрые столы и рейтинговые дуэли, включая автоход. Тренировка и игры с друзьями бесплатны."}</p>
+        <p>{textState.en ? `First game each new UTC day: +${DAILY_CHIPS}. Below ${START_STACK}, we top up to ${START_STACK} twice a day.` : `За первую игру нового дня +${DAILY_CHIPS}. Если фишек меньше ${START_STACK}, пополним до ${START_STACK} дважды в сутки. Сброс в 00:00 UTC.`}</p>
       </Disclosure>
       <Disclosure label={textState.en ? "Quick table results" : "Итоги быстрого стола"} icon="chart">
       <Segments label={textState.en ? "Play mode" : "Режим игры"} labels={textState.en ? ["Manual", "Autoplay"] : ["Вручную", "Автоход"]} index={model.tab} select={index => {

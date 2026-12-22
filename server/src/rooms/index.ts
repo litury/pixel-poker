@@ -56,6 +56,7 @@ export class PokerRoom {
   private p_counters=new Map<string,number>();
   private p_reservations=new Set<string>();
   private p_waiting=new Map<string,string>();
+  private p_releases=new Set<string>();
   private p_clock=new TurnTimer();
 
   get quick(){return this.name.startsWith("quick:");}
@@ -138,6 +139,7 @@ export class PokerRoom {
     const saved = await this.database.loadAsync<RoomData & {allowCoach?:boolean}>(this.name);
     if (!saved) return;
     if(saved.allowCoach===false){
+    if(this.quick) await this.database.clearWaitingAsync(this.name,Object.keys(saved?.tokens??{}));
       for(const seat of saved.seats) if(seat && !seat.isBot) seat.coached=true;
     }
     delete saved.allowCoach;
@@ -199,6 +201,7 @@ export class PokerRoom {
       await this.commitAsync();
     }
   }
+      if(queued) await this.database.releaseAsync(token,this.name);
 
   async messageAsync(_conn: Connection, _payload: ClientMessage | import("../../../lib/room/league").LeagueMessage) {
     const {token} = _conn;
@@ -249,7 +252,15 @@ export class PokerRoom {
     if(msg?.type==="sit" && this.deep && this.p_reservations.has(token)){
       if(!progressEnabled || await this.database.balanceAsync(token)<deepTable.unlock){
         this.p_reservations.delete(token);
-        this.send(_conn,{type:"error",message:"Для стола 2/5 нужно "+deepTable.unlock+" фишек"});
+        this.send(_conn,{type:"error",seatUnavailable:true,message:"Для стола 2/5 нужно "+deepTable.unlock+" фишек"});
+        return;
+      }
+    }
+    if(msg.type==="sit" && this.quick && progressEnabled && this.p_reservations.has(token) && !this.p_waiting.has(token) && msg.name.trim()){
+      const error=await this.database.reserveAsync(token,this.name,this.buyIn);
+      if(error){
+        this.p_reservations.delete(token);
+        this.send(_conn,{type:"error",seatUnavailable:true,message:error});
         return;
       }
     }
@@ -285,7 +296,7 @@ export class PokerRoom {
         break;
       }
       case "leave": {
-        this.p_waiting.delete(_token);
+        if(this.p_waiting.delete(_token)) this.p_releases.add(_token);
         this.p_reservations.delete(_token);
         if (!me) return;
         if(this.quick && this.p_room.game && !this.p_room.game.handOver){
@@ -398,13 +409,22 @@ export class PokerRoom {
       this.p_room.nextHandAt = null;
       return;
     }
-    if(this.quick && progressEnabled) await this.p_wallets.prepareAsync(this.p_room,this.buyIn);
     for (const { s } of eligible) {
       if (s.stack <= 0) s.stack = this.buyIn;
       delete s.usedAuto;
       delete s.forced;
     }
 
+    if(this.quick && progressEnabled){
+      await this.p_wallets.prepareAsync(this.p_room,this.buyIn);
+      for(const seat of this.p_room.seats){
+        if(!seat || seat.isBot || seat.stack>0) continue;
+        for(const client of this.p_clients) if(this.p_room.tokens[client.token]===seat.seatId){
+          this.send(client,{type:"error",seatUnavailable:true,message:"Недостаточно фишек для следующей раздачи"});
+        }
+        this.removeSeat(seat.seatId);
+      }
+    }
     // Move the button clockwise to the next eligible seat after the previous button
     const prevIdx = this.p_room.seats.findIndex((s) => s?.seatId === this.p_room.buttonSeatId);
     const next =
@@ -510,6 +530,8 @@ export class PokerRoom {
     for (const conn of this.p_clients) {
       const token = conn.token;
       this.send(conn, { type: "state", view: {...roomView(this.p_room,this.name,this.quick,this.p_room.tokens[token]??null),canDeal:this.canDeal(token),joining:!!(this.p_waiting.size || this.p_reservations.size),wallet:this.p_wallets.get(token),waitingForSeat:this.p_waiting.has(token)} });
+    for(const player of this.p_releases) await this.database.releaseAsync(player,this.name);
+    this.p_releases.clear();
     }
   }
 
@@ -554,3 +576,4 @@ export class PokerRoom {
     }
   }
 }
+      if(this.quick) this.p_releases.add(token);

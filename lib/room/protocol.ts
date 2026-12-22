@@ -73,7 +73,7 @@ export type ClientMessage =
   | { type: "kick"; seatId: string }
   | { type: "coach"; on: boolean };
 
-export type ServerMessage = { type: "state"; view: RoomView } | { type: "error"; message: string };
+export type ServerMessage = { type: "state"; view: RoomView } | { type: "error"; message: string; seatUnavailable?:boolean };
 
 export function react(_game:GameState|null,_id:string,_used:Record<string,number>,_hand:number,_face:number){
   if(!_game?.handOver || _game.handNumber!==_hand || !_game.players.some(player=>player.id===_id) ||

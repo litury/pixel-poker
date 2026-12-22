@@ -20,6 +20,7 @@ it("не скрывает готовность при посадке второ�
   saved.handNumber=saved.game.handNumber;
   const database={
     loadAsync:async()=>saved,saveAsync:async()=>[],balanceAsync:async()=>1000,
+    clearWaitingAsync:async()=>{},reserveAsync:async()=>{},releaseAsync:async()=>{},
     countAsync:async()=>{}
   } as unknown as Database;
   const room=new PokerRoom("quick:1",database,()=>{},error=>{throw error;});

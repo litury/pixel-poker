@@ -13,6 +13,7 @@ async function disposableAsync(_client:PoolClient,_player:string) {
     AND (SELECT count(*) FROM poker_logins WHERE player=$1)=1
     AND NOT EXISTS (SELECT FROM poker_profiles WHERE player=$1)
     AND NOT EXISTS (SELECT FROM poker_wallets WHERE player=$1)
+    AND NOT EXISTS (SELECT FROM poker_stakes WHERE player=$1)
     AND NOT EXISTS (SELECT FROM poker_training WHERE player=$1)
     AND NOT EXISTS (SELECT FROM poker_play_stats WHERE player=$1)
     AND NOT EXISTS (SELECT FROM poker_quick_results WHERE player=$1)

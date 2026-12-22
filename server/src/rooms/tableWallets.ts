@@ -21,7 +21,7 @@ export class TableWallets {
       if(!seat || seat.isBot) continue;
       const balance=this.p_cache.get(player)?.balance??await this.load(player);
       this.p_cache.set(player,{balance,bonus:0});
-      seat.stack=Math.min(balance,seat.stack>0?seat.stack:_buyIn);
+      seat.stack=seat.stack>0?Math.min(balance,seat.stack):balance>=_buyIn?_buyIn:0;
     }
   }
 

@@ -1,10 +1,12 @@
 import type {Rank} from "./league";
 
-export const INITIAL_CHIPS=1000;
+export const INITIAL_CHIPS=2000;
+export const DAILY_REFILLS=2;
+export const rankedTable={stack:500,sb:2,bb:5};
 export const DAILY_CHIPS=100;
-export type ChipEntry={kind:"start"|"daily"|"refill"|"manual"|"auto"|"carry";amount:number;hand?:number;at:string};
+export type ChipEntry={kind:"start"|"daily"|"refill"|"manual"|"auto"|"carry"|"duel";amount:number;hand?:number;at:string};
 export const deepTable={unlock:2500,stack:500,sb:2,bb:5};
-export type Wallet={balance:number;peak:number;biggestPot:number;today:number;played:number;entries:ChipEntry[]};
+export type Wallet={balance:number;reserved:number;refills:number;peak:number;biggestPot:number;today:number;played:number;entries:ChipEntry[]};
 export type ChipRank=Rank & {balance:number;profit:number;guest:boolean};
 export type ChipBoard={rows:ChipRank[];mine?:ChipRank;balances:Record<string,number>};
 

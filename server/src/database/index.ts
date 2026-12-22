@@ -7,10 +7,10 @@ import {progressHandler,type QuickResult} from "../progression";
 import {leagueRepositoryAsync} from "./league";
 import {trainingHandler} from "./training";
 import {saveCountsAsync} from "./playStats";
-import {settleChipsAsync} from "./chips";
-import {INITIAL_CHIPS} from "../../../lib/room/progress";
+import {reserveAsync,restoreStakesAsync,settleChipsAsync} from "./chips";
+import {deepTable,INITIAL_CHIPS} from "../../../lib/room/progress";
 import {LEAGUE} from "../../../lib/room/league";
-import type {TableProfile} from "../../../lib/room/protocol";
+import {START_STACK,type TableProfile} from "../../../lib/room/protocol";
 import {isUuid} from "../uuid";
 
 export async function connectAsync(_url: string, _onFailure: (error: Error) => void,_notifyVisibility?:()=>void) {
@@ -22,6 +22,7 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     const result = await lock.query("SELECT pg_try_advisory_lock(91350211) AS acquired");
     if (!result.rows[0].acquired) throw new Error("База уже обслуживается другим игровым сервером");
     await migrateAsync(lock);
+    await restoreStakesAsync(pool);
   } catch (error) {
     lock.release(true);
     await pool.end();
@@ -68,6 +69,13 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     }finally{client.release();}
   }
   return {
+    reserveAsync:(_player:string,_room:string,_amount:number)=>reserveAsync(pool,_player,_room,_amount),
+    async releaseAsync(_player:string,_room:string){
+      await pool.query("DELETE FROM poker_stakes WHERE player=$1 AND room=$2",[_player,_room]);
+    },
+    async clearWaitingAsync(_room:string,_players:string[]){
+      await pool.query("DELETE FROM poker_stakes WHERE room=$1 AND NOT(player=ANY($2::uuid[]))",[_room,_players]);
+    },
     loadLeagueAsync:()=>leagueRepositoryAsync(pool),
     progress:progressHandler(pool,playerAsync),
     get visibilityRevision(){return visibilityRevision;},
@@ -137,7 +145,7 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
       return (await pool.query("SELECT pixel_id FROM poker_players WHERE id=$1",[_player])).rows[0].pixel_id;
     },
     async activeAsync(): Promise<string[]> {
-      const result = await pool.query(`SELECT code FROM poker_rooms WHERE deadline IS NOT NULL
+      const result = await pool.query(`SELECT code FROM poker_rooms WHERE deadline IS NOT NULL OR (code LIKE 'quick:%' AND state->'tokens'<>'{}'::jsonb)
         UNION ALL SELECT $1::text WHERE EXISTS (SELECT FROM poker_duels WHERE ended_at IS NULL)`,[LEAGUE]);
       return result.rows.map(row => row.code);
     },
@@ -163,7 +171,14 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
             VALUES($1,$2,$3,$4,$5) ON CONFLICT(session_id,hand) DO NOTHING`,[session_id,hand,player,net,automatic]);
           if(!recorded.rowCount) continue;
           if(counts) await saveCountsAsync(client,"quick",{player,automatic,counts});
-          updates.push({player,...await settleChipsAsync(client,result)});
+          const wallet=await settleChipsAsync(client,result);
+          updates.push({player,...wallet});
+          if(result.startStack!=null){
+            const buyIn=_code.startsWith("quick:deep:")?deepTable.stack:START_STACK;
+            const stack=result.startStack+net;
+            await client.query("UPDATE poker_stakes SET amount=$3 WHERE player=$1 AND room=$2",
+              [player,_code,stack || (wallet.balance>=buyIn?buyIn:0)]);
+          }
         }
         await client.query(saveRoom,values);
         await client.query("COMMIT");

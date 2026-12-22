@@ -271,16 +271,23 @@ test("возврат в комнату и лигу после перезапус
       const another=await database.playerAsync("web",randomUUID());
       const sample={...record,session_id:randomUUID(),player:another,automatic:true};
       const saveHand=(hand:number,net:number)=>database.saveAsync(key,{hand},null,[{...sample,hand,net}]);
-      for(let hand=1;hand<=4;hand++) await saveHand(hand,-200);
-      assert.deepEqual(await saveHand(5,-200),[{player:another,balance:200,bonus:200}]);
+      for(let hand=1;hand<=9;hand++) await saveHand(hand,-200);
+      assert.deepEqual(await saveHand(10,-163),[{player:another,balance:200,bonus:163}]);
+      assert.deepEqual(await saveHand(11,-200),[{player:another,balance:200,bonus:200}]);
+      assert.deepEqual(await saveHand(12,-200),[{player:another,balance:0,bonus:0}]);
+      assert.ok(await database.reserveAsync(another,key,200));
       const client=new pg.Client({connectionString:DATABASE});
       await client.connect();
       try{
         await client.query("UPDATE poker_wallets SET bonus_day=bonus_day-1 WHERE player=$1",[another]);
+        await client.query("UPDATE poker_chip_log SET created_at=created_at-interval '1 day' WHERE player=$1",[another]);
       }finally{await client.end();}
-      assert.deepEqual(await saveHand(6,-1),[{player:another,balance:299,bonus:100}]);
-      assert.deepEqual(await saveHand(6,-1),[]);
-      assert.deepEqual(await saveHand(7,0),[{player:another,balance:299,bonus:0}]);
+      assert.equal(await database.reserveAsync(another,key,200),undefined);
+      assert.ok(await database.reserveAsync(another,LEAGUE,500));
+      assert.deepEqual(await saveHand(13,-1),[{player:another,balance:299,bonus:100}]);
+      assert.deepEqual(await saveHand(13,-1),[]);
+      assert.deepEqual(await saveHand(14,0),[{player:another,balance:299,bonus:0}]);
+      await database.releaseAsync(another,key);
     }finally{await database.closeAsync();}
     stopAsync=await startAsync(false);
     assert.deepEqual(await (await post("training",device,{action:"read"})).json(),{profile,series});
@@ -294,17 +301,17 @@ test("возврат в комнату и лигу после перезапус
     assert.ok(comparisons.every((row:{everyone:unknown})=>row.everyone===null));
     assert.deepEqual(results.manual,{hands:3,net:12,today:12,week:12,best:20,last:-8,lastHands:1,trend:[0,30,20,12]});
     assert.equal(results.auto.net,70);
-    assert.equal(results.wallet.balance,1082);
-    assert.equal(results.wallet.peak,1090);
+    assert.equal(results.wallet.balance,2082);
+    assert.equal(results.wallet.peak,2090);
     assert.equal(results.wallet.biggestPot,65);
     const weekly=await (await post("progress",first,{chipBoard:[],weekly:true})).json();
-    assert.equal(weekly.mine.profit,12);
+    assert.equal(weekly.mine.profit,82);
     assert.equal(results.wallet.today,82);
     assert.equal(results.wallet.played,82);
-    assert.deepEqual(results.wallet.entries.map((entry:{amount:number})=>entry.amount),[-8,70,-10,30,1000]);
+    assert.deepEqual(results.wallet.entries.map((entry:{amount:number})=>entry.amount),[-8,70,-10,30,2000]);
     const board=await (await post("progress",device,{chipBoard:[]})).json();
-    assert.equal(board.mine.profit,12);
-    assert.equal(board.mine.balance,1082);
+    assert.equal(board.mine.profit,82);
+    assert.equal(board.mine.balance,2082);
     const report=async()=> (await post("progress",device,{publicStyle:board.mine.id})).json();
     assert.deepEqual(await report(),{});
     const statsClient=new pg.Client({connectionString:DATABASE});
@@ -314,7 +321,7 @@ test("возврат в комнату и лигу после перезапус
       await statsClient.query(`INSERT INTO poker_quick_results(session_id,hand,player,net,automatic,played_at)
         SELECT $1,1,player,900,false,created_at-interval '1 millisecond' FROM poker_chip_log
         WHERE kind='start' AND player=(SELECT id FROM poker_players WHERE pixel_id=$2)`,[legacySession,board.mine.id]);
-      assert.equal((await (await post("progress",first,{chipBoard:[],weekly:true})).json()).mine.profit,12);
+      assert.equal((await (await post("progress",first,{chipBoard:[],weekly:true})).json()).mine.profit,82);
       await statsClient.query("DELETE FROM poker_quick_results WHERE session_id=$1",[legacySession]);
       await statsClient.query(`UPDATE poker_play_stats SET hands=50 WHERE NOT automatic AND player=
         (SELECT id FROM poker_players WHERE pixel_id=$1)`,[board.mine.id]);
@@ -325,11 +332,11 @@ test("возврат в комнату и лигу после перезапус
         SELECT $1,player,name,true FROM poker_wallets JOIN poker_players ON poker_players.id=player WHERE pixel_id=$2`,[hidden,board.mine.id]);
       try{
         const visible=await (await post("progress",second,{chipBoard:[hidden]})).json();
-        assert.equal(visible.balances[hidden],1082);
+        assert.equal(visible.balances[hidden],2082);
         assert.equal((await (await post("progress",second,{publicStyle:hidden})).json()).stats.hands,50);
         assert.equal((await post("progress",device,{privateProfile:true})).status,400);
-        assert.equal((await (await post("progress",device,{chipBoard:[]})).json()).mine.balance,1082);
-        assert.equal((await (await post("progress",second,{chipBoard:[hidden]})).json()).balances[hidden],1082);
+        assert.equal((await (await post("progress",device,{chipBoard:[]})).json()).mine.balance,2082);
+        assert.equal((await (await post("progress",second,{chipBoard:[hidden]})).json()).balances[hidden],2082);
       }finally{await statsClient.query("DELETE FROM poker_profiles WHERE id=$1",[hidden]);}
     }finally{await statsClient.end();}
     assert.equal((await (await post("progress",second,{})).json()).manual.net,0);

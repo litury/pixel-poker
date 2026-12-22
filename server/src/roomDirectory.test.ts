@@ -7,7 +7,7 @@ it("изолирует сбой одной комнаты и загружает 
   const loadAsync = vi.fn(async () => undefined);
   const disconnect = vi.fn();
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  const directory = roomDirectory(new Map(), { loadAsync } as unknown as Database, disconnect);
+  const directory = roomDirectory(new Map(), { loadAsync,clearWaitingAsync:async()=>{} } as unknown as Database, disconnect);
   try {
     const first = directory.quickTable("first", false)!;
     const second = directory.quickTable("second", true)!;

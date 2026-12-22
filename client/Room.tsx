@@ -14,13 +14,14 @@ export default function Room(_props: { code: string }) {
   const [connected, setConnected] = createSignal(false);
   const [notice, setNotice] = createSignal("");
   const [error, setError] = createSignal(false);
+  const [unavailable, setUnavailable] = createSignal("");
   const { enterRoom, applyRoomView } = useGame.getState();
   const code = untrack(() => _props.code);
   const quick = code === "QUICK-PLAY" || code === "QUICK-DEEP";
   let joining = false;
   let joined = false;
-  if (!quick) count("private_open");
   let leaving = false;
+  if (!quick) count("private_open");
   let timer: number | undefined;
 
   function notify(_text: string, _error: boolean) {
@@ -38,6 +39,11 @@ export default function Room(_props: { code: string }) {
       const message: ServerMessage = JSON.parse(_event.data);
       if (message.type === "error") {
         useGame.getState().cancelRoomAction();
+        if (message.seatUnavailable) {
+          setUnavailable(message.message);
+          socket.close();
+          return;
+        }
         return notify(message.message, true);
       }
       const view = message.view;
@@ -65,7 +71,11 @@ export default function Room(_props: { code: string }) {
     socket.close();
     window.clearTimeout(timer);
   });
-  return <>
+  return <Show when={!unavailable()} fallback={<div class="notice connection" role="alert">
+    <strong>{unavailable()}</strong>
+    <a class="key gold" href="/solo">{currentLanguage() === "en" ? "Free practice" : "Бесплатная тренировка"}</a>
+    <a class="small-link" href="/">{currentLanguage() === "en" ? "Lobby" : "В лобби"}</a>
+  </div>}>
     <Show when={notice()}><div role={error() ? "alert" : "status"} class="notice">{notice()}</div></Show>
     <TableIdentity><TableScreen quickLimit={quick ? (code === "QUICK-DEEP" ? "2/5" : "1/2") : undefined}
       resume={() => send({type:"back"})} connected={connected()} leave={_afterHand => {
@@ -73,5 +83,5 @@ export default function Room(_props: { code: string }) {
         send({ type: "leave", afterHand: _afterHand });
       }}
       management={connected() ? <RoomPanel send={send}/> : <span>Подключение…</span>}/></TableIdentity>
-  </>;
+  </Show>;
 }
