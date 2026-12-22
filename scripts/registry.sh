@@ -5,6 +5,13 @@ sha=${GITHUB_SHA:?}
 [[ $sha =~ ^[0-9a-f]{40}$ ]]
 revision=$(sh scripts/revision.sh)
 images=(api web telegram)
+push_image() {
+  for delay in 2 5 10; do
+    docker push --platform linux/amd64 "$1" && return 0
+    sleep "$delay"
+  done
+  return 1
+}
 ensure_head() {
   test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$sha"
 }
@@ -60,7 +67,7 @@ if [[ $1 == build || $1 == test ]]; then
   done
   bash scripts/testRegistry.sh "$registry"
   if [[ $1 == build ]]; then
-    for image in "${images[@]}"; do docker push "$registry-$image:$sha"; done
+    for image in "${images[@]}"; do push_image "$registry-$image:$sha"; done
   fi
   exit
 fi
@@ -80,7 +87,7 @@ promote() {
   for image in "${images[@]}"; do
     docker image inspect "$registry-$image:$version" >/dev/null || docker pull "$registry-$image:$version" || return 1
     docker tag "$registry-$image:$version" "$registry-$image:production" || return 1
-    docker push "$registry-$image:production" || return 1
+    push_image "$registry-$image:production" || return 1
   done
   trigger "$WEBHOOK" || return 1
   verify "$web" web "$version" "$expected_revision" || return 1
