@@ -28,6 +28,11 @@ input:not([type=range]) { background:#11152d; border:2px solid #676491; padding:
   position:relative; isolation:isolate; min-height:100svh; min-height:100dvh;
   padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
 }
+html:has(meta[name="platform"][content="vk"]) :is(.lab,.lobby) {
+  height:100dvh;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+}
 .lobby::before,.game-shell::before,.lab::before {
   content:""; position:fixed; inset:0; z-index:-1;
   background:var(--shade) center / cover no-repeat,url(/pixel/lake.webp) center / cover no-repeat;
