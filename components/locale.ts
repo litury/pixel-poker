@@ -1,14 +1,14 @@
 import { observe } from "@/client/reactivity";
 import { currentLanguage, languageChoice } from "@/lib/language";
 import { rivals } from "@/lib/game/crew";
-function subscribe(change: () => void) {
-  window.addEventListener("pixel-language", change);
-  window.addEventListener("languagechange", change);
-  window.addEventListener("storage", change);
+function subscribe(_change: () => void) {
+  window.addEventListener("pixel-language", _change);
+  window.addEventListener("languagechange", _change);
+  window.addEventListener("storage", _change);
   return () => {
-    window.removeEventListener("pixel-language", change);
-    window.removeEventListener("languagechange", change);
-    window.removeEventListener("storage", change);
+    window.removeEventListener("pixel-language", _change);
+    window.removeEventListener("languagechange", _change);
+    window.removeEventListener("storage", _change);
   };
 }
 export function useLanguageChoice() {
@@ -197,15 +197,15 @@ const dictionary: Record<string, string> = {
 const bots = Object.fromEntries(Object.values(rivals).map(bot => [bot.name, bot.english]));
 export function useText() {
   const en = observe(subscribe, () => currentLanguage() === "en");
-  function playerName(player: {
+  function playerName(_player: {
     name: string;
     isHuman: boolean;
     id?: string;
-  }, room?: import("@/lib/room/protocol").RoomView | null) {
-    const display = room?.seats.find(seat => seat?.seatId === player.id)?.profile?.displayName;
+  }, _room?: import("@/lib/room/protocol").RoomView | null) {
+    const display = _room?.seats.find(seat => seat?.seatId === _player.id)?.profile?.displayName;
     if (display) return display;
-    if (!en() || player.isHuman) return player.name;
-    const [name, suffix] = player.name.split(" · ");
+    if (!en() || _player.isHuman) return _player.name;
+    const [name, suffix] = _player.name.split(" · ");
     return (bots[name] ?? name) + (suffix ? " · Bot" : "");
   }
   return {

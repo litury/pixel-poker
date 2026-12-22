@@ -2,6 +2,8 @@ export const metrics=["visit","solo_start","first_action","hand_end","skip","que
 export type Metric=typeof metrics[number];
 const sources=["bot","channel","stickers","share","ad_01","ad_02","ad_03","ad_04","ad_05"] as const;
 export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy","progress_open","progress_auto",
+  "quick_click","first_cards","first_hand_end","second_hand_start","tutorial_skip","tutorial_complete",
+  "invite_start","private_open","private_join","share_start","client_error",
   ...sources.flatMap(source=>[`launch_${source}`,`move_${source}`] as const)] as const;
 type CounterEvent=typeof counterEvents[number];
 import {gamePlatform} from "./platform";
@@ -13,16 +15,16 @@ let counted=false;
 let campaign:typeof sources[number]|undefined;
 let started:number|undefined;
 
-function send(path:string,body:object){
-  void fetch(path,{
+function send(_path:string,_body:object){
+  void fetch(_path,{
     method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
-    credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(body),
+    credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(_body),
   }).catch(()=>{});
 }
 
-export function count(event:CounterEvent,elapsed?:number){
+export function count(_event:CounterEvent,_elapsed?:number){
   if(typeof window==="undefined" || navigator.doNotTrack==="1") return;
-  if(event==="visit"){
+  if(_event==="visit"){
     if(counted) return;
     counted=true;
     if(platform==="telegram"){
@@ -31,7 +33,7 @@ export function count(event:CounterEvent,elapsed?:number){
       if(campaign) send("/api/counters",{platform,event:"launch_"+campaign});
     }
   }
-  send("/api/counters",{platform,event,elapsed:elapsed===undefined?undefined:Math.round(elapsed/1000)*1000});
+  send("/api/counters",{platform,event: _event,elapsed:_elapsed===undefined?undefined:Math.round(_elapsed/1000)*1000});
 }
 
 export function campaignMove(){
@@ -40,8 +42,8 @@ export function campaignMove(){
   campaign=undefined;
 }
 
-export function track(event:Metric,elapsed?:number){
-  count(event,elapsed);
+export function track(_event:Metric,_elapsed?:number){
+  count(_event,_elapsed);
   try {
     if(typeof window==="undefined" || navigator.doNotTrack==="1" ||
       JSON.parse(localStorage.getItem("pixel-settings")??"null")?.analytics!==true) return;
@@ -50,16 +52,38 @@ export function track(event:Metric,elapsed?:number){
       visitor=crypto.randomUUID();
       localStorage.setItem("pixel-metrics",visitor);
     }
-    if(event==="visit"){
+    if(_event==="visit"){
       if(opened) return;
       opened=true;
     }
-    send("/api/metrics",{visitor,event,elapsed});
+    send("/api/metrics",{visitor,event: _event,elapsed: _elapsed});
   } catch {}
 }
 
-export function beginTraining(){
+let firstHand:number|undefined;
+let completed=false;
+export function beginTable(){
+  firstHand=undefined;
+  completed=false;
   started=performance.now();
+}
+
+export function observeHand(_number:number,_finished=false){
+  if(firstHand===undefined){
+    if(_finished) return;
+    firstHand=_number;
+    count("first_cards");
+  }else if(_number===firstHand && _finished && !completed){
+    completed=true;
+    count("first_hand_end");
+  }else if(completed && !_finished && _number!==firstHand){
+    completed=false;
+    count("second_hand_start");
+  }
+}
+
+export function beginTraining(){
+  beginTable();
   track("solo_start");
 }
 

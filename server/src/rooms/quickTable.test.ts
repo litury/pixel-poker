@@ -1,12 +1,50 @@
 import {expect,it} from "vitest";
 import {applyAction,newHand} from "../../../lib/game";
-import {emptyRoom} from "./index";
+import {emptyRoom,PokerRoom} from "./index";
+import type {Database} from "../database";
+import type {RoomView} from "../../../lib/room/protocol";
 import {fillTable} from "./quickTable";
 import {handResults} from "../progression";
 import {roomView} from "./roomView";
 import {TurnTimer} from "./turnTimer";
 import {TURN_SECONDS} from "../../../lib/room/protocol";
 import {cards} from "../../../lib/poker/cards";
+
+it("не скрывает готовность при посадке второго игрока и раздаёт после его выхода из очереди",async()=>{
+  const saved=emptyRoom();
+  fillTable(saved,new Map([["first","Ada"]]),new Set());
+  saved.game=newHand(saved.seats.map(seat=>({
+    id:seat!.seatId,name:seat!.name,stack:seat!.stack,isHuman:!seat!.isBot
+  })),0);
+  saved.game.handOver=true;
+  saved.handNumber=saved.game.handNumber;
+  const database={
+    loadAsync:async()=>saved,saveAsync:async()=>[],balanceAsync:async()=>1000,
+    countAsync:async()=>{}
+  } as unknown as Database;
+  const room=new PokerRoom("quick:1",database,()=>{},error=>{throw error;});
+  const views:RoomView[]=[];
+  const first={token:"first",socket:{readyState:1 as const,bufferedAmount:0,terminate(){},
+    send(_payload:string){views.push(JSON.parse(_payload).view);}
+  }};
+  const second={token:"second",socket:{...first.socket,send(){}}};
+  try{
+    await room.ready();
+    await room.connectAsync(first);
+    room.reserve(second.token);
+    await room.connectAsync(second);
+    await room.messageAsync(second,{type:"sit",name:"Ben"});
+    expect(views.at(-1)).toMatchObject({canDeal:true,joining:true});
+    const hand=saved.handNumber;
+    await room.messageAsync(first,{type:"deal",hand});
+    expect(views.at(-1)?.readyIds).toEqual([saved.tokens.first]);
+    expect(views.at(-1)?.game?.handNumber).toBe(hand);
+    await room.disconnectAsync(second);
+    expect(views.at(-1)).toMatchObject({joining:false,readyIds:[],game:{handNumber:hand+1}});
+  }finally{
+    await room.shutdownAsync();
+  }
+});
 
 it.each(["call","fold"] as const)("excludes uncalled chips from wins and pot records on %s",action=>{
   const room=emptyRoom();

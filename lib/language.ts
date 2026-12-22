@@ -4,9 +4,9 @@ const key="pixel-language";
 let sessionChoice:Choice|undefined;
 let hostLanguage:string|undefined;
 
-export function resolveLanguage(choice:Choice,host:string|undefined,browser:readonly string[]){
-  if(choice!=="auto") return choice;
-  for(const tag of [host,...browser]){
+export function resolveLanguage(_choice:Choice,_host:string|undefined,_browser:readonly string[]){
+  if(_choice!=="auto") return _choice;
+  for(const tag of [_host,..._browser]){
     const language=tag?.toLowerCase().split(/[-_]/)[0];
     if(language==="ru" || language==="en") return language;
   }
@@ -26,17 +26,17 @@ export function currentLanguage(){
   return resolveLanguage(languageChoice(),hostLanguage,navigator.languages?.length?navigator.languages:[navigator.language]);
 }
 
-export function setHostLanguage(language?:string){
-  if(!language || typeof window==="undefined") return;
-  hostLanguage=language;
+export function setHostLanguage(_language?:string){
+  if(!_language || typeof window==="undefined") return;
+  hostLanguage=_language;
   window.dispatchEvent(new Event(key));
 }
 
-export function changeLanguage(choice:Choice){
+export function changeLanguage(_choice:Choice){
   try{
-    if(choice==="auto") localStorage.removeItem(key);
-    else localStorage.setItem(key,choice);
+    if(_choice==="auto") localStorage.removeItem(key);
+    else localStorage.setItem(key,_choice);
     sessionChoice=undefined;
-  }catch{sessionChoice=choice;}
+  }catch{sessionChoice=_choice;}
   window.dispatchEvent(new Event(key));
 }

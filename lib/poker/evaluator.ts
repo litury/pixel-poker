@@ -16,12 +16,12 @@ const CATEGORY_NAMES = [
  * Evaluate the best 5-card hand from 5–7 cards.
  * Returns a comparable score: higher is better. category = score >> 20.
  */
-export function evaluate(hand: Card[]): number {
+export function evaluate(_hand: Card[]): number {
   const rankCounts = new Array(13).fill(0);
   const suitCounts = [0, 0, 0, 0];
   const suitMasks = [0, 0, 0, 0];
   let rankMask = 0;
-  for (const c of hand) {
+  for (const c of _hand) {
     const r = rankOf(c);
     const s = suitOf(c);
     rankCounts[r]++;
@@ -74,35 +74,35 @@ export function evaluate(hand: Card[]): number {
   return pack(0, topBits(rankMask, 5));
 }
 
-const categoryOf = (score: number) => score >> 20;
-export const categoryName = (score: number) => CATEGORY_NAMES[categoryOf(score)];
+const categoryOf = (_score: number) => _score >> 20;
+export const categoryName = (_score: number) => CATEGORY_NAMES[categoryOf(_score)];
 
-function pack(category: number, kickers: number[]): number {
-  let v = category;
-  for (let i = 0; i < 5; i++) v = v * 16 + (kickers[i] ?? 0);
+function pack(_category: number, _kickers: number[]): number {
+  let v = _category;
+  for (let i = 0; i < 5; i++) v = v * 16 + (_kickers[i] ?? 0);
   return v;
 }
 
-function topBits(mask: number, n: number): number[] {
+function topBits(_mask: number, _n: number): number[] {
   const out: number[] = [];
-  for (let r = 12; r >= 0 && out.length < n; r--) if (mask & (1 << r)) out.push(r);
+  for (let r = 12; r >= 0 && out.length < _n; r--) if (_mask & (1 << r)) out.push(r);
   return out;
 }
 
 /** Highest straight top-rank in a 13-bit rank mask, or -1. Handles the wheel (A-5). */
-function straightHigh(mask: number): number {
+function straightHigh(_mask: number): number {
   for (let top = 12; top >= 4; top--) {
     const need = 0b11111 << (top - 4);
-    if ((mask & need) === need) return top;
+    if ((_mask & need) === need) return top;
   }
   // Wheel: A,2,3,4,5 -> top is 5 (rank index 3)
   const wheel = (1 << 12) | 0b1111;
-  if ((mask & wheel) === wheel) return 3;
+  if ((_mask & wheel) === wheel) return 3;
   return -1;
 }
 
 /** Indices of the winners among the given hands (ties return several). */
-export function winners(scores: number[]): number[] {
-  const best = Math.max(...scores);
-  return scores.flatMap((s, i) => (s === best ? [i] : []));
+export function winners(_scores: number[]): number[] {
+  const best = Math.max(..._scores);
+  return _scores.flatMap((s, i) => (s === best ? [i] : []));
 }

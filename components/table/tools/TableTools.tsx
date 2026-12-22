@@ -35,10 +35,10 @@ export function useTableOptions() {
     } catch {}
     return defaults;
   })());
-  function toggle(key: keyof Settings) {
+  function toggle(_key: keyof Settings) {
     const updated = {
       ...settings(),
-      [key]: !settings()[key]
+      [_key]: !settings()[_key]
     };
     set(updated);
     try {
@@ -103,17 +103,17 @@ const englishVerbs = {
   sb: "SB",
   bb: "BB"
 };
-export function describeMove(event: ActionEvent, en = false) {
-  if (event.timedOut) return event.type === "check" ? en ? "Auto-check" : "Авточек" : en ? "Auto-fold" : "Автопас";
-  const amount = event.type === "call" ? event.added : event.to;
-  return (en ? englishVerbs : verbs)[event.type] + (event.added ? " " + amount : "");
+export function describeMove(_event: ActionEvent, _en = false) {
+  if (_event.timedOut) return _event.type === "check" ? _en ? "Auto-check" : "Авточек" : _en ? "Auto-fold" : "Автопас";
+  const amount = _event.type === "call" ? _event.added : _event.to;
+  return (_en ? englishVerbs : verbs)[_event.type] + (_event.added ? " " + amount : "");
 }
-export function pocketName(hole: number[], translate: (text: string) => string) {
-  const cls = handClass(hole[0], hole[1]);
-  if (cls.length === 2) return translate("Пара") + " " + cls.replaceAll("T", "10");
+export function pocketName(_hole: number[], _translate: (text: string) => string) {
+  const cls = handClass(_hole[0], _hole[1]);
+  if (cls.length === 2) return _translate("Пара") + " " + cls.replaceAll("T", "10");
   const suited = cls.endsWith("s");
-  if (suited && RANKS.indexOf(cls[0]) - RANKS.indexOf(cls[1]) === 1) return translate("Одномастная связка");
-  return translate(suited ? "Одномастные" : "Разномастные");
+  if (suited && RANKS.indexOf(cls[0]) - RANKS.indexOf(cls[1]) === 1) return _translate("Одномастная связка");
+  return _translate(suited ? "Одномастные" : "Разномастные");
 }
 export function TurnMeter(_props: {
   deadline?: number | null;

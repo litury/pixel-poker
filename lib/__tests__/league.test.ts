@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {advanceLeague, boards, division, findDuel, leagueMessage, leagueView, newLeague, presence, ROUNDS, standings} from "../room/league";
-import {messageLimit} from "../room/limits";
+import {messageLimit} from "../room";
 import {newProfile,progress,emptyPractice,updatePractice} from "../training";
 
 function pair(){
@@ -10,21 +10,55 @@ function pair(){
 }
 
 describe("league",()=>{
-  it("скрывает профиль только на срок Premium, не меняя Elo",()=>{
+  it("сохраняет готовность соперника, но не отключившегося игрока",()=>{
+    const state=pair();
+    const duel=findDuel(state,"Ada")!;
+    const game=duel.game;
+    const token=duel.ids.find(id=>state.users.get(id)?.id===game.players[game.toAct].id)!;
+    const hand=game.handNumber;
+    leagueMessage(state,token,{type:"act",action:{type:"fold"},hand,step:game.history.length},1);
+    leagueMessage(state,"Ada",{type:"deal",hand},2);
+    presence(state,"Ada",false,3);
+    leagueMessage(state,"Ben",{type:"deal",hand},4);
+    expect(duel.readyIds).toEqual([state.users.get("Ben")!.id]);
+    presence(state,"Ada",true,5);
+    advanceLeague(state,5);
+    expect(duel.game.handNumber).toBe(hand);
+    leagueMessage(state,"Ada",{type:"deal",hand},6);
+    advanceLeague(state,6);
+    expect(duel.game.handNumber).toBe(hand+1);
+  });
+  it("ускоряет только текущую раздачу по согласию обоих игроков",()=>{
+    const state=pair();
+    const duel=findDuel(state,"Ada")!;
+    const game=duel.game;
+    const token=duel.ids.find(id=>state.users.get(id)?.id===game.players[game.toAct].id)!;
+    const hand=game.handNumber;
+    leagueMessage(state,token,{type:"act",action:{type:"fold"},hand,step:game.history.length},1);
+    const deadline=duel.deadline;
+    for(const name of ["Ada","Ada"]) leagueMessage(state,name,{type:"deal",hand},2);
+    leagueMessage(state,"Ben",{type:"deal",hand:hand-1},3);
+    expect(duel.deadline).toBe(deadline);
+    leagueMessage(state,"Ben",{type:"deal",hand},4);
+    advanceLeague(state,4);
+    expect(duel.game.handNumber).toBe(hand+1);
+    expect(duel.readyIds).toEqual([]);
+  });
+  it("скрывает профиль по выбору игрока, не меняя Elo",()=>{
     const state=newLeague();
     const month="2026-01";
     for(const name of ["Ada","Ben"]){
       state.users.set(name,{id:name,name,games:1,wins:1,rating:name==="Ada"?1100:1000,month,points:3});
     }
     state.follows=new Map([["Ben",["Ada"]]]);
-    const hidden=boards(state,month,new Map([["Ada",Date.now()+60000]]));
+    const hidden=boards(state,month,new Set(["Ada"]));
     expect(hidden.top.map(entry=>[entry.id,entry.place])).toEqual([["Ben",1]]);
     expect(hidden.season.map(entry=>entry.id)).toEqual(["Ben"]);
     expect(leagueView(state,"Ben",2,hidden).friends).toEqual([]);
     expect(leagueView(state,"Ada",2,hidden).me?.rating).toBe(1100);
-    const expired=boards(state,month,new Map([["Ada",Date.now()-1]]));
-    expect(expired.top[0].id).toBe("Ada");
-    expect(leagueView(state,"Ben",2,expired).friends?.[0].name).toBe("Ada");
+    const visible=boards(state,month);
+    expect(visible.top[0].id).toBe("Ada");
+    expect(leagueView(state,"Ben",2,visible).friends?.[0].name).toBe("Ada");
   });
   it("не отправляет старый запрос дружеской игры в рейтинг",()=>{
     const state=newLeague();

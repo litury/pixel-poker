@@ -1,5 +1,6 @@
 import { createSignal, lazy, onCleanup, onMount, Show } from "solid-js";
 import { useGame } from "@/store";
+import { readPractice } from "@/lib/training";
 
 const TableScreen = lazy(() => import("@/components/table").then(_module => ({default: _module.TableScreen})));
 
@@ -11,19 +12,22 @@ export function Practice() {
   const pause = () => { suspended = true; sync(); };
   const resume = () => { suspended = false; sync(); };
   onMount(() => {
-    void useGame.getState().initAsync().catch(() => setFailed(true));
+    try { useGame.getState().init(); } catch { setFailed(true); }
     sync();
+    const refresh=()=>useGame.setState({practice:readPractice()});
+    window.addEventListener("pixel-training-updated",refresh);
     window.addEventListener("pixel-pause", pause);
     window.addEventListener("pixel-resume", resume);
     document.addEventListener("visibilitychange", sync);
     onCleanup(() => {
       pause();
+      window.removeEventListener("pixel-training-updated",refresh);
       window.removeEventListener("pixel-pause", pause);
       window.removeEventListener("pixel-resume", resume);
       document.removeEventListener("visibilitychange", sync);
     });
   });
-  return <Show when={ready()} fallback={<main class="lab" role="status">
+  return <Show when={!failed() && ready()} fallback={<main class="lab" role="status">
     {failed() ? "Не удалось открыть тренировку." : "Подготовка стола…"} <a href="/">Лобби</a>
   </main>}><TableScreen/></Show>;
 }

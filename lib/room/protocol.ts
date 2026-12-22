@@ -31,7 +31,7 @@ export interface RoomSeat {
   away: boolean;
   /** Will leave the table when the current hand ends. */
   leaving: boolean;
-  /** Shows everyone that this player is getting Jev coaching. */
+  /** Shows everyone that this player is getting coaching. */
   coached: boolean;
   auto?: boolean;
 }
@@ -42,6 +42,9 @@ export interface RoomView {
   wallet?:{balance:number;bonus:number};
   session?:{manual:number;auto:number;hands:number;lastAuto:boolean};
   quick?:boolean;
+  canDeal?:boolean;
+  joining?:boolean;
+  readyIds?:string[];
   waitingForSeat?:boolean;
   allowAuto?:boolean;
   reactions?:Record<string,number>;
@@ -62,6 +65,7 @@ export interface RoomView {
 
 export type ClientMessage =
   | {type:"react";hand:number;face:number}
+  | {type:"deal";hand:number}
   | { type: "sit"; name: string; seatIndex?: number }
   | { type: "leave"; afterHand?:boolean }
   | { type: "back" }
@@ -76,24 +80,24 @@ export type ClientMessage =
 
 export type ServerMessage = { type: "state"; view: RoomView } | { type: "error"; message: string };
 
-export function react(game:GameState|null,id:string,used:Record<string,number>,hand:number,face:number){
-  if(!game?.handOver || game.handNumber!==hand || !game.players.some(player=>player.id===id) ||
-    !Number.isInteger(face) || face<0 || face>2 || Object.hasOwn(used,id)) throw new Error("Реакция недоступна");
-  used[id]=face;
+export function react(_game:GameState|null,_id:string,_used:Record<string,number>,_hand:number,_face:number){
+  if(!_game?.handOver || _game.handNumber!==_hand || !_game.players.some(player=>player.id===_id) ||
+    !Number.isInteger(_face) || _face<0 || _face>2 || Object.hasOwn(_used,_id)) throw new Error("Реакция недоступна");
+  _used[_id]=_face;
 }
 
 /**
  * The game state as one viewer is allowed to see it: no deck, and other players' hole cards
  * replaced by placeholders unless they were shown down.
  */
-export function redactGame(game: GameState, viewerId: string | null): GameState {
-  const showdown = game.street === "showdown";
+export function redactGame(_game: GameState, _viewerId: string | null): GameState {
+  const showdown = _game.street === "showdown";
   return {
-    ...game,
+    ..._game,
     deck: [],
-    players: game.players.map((p) => ({
+    players: _game.players.map((p) => ({
       ...p,
-      hole: p.id === viewerId || (showdown && !p.folded) ? [...p.hole] : p.hole.map(() => HIDDEN_CARD),
+      hole: p.id === _viewerId || (showdown && !p.folded) ? [...p.hole] : p.hole.map(() => HIDDEN_CARD),
     })),
   };
 }

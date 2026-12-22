@@ -1,18 +1,19 @@
 import type {Pool} from "pg";
+import {isUuid} from "./uuid";
 import type {QuickProgress,QuickStats} from "../../lib/room/progress";
 import type {RoomData} from "./rooms/roomView";
-import {verifyLogin} from "./auth";
+import {requestSubject} from "./auth";
 import {handCounts,playStyle,type Counts} from "../../lib/room/playStats";
-import {comparisons} from "./database/playStats";
-import {chipBoard,wallet} from "./database/chips";
+import {comparisonsAsync} from "./database/playStats";
+import {chipBoardAsync,walletAsync} from "./database/chips";
 
 export const progressEnabled=process.env.QUICK_PROGRESS!=="false";
 
-export function handResults(room:RoomData){
-  const game=room.game;
+export function handResults(_room:RoomData){
+  const game=_room.game;
   if(!progressEnabled || !game?.handOver) return [];
-  return Object.entries(room.tokens).flatMap(([player,id])=>{
-    const seat=room.seats.find(entry=>entry?.seatId===id);
+  return Object.entries(_room.tokens).flatMap(([player,id])=>{
+    const seat=_room.seats.find(entry=>entry?.seatId===id);
     const participant=game.players.find(entry=>entry.id===id);
     if(!seat || !participant || seat.isBot) return [];
     seat.sessionId??=crypto.randomUUID();
@@ -30,57 +31,70 @@ export function handResults(room:RoomData){
 
 export type QuickResult=Omit<ReturnType<typeof handResults>[number],"counts"|"name"|"startStack"|"biggestPot"> & {counts?:Counts;name?:string;startStack?:number;biggestPot?:number};
 
-export function progressHandler(pool:Pool,visibilityChanged:()=>void,playerAsync?:(_provider:string,_subject:string)=>Promise<string>,portraitChanged?:(_player:string,_slot:number)=>void){
+export function progressHandler(_pool:Pool,_visibilityChanged:()=>void,_playerAsync?:(_provider:string,_subject:string)=>Promise<string>,_portraitChanged?:(_player:string,_slot:number)=>void){
   return async (request:Request)=>{
     const login=await request.json();
-    const subject=verifyLogin(login);
+    const subject=requestSubject(request,login);
     if(!subject) return new Response(null,{status:401});
+    if(login.feedback!==undefined){
+      const {kind,target}=login.feedback??{};
+      const report=kind==="name" || kind==="conduct";
+      if(!_playerAsync || (report ? !isUuid(target)
+        : target!==undefined || !["sound","display","connection","coach"].includes(kind))) return new Response(null,{status:400});
+      const author=await _playerAsync(login.provider,subject);
+      const {rows:[recipient]}=report ? await _pool.query("SELECT id AS player FROM poker_players WHERE pixel_id=$1",[target]) : {rows:[]};
+      if(report && (!recipient || recipient.player===author)) return new Response(null,{status:400});
+      const inserted=await _pool.query("INSERT INTO poker_feedback(author,target,kind) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+        [author,recipient?.player,kind]);
+      return Response.json({accepted:!!inserted.rowCount},{status:inserted.rowCount?201:429});
+    }
     if(login.portrait!==undefined){
       if(login.portrait==="read"){
-        const {rows:[choice]}=await pool.query(`SELECT portrait_slot AS slot,portrait_manual AS manual
+        const {rows:[choice]}=await _pool.query(`SELECT portrait_slot AS slot,portrait_manual AS manual
           FROM poker_players WHERE id=(SELECT player FROM poker_logins WHERE provider=$1 AND subject=$2)`,[login.provider,subject]);
         return Response.json(choice?.slot!=null?choice:null);
       }
       const {slot,manual}=login.portrait??{};
-      if(!Number.isInteger(slot) || slot<0 || slot>5 || typeof manual!=="boolean" || !playerAsync) return new Response(null,{status:400});
-      const player=await playerAsync(login.provider,subject);
-      await pool.query("UPDATE poker_players SET portrait_slot=$2,portrait_manual=$3 WHERE id=$1",[player,slot,manual]);
-      portraitChanged?.(player,slot);
+      if(!Number.isInteger(slot) || slot<0 || slot>5 || typeof manual!=="boolean" || !_playerAsync) return new Response(null,{status:400});
+      const player=await _playerAsync(login.provider,subject);
+      await _pool.query("UPDATE poker_players SET portrait_slot=$2,portrait_manual=$3 WHERE id=$1",[player,slot,manual]);
+      _portraitChanged?.(player,slot);
       return Response.json({slot,manual});
     }
     if(login.privateProfile!==undefined){
       if(typeof login.privateProfile!=="boolean") return new Response(null,{status:400});
-      const saved=await pool.query(`UPDATE poker_players SET private_profile=$3
-        WHERE id=(SELECT player FROM poker_logins WHERE provider=$1 AND subject=$2)
-        AND (NOT $3 OR premium_until>now())`,[login.provider,subject,login.privateProfile]);
-      if(!saved.rowCount) return new Response(null,{status:403});
-      visibilityChanged();
+      if (!_playerAsync) return new Response(null, {status:403});
+      const player = await _playerAsync(login.provider,subject);
+      const updated=await _pool.query(`UPDATE poker_players SET private_profile=$2
+        WHERE id=$1 AND (NOT $2 OR private_profile OR premium_until>now())`,[player,login.privateProfile]);
+      if(!updated.rowCount) return new Response(null,{status:403});
+      _visibilityChanged();
       return Response.json({privateProfile:login.privateProfile});
     }
     if(typeof login.publicStyle==="string"){
-      if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(login.publicStyle)) return new Response(null,{status:400});
-      const {rows:[stats]}=await pool.query<Counts & {mode:"quick"|"duel"}>(`SELECT mode,hands,folds,entries,raises,shows,wins,steals FROM poker_play_stats
-        LEFT JOIN poker_profiles p USING(player) LEFT JOIN poker_wallets w USING(player)
-        WHERE coalesce(p.id,w.public_id)=$1 AND NOT automatic AND hands>=50
+      if(!isUuid(login.publicStyle)) return new Response(null,{status:400});
+      const {rows:[stats]}=await _pool.query<Counts & {mode:"quick"|"duel"}>(`SELECT mode,hands,folds,entries,raises,shows,wins,steals FROM poker_play_stats
+        JOIN poker_players a ON a.id=poker_play_stats.player LEFT JOIN poker_wallets w USING(player)
+        WHERE (a.pixel_id=$1 OR w.public_id=$1) AND NOT automatic AND hands>=50
           AND NOT EXISTS (SELECT FROM poker_private_profiles WHERE player=poker_play_stats.player)
         ORDER BY mode LIMIT 1`,[login.publicStyle]);
       return Response.json({style:stats && playStyle(stats,stats.mode),stats});
     }
-    const account=await pool.query(`SELECT l.player,p.name,r.rating,r.games,a.premium_until>now() AS premium,a.private_profile
+    const account=await _pool.query(`SELECT l.player,p.name,r.rating,r.games,a.private_profile,a.premium_until>now() AS premium
       FROM poker_logins l LEFT JOIN poker_profiles p ON p.player=l.player
       JOIN poker_players a ON a.id=l.player
       LEFT JOIN poker_ratings r ON r.profile=p.id WHERE l.provider=$1 AND l.subject=$2`,[login.provider,subject]);
     const profile=account.rows[0];
-    if(login.comparison) return Response.json(await comparisons(pool,profile?.player));
+    if(login.comparison) return Response.json(await comparisonsAsync(_pool,profile?.player));
     const summary={rating:profile?.rating??1000,name:profile?.name??null,games:profile?.games??0,
-      ...(profile?.premium?{premium:true,privateProfile:profile.private_profile}:{})};
+      ...(profile?.premium ? {premium:true} : {}),...(profile?.private_profile ? {privateProfile:true} : {})};
     if(login.summaryOnly) return Response.json(summary);
     if(!progressEnabled) return Response.json(Array.isArray(login.chipBoard)?{disabled:true}:summary);
     if(Array.isArray(login.chipBoard)){
-      const ids=login.chipBoard.slice(0,150).filter((id:unknown)=>typeof id==="string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id));
-      return Response.json(await chipBoard(pool,profile?.player,ids,login.weekly===true));
+      const ids=login.chipBoard.slice(0,150).filter(isUuid);
+      return Response.json(await chipBoardAsync(_pool,profile?.player,ids,login.weekly===true));
     }
-    const {rows}=await pool.query<QuickStats & {automatic:boolean}>(`
+    const {rows}=await _pool.query<QuickStats & {automatic:boolean}>(`
       WITH entries AS (
         SELECT automatic,session_id,hand,played_at,net FROM poker_quick_results
         WHERE player=$1
@@ -111,6 +125,6 @@ export function progressHandler(pool:Pool,visibilityChanged:()=>void,playerAsync
       }
       progress[automatic?"auto":"manual"]={...stats,trend:trend.reverse()};
     }
-    return Response.json({...summary,...progress,wallet:await wallet(pool,profile?.player)});
+    return Response.json({...summary,...progress,wallet:await walletAsync(_pool,profile?.player)});
   };
 }

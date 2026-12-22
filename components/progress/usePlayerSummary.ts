@@ -5,8 +5,8 @@ type Summary = {
   name: string | null;
   games: number;
   wallet?: Wallet;
-  premium?: boolean;
   privateProfile?: boolean;
+  premium?: boolean;
 } & Partial<QuickProgress>;
 export function usePlayerSummary() {
   return useProgress<Summary>(() => ({

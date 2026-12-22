@@ -5,7 +5,7 @@ import { allCombos, classPercentile, HAND_CLASSES, narrowRange, NEUTRAL_READ, Ra
 import { applyAction, newHand } from "../game";
 import { botDecision, PROFILES } from "../game/bots";
 import { actionMenu } from "../poker/spot";
-import { analyse, decisionGrade, grade, heuristicRead, mathDecision, shrinkStyle } from "../coach/analysis";
+import { analyse, decisionGrade, grade, heuristicRead, mathDecision } from "../coach/analysis";
 
 it("сравнивает EV при наличии оценок и сохраняет оценку префлопа без EV",()=>{
   const probabilities={raise_small:.95,raise_big:.05};
@@ -15,7 +15,7 @@ it("сравнивает EV при наличии оценок и сохраня
 import { estimateEvs } from "../poker/ev";
 import { bluffShare, callingRange, preflopWidth } from "../poker/ranges";
 import { foldProbability } from "../poker/ev";
-import { emptyStats } from "../jev/types";
+import { emptyStats } from "../coach/types";
 
 const single = (s: string): Range => {
   const [a, b] = cards(s);
@@ -140,12 +140,6 @@ describe("regressions", () => {
     expect(bluffShare(0)).toBeGreaterThanOrEqual(0.05);
     expect(bluffShare(0.55)).toBeLessThan(0.3);
     expect(bluffShare(1)).toBeLessThanOrEqual(0.4);
-  });
-
-  it("style reads from two hands stay near neutral", () => {
-    const r = shrinkStyle({ aggression: 0.01, looseness: 0.97 }, 2);
-    expect(r.aggression).toBeGreaterThan(0.35);
-    expect(r.looseness).toBeLessThan(0.65);
   });
 
   // Room test hand #1: 6c8s on Qd 7s 5s 8d (pair + open-ender), checked to us, pot 33, 184 behind.

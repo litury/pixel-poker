@@ -68,6 +68,14 @@
 .profile .skins small {min-height:22px;font-size:11px}
 .profile .skins button {min-height:76px}
 .profile-list .skins button:focus-visible {outline-offset:-3px}
+.account-links {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:left}
+.account-links .account-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.account-links .account-row input {min-width:0;width:120px;flex:1;min-height:44px;font-size:16px}
+.account-links .key {min-height:44px;padding:6px 10px;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.account-links .account-id {user-select:text;text-transform:none;color:var(--gold)}
+.account-links strong,.account-links [role=status] {color:var(--mint)}
+.account-links img {justify-self:center;image-rendering:pixelated;background:white;padding:6px}
+.account-links p {font-size:14px;line-height:1.4;margin:0}
 .profile .skins button[aria-pressed=true] small {color:var(--aqua)}
 .rank-progress {display:grid;gap:6px;color:#cdd7ee;font-size:14px}
 .rank-progress progress {accent-color:var(--aqua);height:10px;width:100%}

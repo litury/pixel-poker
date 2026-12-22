@@ -1,8 +1,8 @@
-export function telegramPreview(proof:string) {
+export function telegramPreview(_proof:string) {
   try {
-    const user=JSON.parse(new URLSearchParams(proof).get("user")??"null");
+    const user=JSON.parse(new URLSearchParams(_proof).get("user")??"null");
     if(!Number.isSafeInteger(user?.id) || user.id<=0 || typeof user.first_name!=="string") return;
-    const clean=(value:string)=>Array.from(value.replace(/[\p{Cc}\p{Cf}]/gu,"").trim()).slice(0,32).join("");
+    const clean=(_value:string)=>Array.from(_value.replace(/[\p{Cc}\p{Cf}]/gu,"").trim()).slice(0,32).join("");
     const name=clean(user.first_name);
     if(!name) return;
     const surname=typeof user.last_name==="string"?clean(user.last_name):"";

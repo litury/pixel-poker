@@ -5,6 +5,12 @@ import {chromium} from "playwright-core";
 const port=Number(process.argv[2]);
 assert.ok(Number.isInteger(port) && port>0 && port<=65535,"Use npm run test:visual");
 const base="http://127.0.0.1:"+port;
+for(const [route,title] of [["room/ABCDE","Приглашение за стол"],["daily","Раздача дня"],["league","Дуэли"],["solo","Тренировка"]]){
+  const response=await fetch(base+"/"+route);
+  assert.equal(response.status,200);
+  const html=await response.text();
+  for(const tag of ["og","twitter"]) assert.ok(html.includes(tag+':title" content="Pixel Poker · '+title+'"'),route);
+}
 const output=process.env.PREVIEW_OUTPUT??".visual";
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??"chrome"});
@@ -188,10 +194,12 @@ try{
     await page.goto(base);
     await page.locator(".lobby").waitFor();
     await capture(page,"lobby");
-    console.log("Lobby",width,await page.evaluate(()=>({
+    const lobby=await page.evaluate(()=>({
       readyMs:Math.round(performance.now()),
       transferredKiB:Math.round([...performance.getEntriesByType("navigation"),...performance.getEntriesByType("resource")].reduce((total,entry)=>total+entry.transferSize,0)/1024),
-    })));
+    }));
+    console.log("Lobby",width,lobby);
+    assert.ok(lobby.transferredKiB <= 250, "Lobby exceeds 250 KiB at " + width);
     await page.getByRole("button",{name:"Мои фишки"}).click();
     await page.locator(".progress-total").filter({hasText:"Сегодня"}).waitFor();
     await capture(page,"progress");
@@ -224,27 +232,61 @@ try{
     const moves=page.locator(".recent");
     const actions=page.locator(".actions");
     const before=await actions.boundingBox();
+    const coach=page.locator(".coach");
+    const coachBefore=await coach.boundingBox();
     await moves.click();
     const log=await page.locator(".move-log").boundingBox();
     const pocket=await page.locator(".seat.mine .pocket").boundingBox();
-    assert.ok(log.y>=pocket.y+pocket.height || log.x>=pocket.x+pocket.width,"Log covers cards");
+    assert.ok(log.y+log.height<=pocket.y || log.x>=pocket.x+pocket.width,"Log covers cards");
+    assert.ok(log.y>=0 && log.y+log.height<=(await moves.boundingBox()).y,"Log must open above the feed");
+    assert.deepEqual(await coach.boundingBox(),coachBefore,"Log shifts coach");
+    assert.equal(await moves.getAttribute("aria-expanded"),"true");
     assert.equal((await actions.boundingBox()).y,before.y,"Log shifts controls");
     await page.keyboard.press("Escape");
     await page.locator(".move-log").waitFor({state:"detached"});
+    assert.ok(await moves.evaluate(button=>document.activeElement===button));
     await moves.click();
     await page.locator(".table-title").click();
     await page.locator(".move-log").waitFor({state:"detached"});
+    const raise=page.locator(".actions.choosing>.key.gold");
+    await raise.waitFor();
+    if(await raise.isEnabled()){
+      await raise.click();
+      const amount=page.locator(".wager input[type=range]");
+      await amount.press("ArrowRight");
+      const selected=await amount.inputValue();
+      assert.ok(await coach.isVisible());
+      await moves.click();
+      await page.keyboard.press("Escape");
+      assert.equal(await amount.inputValue(),selected,"Log resets the bet");
+      await page.locator(".wager .cancel").click();
+    }
     await page.locator('[aria-label="История"]').click();
     await page.locator("dialog[open]").waitFor();
     await capture(page,"history");
     await page.goto(base+"/profile");
     await page.locator(".profile-id").waitFor();
-    assert.equal(await page.getByText("Pixel Poker Plus",{exact:true}).count(),0);
     await page.getByRole("button",{name:"Стиль игры онлайн"}).click();
     await page.locator(".play-comparison").waitFor();
     await page.locator(".play-comparison").getByRole("button",{name:"Дуэли"}).click();
     await page.locator(".play-comparison").getByRole("button",{name:"Автоход"}).click();
     await capture(page,"comparison");
+    await page.getByRole("button",{name:"Мой аккаунт"}).click();
+    await page.getByRole("button",{name:"Получить код"}).click();
+    const qr=page.locator(".account-links img");
+    await qr.waitFor();
+    await page.waitForFunction(()=>document.querySelector(".account-links img")?.naturalWidth>0);
+    await capture(page,"account");
+    if(width===390){
+      const code=await page.locator(".account-links .account-id").last().innerText();
+      const other=await openPage(viewport,"en-US");
+      await other.goto(base+"/profile#pair="+code.trim().toLowerCase());
+      await other.locator(".account-links .mint").click();
+      await page.getByRole("button",{name:"Подтвердить",exact:true}).click();
+      await other.locator(".account-links .account-row span").nth(1).waitFor();
+      assert.equal(await other.evaluate(()=>location.hash),"");
+      await other.close();
+    }else await page.locator(".account-links").getByRole("button",{name:"Отменить"}).click();
     await page.close();
     await duel(viewport);
     await ranking(viewport);

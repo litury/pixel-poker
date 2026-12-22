@@ -5,26 +5,26 @@ import type {RoomData} from "./roomView";
 
 const newId = () => crypto.randomUUID().slice(0, 8);
 
-export function sit(room:RoomData,quick:boolean,token:string,name:string,index:number){
+export function sit(_room:RoomData,_quick:boolean,_token:string,_name:string,_index:number){
   const seatId=newId();
-  room.seats[index]={seatId,name,isBot:false,connected:true,away:false,leaving:false,
+  _room.seats[_index]={seatId,name: _name,isBot:false,connected:true,away:false,leaving:false,
     coached:true,stack:START_STACK,timeouts:0};
-  room.tokens[token]=seatId;
-  if(!quick) room.hostSeatId??=seatId;
+  _room.tokens[_token]=seatId;
+  if(!_quick) _room.hostSeatId??=seatId;
 }
 
-export function addBot(room:RoomData,preferred?:number){
-  const index=freeSeat(room,preferred);
-  const taken=room.seats.map(seat=>seat?.personality);
+export function addBot(_room:RoomData,_preferred?:number){
+  const index=freeSeat(_room,_preferred);
+  const taken=_room.seats.map(seat=>seat?.personality);
   const personality=shuffle<Personality>(["rock","tag","lag","station","maniac"]).find(style=>!taken.includes(style))??"tag";
   const title=rivals[personality].name;
-  const name=room.seats.some(seat=>seat?.name===title)?title+" · Бот":title;
-  room.seats[index]={seatId:newId(),name,isBot:true,personality,connected:true,away:false,leaving:false,
+  const name=_room.seats.some(seat=>seat?.name===title)?title+" · Бот":title;
+  _room.seats[index]={seatId:newId(),name,isBot:true,personality,connected:true,away:false,leaving:false,
     coached:false,stack:START_STACK,timeouts:0};
 }
-export function freeSeat(room:RoomData,preferred?: number) {
-  if (preferred !== undefined && Number.isInteger(preferred) && preferred >= 0 && preferred < MAX_SEATS && !room.seats[preferred]) return preferred;
-  const idx = room.seats.findIndex((s) => !s);
+export function freeSeat(_room:RoomData,_preferred?: number) {
+  if (_preferred !== undefined && Number.isInteger(_preferred) && _preferred >= 0 && _preferred < MAX_SEATS && !_room.seats[_preferred]) return _preferred;
+  const idx = _room.seats.findIndex((s) => !s);
   if (idx < 0) throw new Error("Все места заняты");
   return idx;
 }

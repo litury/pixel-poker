@@ -1,7 +1,8 @@
 import type { Grade } from "../coach/analysis";
 import type { GameState } from "../game";
 import type { ActionId } from "../poker/spot";
-import {archivePlatform} from "../platform";
+import {archivePlatform,gamePlatform} from "../platform";
+import {trainingScope} from "./parts";
 
 export interface DecisionRecord {
   automatic?:boolean;
@@ -38,9 +39,30 @@ export interface Replay {
 export type HandRecord={hand:number;decisions:DecisionRecord[];net:number;replay:Replay};
 type ArchiveKind="solo"|"room";
 const archiveSlot="pixel-hands-v1";
+let owner:string|undefined;
+const temporary="pending:"+crypto.randomUUID();
 
-function slot(kind:ArchiveKind){
-  if(kind==="solo") return archiveSlot;
+export function selectArchiveOwner(_owner?:string,_local?:string){
+  if(_owner){
+    try {
+      const target=archiveSlot+":solo:"+_owner;
+      for(const source of [temporary+trainingScope(),_local]){
+        if(!source || source===_owner) continue;
+        const local=archiveSlot+":solo:"+source;
+        const raw=localStorage.getItem(local);
+        if(raw){
+          const previous=JSON.parse(localStorage.getItem(target)??"[]");
+          localStorage.setItem(target,JSON.stringify([...previous,...JSON.parse(raw)].slice(-50)));
+          localStorage.removeItem(local);
+        }
+      }
+    } catch {}
+  }
+  owner=_owner;
+}
+
+function slot(_kind:ArchiveKind){
+  if(_kind==="solo") return archiveSlot+":solo:"+(owner??(gamePlatform()==="yandex"?"yandex":temporary+trainingScope()));
   const provider=archivePlatform();
   if(provider!=="web"){
     const owner=sessionStorage.getItem("pixel-archive-owner");
@@ -50,25 +72,17 @@ function slot(kind:ArchiveKind){
   return archiveSlot+":web:"+(localStorage.getItem("pixel-archive-owner")??"guest");
 }
 
-export function clearArchive(kind:ArchiveKind){
+export function clearArchive(_kind:ArchiveKind){
   try{
-    localStorage.removeItem(slot(kind));
-    if(kind==="room") sessionStorage.removeItem(archiveSlot);
+    localStorage.removeItem(slot(_kind));
     return true;
   }catch{return false;}
 }
 
-export function readArchive(kind:ArchiveKind):HandRecord[]{
+export function readArchive(_kind:ArchiveKind):HandRecord[]{
   try{
-    const name=slot(kind);
-    let raw=localStorage.getItem(name);
-    if(kind==="room" && raw===null && name.startsWith(archiveSlot+":web:")){
-      raw=sessionStorage.getItem(archiveSlot);
-      if(raw){
-        localStorage.setItem(name,raw);
-        sessionStorage.removeItem(archiveSlot);
-      }
-    }
+    const name=slot(_kind);
+    const raw=localStorage.getItem(name);
     const records=JSON.parse(raw??"[]");
     if(!Array.isArray(records)) return [];
     return records.slice(-50).filter(record=>Number.isSafeInteger(record?.hand) && Number.isFinite(record.net)
@@ -77,9 +91,11 @@ export function readArchive(kind:ArchiveKind):HandRecord[]{
   }catch{return [];}
 }
 
-export function archiveHand(kind:ArchiveKind,record:HandRecord){
+export function archiveHand(_kind:ArchiveKind,_record:HandRecord){
   try{
-    const records=readArchive(kind);
-    localStorage.setItem(slot(kind),JSON.stringify([...records.slice(-49),record]));
+    const records=readArchive(_kind);
+    const last=records.at(-1);
+    if(_kind==="room" && last?.hand===_record.hand && JSON.stringify(last.replay)===JSON.stringify(_record.replay)) return;
+    localStorage.setItem(slot(_kind),JSON.stringify([...records.slice(-49),_record]));
   }catch{}
 }

@@ -3,14 +3,11 @@ import { createSignal, createMemo, Show } from "solid-js";
 import { savedName, saveName } from "@/lib/room/identity";
 import { type ClientMessage } from "@/lib/room/protocol";
 import { useGame } from "@/store";
-import { count } from "@/lib/analytics";
-import { invitation, shareVKRoom } from "@/components/platform/host";
-import { copyLink, shareLink } from "@/components/sharing";
-import { Disclosure, Icon } from "@/components/arcade";
+import { Invite } from "@/components/sharing/Invite";
+import { Disclosure } from "@/components/arcade";
 import { signed } from "@/lib/room/progress";
 import { useText } from "@/components/locale";
 import { SeatAvatar } from "@/components/table";
-import { rivals } from "@/lib/game/crew";
 export function RoomPanel(_props: {
   send: (message: ClientMessage) => void;
 }) {
@@ -26,7 +23,6 @@ export function RoomPanel(_props: {
   const [picked, pick] = createSignal("");
   const room = createMemo(() => useGame(state => state.room));
   const [name, rename] = createSignal(savedName());
-  const [copy, setCopy] = createSignal("Пригласить");
   const contentView = () => {
     const panelState = {
       get me() {
@@ -41,18 +37,7 @@ export function RoomPanel(_props: {
     const people = () => currentRoom.seats.filter(seat => seat && !seat.isBot).length;
     return <section class="room-panel">
     {currentRoom.quick ? <div class="room-code">За столом: {people()} · Боты: {players() - people()}</div> : <div class="room-code">{currentRoom.code} · {players()}/6
-      <button class="small-link" onClick={async () => {
-          const url = invitation(currentRoom.code, location.origin);
-          if (await shareVKRoom(url)) return;
-          if (url.startsWith("https://") && (await shareLink(url, "Pixel Poker · Стол " + currentRoom.code))) return;
-          try {
-            await copyLink(url);
-            count("invite_copy");
-            setCopy(url === currentRoom.code ? "Код скопирован" : "Ссылка скопирована");
-          } catch {
-            setCopy("Код: " + currentRoom.code);
-          }
-        }}><Icon name="copy" />{copy()}</button>
+      {players() < 6 && <Invite code={currentRoom.code}/>}
     </div>}
     {currentRoom.session && <div class="rank-strip">
       <div>{textState.en ? "Hands" : "Раздач"}<strong>{currentRoom.session.hands}</strong></div>
@@ -97,7 +82,7 @@ export function RoomPanel(_props: {
       })}>Вернуться</button>}
     {panelState.me && <Disclosure initial={currentRoom.started} label="Участники" icon="friends">
       {<For each={currentRoom.seats}>{(seat, index) => seat && <Show keyed when={String(seat.seatId)}>{_key => <div class="sizes room-person">
-        <SeatAvatar mine={seat === panelState.me} crew={seat.isBot} profile={seat.profile} slot={seat.personality ? rivals[seat.personality].portrait : seat.profile?.avatar ?? index()} />
+        <SeatAvatar mine={seat === panelState.me} crew={seat.isBot} personality={seat.personality} profile={seat.profile} slot={index()} />
         <span>{seat.profile?.displayName ?? seat.name} <small>{[seat.isBot ? "Бот" : seat.seatId === currentRoom.hostSeatId ? "Ведущий" : "", seat.auto ? "Автоход" : seat.coached ? "С тренером" : ""].filter(Boolean).join(" · ")}</small></span>
         {host() && seat !== panelState.me && <button class="small-link" disabled={seat.leaving} onClick={() => _props.send({
                 type: seat.isBot ? "removeBot" : "kick",

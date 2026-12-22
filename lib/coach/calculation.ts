@@ -1,6 +1,6 @@
 import {analyse,mathDecision} from "./analysis";
 
-export function calculate(...inputs:Parameters<typeof analyse>){
-  const analysis=analyse(...inputs);
+export function calculate(..._inputs:Parameters<typeof analyse>){
+  const analysis=analyse(..._inputs);
   return {...analysis,decision:mathDecision(analysis)};
 }

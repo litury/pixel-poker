@@ -1,11 +1,13 @@
-import { watch, reference } from "@/client/reactivity";
+import { watch } from "@/client/reactivity";
 import { Portal } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { Icon, Popup } from "@/components/arcade";
 import { useText } from "@/components/locale";
-import { copyLink, shareLink } from "./share";
+import { copyLinkAsync, shareLinkAsync } from "./share";
 import { gamePlatform } from "@/lib/platform";
-async function makeCard(title: string, detail: string) {
+import { shareDestination } from "@/components/platform/host";
+import { count } from "@/lib/analytics";
+async function makeCardAsync(_title: string, _detail: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 1200;
   canvas.height = 630;
@@ -13,7 +15,7 @@ async function makeCard(title: string, detail: string) {
   if (!context) throw new Error("Canvas unavailable");
   const cover = new Image();
   cover.src = "/pixel/preview-v1.jpg";
-  await Promise.all([cover.decode(), document.fonts.load('52px "Russo One"', title + detail)]);
+  await Promise.all([cover.decode(), document.fonts.load('52px "Russo One"', _title + _detail)]);
   context.drawImage(cover, 0, -94);
   context.fillStyle = "#151631";
   context.fillRect(0, 426, 1200, 204);
@@ -21,10 +23,10 @@ async function makeCard(title: string, detail: string) {
   context.fillRect(0, 426, 1200, 5);
   context.textAlign = "center";
   context.font = '52px "Russo One", sans-serif';
-  context.fillText(title, 600, 511, 1100);
+  context.fillText(_title, 600, 511, 1100);
   context.fillStyle = "#91f6d8";
   context.font = '36px "Russo One", sans-serif';
-  context.fillText(detail, 600, 575, 1100);
+  context.fillText(_detail, 600, 575, 1100);
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", .92));
   if (!blob) throw new Error("Card unavailable");
   return new File([blob], "pixel-poker.jpg", {
@@ -36,38 +38,31 @@ export function ShareCard(_props: {
   detail: string;
   path: string;
 }) {
-  const model = {
-    get text() {
-      return text();
-    },
-    get label() {
-      return label();
-    }
-  };
   const textState = useText();
   const [open, show] = createSignal(false);
   const [note, setNote] = createSignal("");
-  const card = reference<File | null>(null);
-  const url = () => typeof window === "undefined" ? "" : location.origin + _props.path;
+  let card: File | null = null;
+  const url = () => typeof window === "undefined" ? "" : shareDestination(_props.path,location.origin);
   watch(() => [_props.title, _props.detail], () => {
     if (gamePlatform() === "yandex") return;
     let active = true;
-    card.current = null;
-    void makeCard(_props.title, _props.detail).then(file => {
-      if (active) card.current = file;
+    card = null;
+    void makeCardAsync(_props.title, _props.detail).then(file => {
+      if (active) card = file;
     }).catch(() => {});
     return () => {
       active = false;
     };
   });
   const text = () => "Pixel Poker · " + _props.title + " · " + _props.detail;
-  async function share() {
+  async function shareAsync() {
+    count("share_start");
     setNote("");
-    if (!(await shareLink(url(), model.text, card.current))) show(true);
+    if (!(await shareLinkAsync(url(), text(), card))) show(true);
   }
-  async function download() {
+  async function downloadAsync() {
     try {
-      const file = card.current ?? (await makeCard(_props.title, _props.detail));
+      const file = card ?? (await makeCardAsync(_props.title, _props.detail));
       const anchor = document.createElement("a");
       anchor.href = URL.createObjectURL(file);
       anchor.download = file.name;
@@ -77,9 +72,9 @@ export function ShareCard(_props: {
       setNote(textState.t("Не удалось сохранить картинку"));
     }
   }
-  async function copy() {
+  async function copyAsync() {
     try {
-      await copyLink(url());
+      await copyLinkAsync(url());
       setNote(textState.t("Ссылка скопирована"));
     } catch {
       setNote(url());
@@ -89,16 +84,16 @@ export function ShareCard(_props: {
   const contentView = () => {
     if (gamePlatform() === "yandex") return null;
     return <>
-    <button class="small-link share-button" onClick={share}><Icon name="share" />{model.label}</button>
-    {open() && <Portal>{<Popup menu title={model.label} close={() => show(false)}>
+    <button class="small-link share-button" onClick={shareAsync}><Icon name="share" />{label()}</button>
+    {open() && <Portal>{<Popup menu title={label()} close={() => show(false)}>
       <div class="share-options">
         <strong>{_props.title}</strong><small>{_props.detail}</small>
         <a class="key mint" href={"https://t.me/share/url?" + new URLSearchParams({
               url: url(),
-              text: model.text
+              text: text()
             })} target="_blank" rel="noopener noreferrer"><Icon name="share" />Telegram</a>
-        <button class="key" onClick={copy}><Icon name="copy" />{textState.t("Копировать ссылку")}</button>
-        <button class="key" onClick={download}><Icon name="cards" />{textState.t("Сохранить картинку")}</button>
+        <button class="key" onClick={copyAsync}><Icon name="copy" />{textState.t("Копировать ссылку")}</button>
+        <button class="key" onClick={downloadAsync}><Icon name="cards" />{textState.t("Сохранить картинку")}</button>
         <span role="status">{note()}</span>
       </div>
     </Popup>}</Portal>}

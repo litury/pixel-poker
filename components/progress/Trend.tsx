@@ -4,7 +4,7 @@ export function Trend(_props: {
 }) {
   const low = () => Math.min(..._props.values);
   const high = () => Math.max(..._props.values);
-  const height = (value: number) => high() === low() ? 40 : 74 - Math.round(68 * (value - low()) / (high() - low()));
+  const height = (_value: number) => high() === low() ? 40 : 74 - Math.round(68 * (_value - low()) / (high() - low()));
   const points = createMemo(() => _props.values.map((value, index) => [4 + Math.round(index * 292 / Math.max(1, _props.values.length - 1)), height(value)]));
   const last = () => points().at(-1) ?? [0, 0];
   return <svg class="progress-chart" viewBox="0 0 300 80" aria-hidden="true">

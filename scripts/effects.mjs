@@ -18,7 +18,7 @@ async function icon(index, width) {
   };
 }
 const smile = await icon(0,58), jewel = await icon(1,28);
-const chip = await icon(2,13), bolt = await icon(3,19);
+const chip = await icon(2,13);
 
 async function strip(name, frames, draw) {
   if(process.argv.length>2 && !process.argv.slice(2).includes(name)) return;
@@ -105,28 +105,6 @@ await strip("payout",12,(time,dot,star)=>{
   }
 });
 
-await strip("impact",6,(time,dot)=>{
-  for (const side of [-1,1])
-    for (let ray=0; ray<5; ray++)
-      for (let step=0; step<10*(1-time)+1; step++) {
-        const distance = 25+time*17+step;
-        dot(48+side*distance,48+(ray-2)*(distance-17)*.32,ray%2?gold:cream);
-      }
-});
-
-await strip("sparks",12,(time,dot,star)=>{
-  for (let index=0; index<22; index++) {
-    const angle = index*2.4;
-    const phase = (time+index*.17)%1;
-    const distance = 27+phase*18;
-    const left = 48+Math.cos(angle)*distance, top = 48+Math.sin(angle)*distance*.55;
-    for (let step=0; step<6*(1-phase); step++)
-      dot(left-step*Math.cos(angle),top-step*Math.sin(angle)*.55,orange);
-    star(left,top,phase<.5?2:1,index%3?gold:cream);
-  }
-  bolt(dot,14,40+time*12);
-  bolt(dot,82,56-time*12);
-});
 
 await strip("reaction",8,(time,dot,star)=>{
   const top = Math.round(56-20*Math.sin(time*Math.PI));

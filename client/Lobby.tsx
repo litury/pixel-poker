@@ -2,7 +2,7 @@ import { lazy } from "solid-js";
 import { Icon, Controls, Popup } from "@/components/arcade";
 import { MyAvatar } from "@/components/platform/MyAvatar";
 import { Archive } from "@/components/menu";
-import { ProgressStrip } from "@/app/ProgressStrip";
+import { ProgressStrip } from "@/app";
 const Guide = lazy(() => import("@/app/Guide").then(_module => ({ default: _module.Guide })));
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { currentLanguage } from "@/lib/language";
@@ -10,6 +10,7 @@ import { readPractice, SERIES_LENGTH } from "@/lib/training";
 import { useGame } from "@/store";
 import { makeRoomCode } from "@/lib/room/protocol";
 import { router } from "./navigation";
+import { count } from "@/lib/analytics";
 
 function Join(_props: { en: boolean }) {
   const [code, change] = createSignal("");
@@ -40,10 +41,12 @@ export function Lobby() {
   }
   const en = () => language() === "en";
   const resume = () => {
-    const state = useGame.getState();
-    return state.kind === "solo" && state.game && !state.game.handOver;
+    return useGame(state=>state.kind==="solo" && !!state.game && !state.game.handOver);
   };
-  const hands = readPractice().hands % SERIES_LENGTH;
+  const [hands,setHands]=createSignal(readPractice().hands % SERIES_LENGTH);
+  const refreshHands=()=>setHands(readPractice().hands % SERIES_LENGTH);
+  window.addEventListener("pixel-training-updated",refreshHands);
+  onCleanup(()=>window.removeEventListener("pixel-training-updated",refreshHands));
   const [panel, show] = createSignal<"friends" | "rules">();
   const [archive, openHistory] = createSignal(false);
   const friends = () => en() ? "Private table" : "Стол с друзьями";
@@ -59,9 +62,9 @@ export function Lobby() {
       <h1 class="logo" aria-label="Pixel Poker"/>
       <ProgressStrip/>
       <div class="lobby-menu">
-        <a class="key gold" href="/room/QUICK-PLAY"><Icon name="play"/>{en() ? "Quick table" : "Быстрый стол"}</a>
+        <a class="key gold" href="/room/QUICK-PLAY" onClick={() => count("quick_click")} onPointerDown={() => void import("./Room").catch(() => {})}><Icon name="play"/>{en() ? "Quick table" : "Быстрый стол"}</a>
         <div class="menu-links lobby-secondary">
-          <a href="/solo"><Icon name="cards"/>{resume() ? (en() ? "Resume" : "Продолжить") + " · " + hands + "/" + SERIES_LENGTH : en() ? "Practice" : "С ботами"}</a>
+          <a href="/solo"><Icon name="cards"/>{resume() ? (en() ? "Resume" : "Продолжить") + " · " + hands() + "/" + SERIES_LENGTH : en() ? "Practice" : "С ботами"}</a>
           <a href="/league"><Icon name="duel"/>{en() ? "Duel · Elo" : "Дуэль · Elo"}</a>
         </div>
         <div class="menu-links lobby-secondary">

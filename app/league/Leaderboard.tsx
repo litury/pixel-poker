@@ -14,10 +14,10 @@ type Props = {
 };
 const tabs = ["top", "chips", "season"] as const;
 type Tab = typeof tabs[number] | "friends";
-function score(entry: Rank, tab: Tab) {
-  if (tab === "season") return entry.points;
-  if (tab === "chips") return signed(entry.profit ?? 0);
-  return entry.rating;
+function score(_entry: Rank, _tab: Tab) {
+  if (_tab === "season") return _entry.points;
+  if (_tab === "chips") return signed(_entry.profit ?? 0);
+  return _entry.rating;
 }
 function RankFilters(_props: {
   tab: Tab;

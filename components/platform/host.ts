@@ -38,18 +38,18 @@ interface HostWindow {
 
 import {gamePlatform} from "@/lib/platform";
 const PLATFORM = gamePlatform();
-export function bindBack(handler:()=>void){
+export function bindBack(_handler:()=>void){
   const button=PLATFORM==="telegram" && (window as HostWindow).Telegram?.WebApp.BackButton;
   if(!button) return;
-  button.onClick(handler);
+  button.onClick(_handler);
   button.show();
   return ()=>{
-    button.offClick(handler);
+    button.offClick(_handler);
     button.hide();
   };
 }
-const TELEGRAM_BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT;
-let yandexId=process.env.NEXT_PUBLIC_YANDEX_GAME_ID;
+const TELEGRAM_BOT = import.meta.env.VITE_TELEGRAM_BOT;
+let yandexId=import.meta.env.VITE_YANDEX_GAME_ID;
 const VK_PARAMS = PLATFORM === "vk" && typeof window !== "undefined" ? window.location.search : "";
 
 export function loginProof(_guest: string) {
@@ -62,27 +62,40 @@ export function loginProof(_guest: string) {
 
 export const SDK_SOURCE = PLATFORM === "telegram" ? "https://telegram.org/js/telegram-web-app.js"
   : PLATFORM === "vk" ? "https://unpkg.com/@vkontakte/vk-bridge@2.15.9/dist/browser.min.js"
-  : PLATFORM === "yandex" ? (process.env.NEXT_PUBLIC_YANDEX_HOSTED==="iframe"
+  : PLATFORM === "yandex" ? (import.meta.env.VITE_YANDEX_HOSTED==="iframe"
     ? "https://sdk.games.s3.yandex.net/sdk.js" : "/sdk.js") : null;
 
-export async function shareVKRoom(url:string){
+export async function shareVKRoomAsync(_url:string){
   const bridge=(window as HostWindow).vkBridge;
-  if(PLATFORM!=="vk" || !bridge || !url.startsWith("https://vk.com/app")) return false;
+  if(PLATFORM!=="vk" || !bridge || !_url.startsWith("https://vk.com/app")) return false;
   try{
-    await bridge.send("VKWebAppShare",{link:url});
+    await bridge.send("VKWebAppShare",{link:_url});
     return true;
   }catch{return false;}
 }
 
 export function invitation(_code: string, _origin: string) {
-  const vkId=process.env.NEXT_PUBLIC_VK_APP_ID;
+  return platformLink("room_" + _code) ?? (PLATFORM === "yandex" ? _code : _origin + "/room/" + _code);
+}
+
+export function shareDestination(_path:string, _origin:string) {
+  if (_path === "/daily" || _path === "/league") return platformLink(_path.slice(1)) ?? _origin + _path;
+  return _origin + _path;
+}
+
+function platformLink(_payload:string) {
+  const vkId=import.meta.env.VITE_VK_APP_ID;
   if(PLATFORM==="yandex") return yandexId && /^\d+$/.test(yandexId)
-    ? "https://yandex.ru/games/app/"+yandexId+"?payload=room_"+_code : _code;
-  if(PLATFORM==="vk" && vkId && /^\d+$/.test(vkId)) return "https://vk.com/app"+vkId+"#room_"+_code;
+    ? "https://yandex.ru/games/app/"+yandexId+"?payload="+_payload : undefined;
+  if(PLATFORM==="vk" && vkId && /^\d+$/.test(vkId)) return "https://vk.com/app"+vkId+"#"+_payload;
   if (PLATFORM === "telegram" && TELEGRAM_BOT && /^\w+$/.test(TELEGRAM_BOT)) {
-    return "https://t.me/" + TELEGRAM_BOT + "?startapp=room_" + _code;
+    return "https://t.me/" + TELEGRAM_BOT + "?startapp=" + _payload;
   }
-  return _origin + "/room/" + _code;
+}
+
+function destination(_payload?:string) {
+  if (_payload === "league" || _payload === "daily") return "/" + _payload;
+  return _payload?.match(/^room_([A-Z0-9]{5})$/)?.[1];
 }
 
 export function impact(_strong: boolean) {
@@ -93,13 +106,13 @@ export function impact(_strong: boolean) {
 
 let yandexPlayer:YandexSdk|undefined;
 let requestVersion=0;
-export async function refreshHostPortrait(host:HostWindow){
+export async function refreshHostPortraitAsync(_host:HostWindow){
   if(PLATFORM!=="vk" && PLATFORM!=="yandex") return;
   const version=++requestVersion;
   if(PLATFORM==="vk"){
-    const id=new URLSearchParams(VK_PARAMS || host.location?.search).get("vk_user_id");
-    if(!id || !/^\d+$/.test(id) || !host.vkBridge) return;
-    const info=await host.vkBridge.send("VKWebAppGetUserInfo") as {id:number;first_name?:string;photo_200?:string;photo_100?:string};
+    const id=new URLSearchParams(VK_PARAMS || _host.location?.search).get("vk_user_id");
+    if(!id || !/^\d+$/.test(id) || !_host.vkBridge) return;
+    const info=await _host.vkBridge.send("VKWebAppGetUserInfo") as {id:number;first_name?:string;photo_200?:string;photo_100?:string};
     if(version!==requestVersion) return;
     if(String(info.id)!==id) return publishPortrait();
     publishPortrait("vk:"+id,"VK",info.first_name??"",vkPhoto(info.photo_200)??vkPhoto(info.photo_100));
@@ -117,13 +130,13 @@ export async function initializeHostAsync(_host: HostWindow): Promise<string | u
     setHostLanguage(app.initDataUnsafe?.user?.language_code);
     app.ready();
     app.expand();
-    return app.initDataUnsafe?.start_param?.match(/^room_([A-Z0-9]{5})$/)?.[1];
+    return destination(app.initDataUnsafe?.start_param);
   }
   if (PLATFORM === "vk") {
     setHostLanguage(new URLSearchParams(_host.location?.search || VK_PARAMS).get("vk_language")??undefined);
     await _host.vkBridge?.send("VKWebAppInit");
-    void refreshHostPortrait(_host).catch(()=>{});
-    return _host.location?.hash.match(/^#room_([A-Z0-9]{5})$/)?.[1];
+    void refreshHostPortraitAsync(_host).catch(()=>{});
+    return destination(_host.location?.hash.slice(1));
   } else if (PLATFORM === "yandex") {
     const sdk = await _host.YaGames?.init();
     if(!sdk) throw new Error("Yandex Games SDK unavailable");
@@ -134,7 +147,7 @@ export async function initializeHostAsync(_host: HostWindow): Promise<string | u
     sdk?.on?.("game_api_resume", () => _host.dispatchEvent?.(new Event("pixel-resume")));
     sdk?.features?.LoadingAPI?.ready();
     yandexPlayer=sdk;
-    void refreshHostPortrait(_host).catch(()=>{});
-    return sdk.environment?.payload?.match(/^room_([A-Z0-9]{5})$/)?.[1];
+    void refreshHostPortraitAsync(_host).catch(()=>{});
+    return destination(sdk.environment?.payload);
   }
 }

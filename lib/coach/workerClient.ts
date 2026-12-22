@@ -15,14 +15,14 @@ export function cancelCalculation(){
   cancel?.();
 }
 
-export function calculateAsync(...inputs:Parameters<typeof calculate>){
+export function calculateAsync(..._inputs:Parameters<typeof calculate>){
   cancelCalculation();
-  const [game,seat,reads]=inputs;
+  const [game,seat,reads]=_inputs;
   const visible=redactGame(game,game.players[seat].id);
   return new Promise<ReturnType<typeof calculate>|null>(resolve=>{
     clearTimeout(idleTimer);
     let active=true;
-    function finish(result:ReturnType<typeof calculate>|null){
+    function finish(_result:ReturnType<typeof calculate>|null){
       if(!active) return;
       active=false;
       cancel=undefined;
@@ -31,7 +31,7 @@ export function calculateAsync(...inputs:Parameters<typeof calculate>){
         worker.onerror=null;
         idleTimer=setTimeout(releaseWorker,60_000);
       }
-      resolve(result);
+      resolve(_result);
     }
     function fallback(){
       if(!active) return;

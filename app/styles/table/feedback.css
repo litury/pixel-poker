@@ -1,6 +1,6 @@
 .chip-pile {position:relative;display:inline-block;width:1.2em;height:.85em;vertical-align:middle;flex:none}
 .stage>.chip.flying {z-index:1}
-.swept-card {position:absolute;top:42%;width:var(--card);aspect-ratio:5/7;pointer-events:none;z-index:3}
+.pixel-fx.fx-sweep {--sheet:url(/pixel/kit-sweep.webp);--frames:12;--duration:.45s;width:min(48%,240px);top:48%;z-index:3}
 .chip-pile .chip {position:absolute;left:0;width:100%;height:.82em;transform:scaleX(1.35);filter:drop-shadow(0 1px #171331)}
 .chip-pile.mint {filter:hue-rotate(119deg)}
 .chip-pile.violet {filter:hue-rotate(234deg)}
@@ -48,11 +48,30 @@
 .pixel-fx {left:50%;top:50%;translate:-50% -50%;aspect-ratio:1;z-index:1}
 .fx-payout {--sheet:url(/pixel/payout.webp);--frames:12;--duration:.68s;--wait:.16s;width:min(78%,42dvh,410px)}
 .fx-royal {--sheet:url(/pixel/royal.webp);--frames:16;--duration:1s;--wait:.12s;width:min(85%,49dvh,460px)}
-.fx-impact {--sheet:url(/pixel/impact.webp);--frames:6;--duration:.22s;--wait:.2s;width:194%;height:265%}
-.fx-sparks {--sheet:url(/pixel/sparks.webp);--frames:12;--duration:.56s;width:172%;height:295%}
+.fx-land {--sheet:url(/pixel/kit-land.webp);--frames:8;--duration:.48s;--wait:.26s;width:32px}
+.fx-raise {--sheet:url(/pixel/kit-raise.webp);--frames:10;--duration:.65s;--wait:.3s;width:44px}
+.fx-allin {--sheet:url(/pixel/kit-allin.webp);--frames:12;--duration:1s;width:52px}
+.fx-tap {--sheet:url(/pixel/kit-tap.webp);--frames:8;--duration:.65s;width:clamp(34px,5dvh,46px);z-index:3}
+.fx-loss {--sheet:url(/pixel/kit-loss.webp);--frames:6;--duration:.75s;--wait:.28s;width:24px;left:25%;top:12%}
+.fx-shock {--sheet:url(/pixel/kit-shock.webp);--frames:6;--duration:.7s;width:30px;z-index:3}
+.fx-think {--sheet:url(/pixel/kit-think.webp);--frames:8;--duration:.85s;--wait:.22s;width:34px;left:20%;top:-12%}
+.fx-combo {--sheet:url(/pixel/kit-combo.webp);--frames:10;--duration:1.1s;--wait:.45s;width:clamp(54px,9dvh,82px);top:-18px}
+.prize-crown {width:1.35em;height:1.35em;background:url(/pixel/kit-crown.webp) 100% 0/1200% 100%;image-rendering:pixelated}
+@keyframes kit-frames {from{background-position-x:0}to{background-position-x:100%}}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .prize-crown {animation:kit-frames 1.1s steps(12,jump-none)}
+  html:not([data-motion=off]) .stage .chip.flying {background:url(/pixel/kit-spin.webp) 0 0/1200% 100%;animation:kit-frames .52s steps(12,jump-none) infinite}
+  html:not([data-motion=off]) .dealer.dealer-flight {background:url(/pixel/kit-dealer.webp) 100% 0/800% 100%;animation:kit-frames .55s steps(8,jump-none)}
+  html:not([data-motion=off]) .key-flash {
+    position:fixed;translate:-50% -50%;aspect-ratio:1;pointer-events:none;image-rendering:pixelated;z-index:100;
+    background:url(/pixel/kit-press.webp) 0 0/800% 100%;animation:kit-frames .32s steps(8,jump-none) both,pixel-fade .32s both
+  }
+.fx-rim {--sheet:url(/pixel/kit-rim.webp);--frames:8;--duration:.85s;--wait:.22s;width:38px}
+  .actions.choosing>.key {position:relative}
+}
 .fx-reaction {--sheet:url(/pixel/reaction.webp);--frames:8;--duration:.68s;--wait:.38s;width:46%;top:-23%;left:10%}
 .stage .mine.folded .pocket::before {--sheet:url(/pixel/fold.webp);--frames:6;--duration:.26s;inset:-22% -15% 0}
-.stage .board .pc::after,.stage .fold-card .pc::after {--sheet:url(/pixel/glint.webp);--frames:8;--duration:.32s;--wait:.14s;inset:0}
+.stage .board .pc::after,.stage .fold-card .pc::after {--sheet:url(/pixel/glint.webp);--frames:8;--duration:.65s;--wait:.14s;inset:0}
 .stage .board .pc:nth-child(2)::after {--wait:.195s}
 .stage .board .pc:nth-child(3)::after {--wait:.25s}
 .stage.revealed .board {padding-top:0}
@@ -102,8 +121,6 @@
 @keyframes breathe {50%{translate:0 -1px}}
 .seat.turn .seat-tag::before {content:"";position:absolute;pointer-events:none;border:3px solid #fff9d6;inset:-3px;border-radius:inherit;opacity:0;animation:pass-light .38s steps(12)}
 @keyframes pass-light {from{clip-path:inset(0 100% 0 0);opacity:1}55%{clip-path:inset(0 26% 0 40%);opacity:1}to{clip-path:inset(0 0 0 100%);opacity:0}}
-.knock {position:absolute;pointer-events:none;bottom:22%;width:54px;height:30px;background:url(/pixel/impact.webp) 0 0/600% 100%;image-rendering:pixelated;z-index:3;opacity:0;animation:double-tap .2s steps(6) 2}
-@keyframes double-tap {from{opacity:1}to{background-position-x:120%;opacity:0}}
 .felt-wave {position:absolute;inset:17% 12%;border-radius:50%;border:3px solid #9dffdc80;opacity:0;pointer-events:none;animation:felt-pulse .33s ease-out}
 .tension .felt-wave {border-color:#ffb668;animation-duration:.52s}
 .tension .cloth {box-shadow:inset 0 0 35px #061426,inset 0 0 0 3px #ffae67}
@@ -112,19 +129,27 @@
 .cloth::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse,transparent 30%,#100c2b9e);opacity:0;transition:opacity .28s}
 .tension .cloth::after {opacity:1}
 .stage .chip.flying.cascade {filter:drop-shadow(0 2px #351935) drop-shadow(0 0 3px #ffc55a)}
-.stage .board .pc:nth-child(5) {animation:river-reveal .38s steps(9,end) backwards}
 .stage .board .pc:nth-child(5)::after {--wait:.28s}
 @media (prefers-reduced-motion:no-preference) {
-  html:not([data-motion=off]) .stage .board .pc:nth-child(5)::before {
-    content:"";position:absolute;inset:0;z-index:2;background:#27203e url(/pixel/back.webp) center/100% 100%;image-rendering:pixelated;
-    animation:river-back .38s step-end both;animation-delay:inherit
+  html:not([data-motion=off]) .stage :is(.board,.seat:not(.mine,.folded) .pocket) .pc[data-card] {
+    animation:reveal-front .42s backwards;
+  }
+  html:not([data-motion=off]) .stage :is(.board,.seat:not(.mine,.folded) .pocket) .pc[data-card]>* {
+    animation:reveal-ink .2s step-end backwards;animation-delay:inherit
+  }
+  html:not([data-motion=off]) .stage :is(.board,.seat:not(.mine,.folded) .pocket) .pc[data-card]::before {
+    content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;height:114%;aspect-ratio:1;z-index:2;pointer-events:none;
+    background:url(/pixel/kit-flip.webp) 0 0/1000% 100%;image-rendering:pixelated;
+    animation:kit-frames .2s steps(10,jump-none) backwards;animation-delay:inherit;opacity:0;
+    animation-name:kit-frames,back-visible
   }
 }
-@keyframes river-back {0%{visibility:visible}45%,100%{visibility:hidden}}
-@keyframes river-reveal {
-  0% {transform:translateY(-13%) rotate(-5deg) scale(.93)}
-  45% {transform:perspective(320px) rotateY(90deg) translateY(-7%)}
-  75% {transform:perspective(320px) rotateY(-12deg) translateY(-3%)}
+@keyframes reveal-ink {from{opacity:0}to{opacity:1}}
+@keyframes back-visible {from,to{opacity:1}}
+@keyframes reveal-front {
+  0%,46% {background:transparent;box-shadow:none;border-color:transparent;transform:none}
+  47% {transform:scaleX(.05)}
+  84% {transform:scaleX(1.035)}
   100% {transform:none}
 }
 .stage .committed-all .move {background:#792d47;color:#fff4c9}

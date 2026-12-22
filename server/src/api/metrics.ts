@@ -1,7 +1,7 @@
 import {counterEvents,metrics,type Metric} from "../../../lib/analytics";
 import type {Database} from "../database";
 
-export function counters(save:Database["countAsync"]){
+export function counters(_save:Database["countAsync"]){
   return async (request:Request)=>{
     if(request.headers.get("content-type")!=="application/json") return new Response(null,{status:415});
     const data=await request.json().catch(()=>null);
@@ -11,12 +11,12 @@ export function counters(save:Database["countAsync"]){
       || (elapsed!==undefined && (event!=="first_action" || !Number.isSafeInteger(elapsed) || elapsed<0 || elapsed>3600000 || elapsed%1000!==0))){
       return new Response(null,{status:400});
     }
-    await save(platform,event,1,elapsed);
+    await _save(platform,event,1,elapsed);
     return new Response(null,{status:204});
   };
 }
 
-export function collect(save:Database["metricAsync"]){
+export function collect(_save:Database["metricAsync"]){
   return async (request:Request)=>{
     if(request.headers.get("content-type")!=="application/json") return new Response(null,{status:415});
     const data=await request.json().catch(()=>null);
@@ -26,7 +26,7 @@ export function collect(save:Database["metricAsync"]){
       || (elapsed!==undefined && (event!=="first_action" || !Number.isSafeInteger(elapsed) || elapsed<0 || elapsed>3600000))){
       return new Response(null,{status:400});
     }
-    await save(visitor,event,elapsed);
+    await _save(visitor,event,elapsed);
     return new Response(null,{status:204});
   };
 }

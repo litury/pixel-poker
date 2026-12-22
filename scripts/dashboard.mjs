@@ -25,8 +25,6 @@ WITH calendar AS (
 SELECT json_agg(summary ORDER BY age) AS report FROM (
   SELECT totals.*, COALESCE(counters,'{}'::jsonb) AS counters, browsers, CASE WHEN age>1 THEN d1 END AS returned1,
     CASE WHEN age>7 THEN d7 END AS returned7,
-    plus.attempts,plus.completed,plus.known_cost_usd,plus.unpriced,
-    sandbox.started,sandbox.activated,sandbox.refunded,sandbox.simulated_rubles,
     chips.credits,chips.played,
     CASE WHEN age=0 THEN (SELECT count(*) FROM poker_wallet_discrepancies) END AS discrepancies
   FROM totals LEFT JOIN poker_retention ON cohort=day
@@ -34,11 +32,6 @@ SELECT json_agg(summary ORDER BY age) AS report FROM (
     SELECT day,jsonb_object_agg(platform||':'||event,hits) AS counters
     FROM poker_daily WHERE day>=(SELECT today-29 FROM calendar) GROUP BY day
   ) daily USING(day)
-  LEFT JOIN (SELECT * FROM poker_review_daily WHERE NOT demo) plus USING(day)
-  LEFT JOIN (
-    SELECT day,sum(started) started,sum(activated) activated,sum(refunded) refunded,
-      sum(simulated_rubles) simulated_rubles FROM poker_demo_daily GROUP BY day
-  ) sandbox USING(day)
   LEFT JOIN (
     SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
       sum(amount) FILTER(WHERE kind NOT IN ('auto','manual')) credits,
@@ -69,7 +62,12 @@ const general=[
   ["Дуэли начаты",total("match_start",["server"])],["Дуэли завершены",total("match_end",["server"])],
   ["Тайм-ауты Лиги",total("match_timeout",["server"])],["Тайм-ауты комнат",total("room_timeout",["server"])],
 ];
-const events={visit:"Запуски",solo_start:"Тренировки",first_action:"Первые ходы",hand_end:"Раздачи с ботами",solo_win:"В плюсе",skip:"Пропуски",coach_detail:"Разборы",voice_on:"Включения голоса",queue:"Поиски",invite_copy:"Копии ссылок"};
+const events={visit:"Запуски",solo_start:"Тренировки",quick_click:"Быстрый стол",first_cards:"Первые карты",
+  first_action:"Первые ручные ходы",first_hand_end:"Завершили первую раздачу",second_hand_start:"Начали вторую раздачу",
+  tutorial_skip:"Пропустили урок",tutorial_complete:"Завершили урок",hand_end:"Раздачи с ботами",solo_win:"В плюсе",
+  skip:"Пропуски",coach_detail:"Разборы",voice_on:"Включения голоса",queue:"Поиски",invite_start:"Нажатия «Пригласить»",
+  invite_copy:"Копии ссылок",private_open:"Открытия частных столов",private_join:"Заняли место за частным столом",
+  share_start:"Нажатия «Поделиться»",client_error:"Сбои интерфейса"};
 const retention=key=>{
   const mature=days.filter(row=>row[key]!=null);
   const base=mature.reduce((total,row)=>total+row.browsers,0);
@@ -95,17 +93,12 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
 </style><h1>Pixel Poker · 30 дней</h1>
 <p>Снимок на ${new Date().toISOString().slice(0,16).replace("T"," ")} UTC. Счётчики событий, не уникальные игроки.</p>
 <section>${general.map(([label,value])=>`<article>${label}<b>${value}</b></article>`).join("")}</section>
-<h2>Plus · разборы и фишки</h2>
+<h2>Фишки</h2>
 <section>
-  <article>Разборов Plus<b>${sum("completed")} / ${sum("attempts")}</b></article>
-  <article>Известные расходы Plus<b>$${sum("known_cost_usd").toFixed(6)}</b></article>
-  <article>Без цены от API<b>${sum("unpriced")}</b></article>
   <article>Начислено фишек<b>${sum("credits")}</b></article>
   <article>За столами<b>${sum("played")}</b></article>
   <article>Балансы с расхождением<b>${days[0].discrepancies}</b></article>
 </section>
-${sum("started")?`<h2>Песочница · не выручка</h2>
-<p>Создано: ${sum("started")} · Активировано: ${sum("activated")} · Возвращено: ${sum("refunded")} · Условно: ${sum("simulated_rubles")} ₽</p>`:""}
 <h2>Telegram · источники запусков</h2>
 <main><table><thead><tr><th>Источник</th><th>Запуски</th><th>С ручным ходом</th><th>Доля</th></tr></thead>
 <tbody>${Object.entries(sources).map(([source,label])=>{

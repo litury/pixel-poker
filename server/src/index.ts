@@ -1,15 +1,14 @@
 import { Elysia, t } from "elysia";
 import { roomDirectory } from "./roomDirectory";
+import { validInput } from "./messages";
 import { createTickets } from "./auth";
-import {accountLink} from "./auth/link";
 import {portraits} from "./auth/portrait";
 import {daily} from "./api/daily";
 import { apiRoutes } from "./api";
-import { plusHandler } from "./api/plus";
 import {collect,counters} from "./api/metrics";
 import { connectAsync } from "./database";
 import { PokerRoom } from "./rooms";
-import { messageLimit } from "../../lib/room/limits";
+import { messageLimit } from "../../lib/room";
 import {LEAGUE} from "../../lib/room/league";
 
 
@@ -21,7 +20,11 @@ const rooms = new Map<string, PokerRoom>();
 const database = await connectAsync(process.env.DATABASE_URL, fail,
   () => rooms.get(LEAGUE)?.refreshVisibility(),
   (_player, _slot) => rooms.get(LEAGUE)?.updateAvatar(_player, _slot));
-const { getRoom, quickTable } = roomDirectory(rooms, database, fail);
+const { getRoom, quickTable, stopRecovery } = roomDirectory(rooms, database, _room => {
+  for (const client of clients.values()) {
+    if (client.room === _room) client.connection.socket.terminate();
+  }
+});
 const photos = portraits();
 const tickets = createTickets(database);
 type Entry = NonNullable<ReturnType<typeof tickets.consume>>;
@@ -34,14 +37,28 @@ interface Client {
 }
 const entries = new WeakMap<Request, Entry>();
 const clients = new Map<string, Client>();
+const accounts=database.accounts(
+  player=>[...clients.values()].some(client=>client.entry.player===player) ||
+    [...rooms.values()].some(room=>room.hasPlace(player)),
+  (login,session)=>{
+    tickets.revoke(login.provider,login.subject,session);
+    for(const client of clients.values()){
+      if(client.entry.provider===login.provider && client.entry.subject===login.subject && (!session || client.entry.session===session)){
+        client.connection.socket.endSession?.();
+      }
+    }
+  }
+);
 const limited = messageLimit();
 const limits = new Map<string, number>();
 const reset = setInterval(() => limits.clear(), 30000);
+const revision = (await Bun.file("revision.txt").text().catch(() => "local")).trim();
+const commit = (await Bun.file("commit.txt").text().catch(() => "")).trim();
 const routes = apiRoutes(tickets.issueAsync, async () => {
   await database.healthAsync();
-  return Response.json({ ok: true, rooms: rooms.size, connections: clients.size, runtime: Bun.version });
-}, collect(database.metricAsync), counters(database.countAsync), accountLink(database), daily(database),
-database.progress, database.training, plusHandler(database, process.env.DATABASE_URL));
+  return Response.json({ ok: true, rooms: rooms.size, connections: clients.size, runtime: Bun.version, revision, commit });
+}, collect(database.metricAsync), counters(database.countAsync), accounts, daily(database),
+database.progress, database.training);
 
 async function handleAsync(_request: Request) {
   const path = new URL(_request.url).pathname;
@@ -53,7 +70,10 @@ async function handleAsync(_request: Request) {
     if (body.byteLength > limit) return new Response(null, { status: 413 });
     _request = new Request(_request.url, { method: "POST", headers: _request.headers, body });
   }
+  const session=["/api/ticket","/api/account/link","/api/progress","/api/training","/api/daily"].includes(path)
+    ? await database.sessionAsync(_request) : undefined;
   const response = await handler(_request);
+  if(session) response.headers.append("Set-Cookie",session);
   response.headers.set("cache-control", "no-store");
   return response;
 }
@@ -70,9 +90,10 @@ const app = new Elysia({
     const path = new URL(request.url).pathname;
     if (!path.startsWith("/api/") && !path.startsWith("/ws/")) return;
     const address = process.env.TRUST_PROXY === "true" ? request.headers.get("x-real-ip") : server?.requestIP(request)?.address;
-    const key = String(address) + (path === "/api/unlock" ? ":unlock" : ":api");
+    const key = String(address) + (path === "/api/unlock" ? ":unlock" : path==="/api/account/link"?":pair":":api");
     const hits = (limits.get(key) ?? 0) + 1;
-    if (hits > (key.endsWith(":unlock") ? 8 : 240) || limits.size > 20000) return status(429);
+    if (hits > (key.endsWith(":unlock") ? 8 : key.endsWith(":pair") ? 60 : 240) || limits.size > 20000)
+      return new Response(null, { status: 429, headers: { "Retry-After": "30" } });
     limits.set(key, hits);
   })
   .onError(({ error, status, code }) => {
@@ -84,7 +105,7 @@ const app = new Elysia({
   .get("/health", ({ request }) => handleAsync(request))
   .get("/api/*", ({ request }) => handleAsync(request))
   .get("/api/portrait/:id", async ({ path, status }) => {
-    const image = await photos.read(path);
+    const image = await photos.readAsync(path);
     if (!image) return status(404);
     return new Response(new Uint8Array(image), { headers: {
       "content-type": "image/jpeg", "cache-control": "private, no-store", "x-content-type-options": "nosniff"
@@ -106,6 +127,7 @@ const app = new Elysia({
       entries.delete(_socket.data.request);
       const room = entry.room.startsWith("QUICK-")
         ? quickTable(entry.player, entry.room === "QUICK-DEEP") : getRoom(entry.room);
+      if (!room) return _socket.close(1013);
       const raw = _socket.raw;
       const connection = {
         token: entry.player, profile: entry.identity.profile,
@@ -116,6 +138,7 @@ const app = new Elysia({
               ? Number(raw.getBufferedAmount()) : 0;
           },
           send(_payload: string) { raw.send(_payload); },
+          endSession() { _socket.close(4001,"Session ended"); },
           terminate() { raw.terminate(); }
         }
       };
@@ -125,8 +148,7 @@ const app = new Elysia({
     message(_socket, _message) {
       const client = clients.get(_socket.id);
       if (!client || client.queued >= 16 || limited(client.connection.token, Date.now())) return _socket.close(1008);
-      if (!_message || typeof _message !== "object" || ArrayBuffer.isView(_message)) return _socket.close(1003);
-      if (!("type" in _message) || typeof _message.type !== "string") return;
+      if (!validInput(_message)) return _socket.send({ type: "error", message: "Неверное действие" });
       const { connection, room, entry } = client;
       client.queued++;
       room.enqueue(async () => {
@@ -139,7 +161,7 @@ const app = new Elysia({
             connection.profile = next.profile;
             await room.refreshPortraitAsync();
           } else {
-            await room.messageAsync(connection, _message as Parameters<PokerRoom["messageAsync"]>[1]);
+            await room.messageAsync(connection, _message);
           }
         } finally {
           client.queued--;
@@ -175,7 +197,9 @@ const app = new Elysia({
         location: target + new URL(request.url).search
       } });
     }
-    return new Response(Bun.file("dist/index.html"), { headers: { "cache-control": "no-cache" } });
+    const page = /^\/(daily|league|solo)$/.test(route) ? route.slice(1)
+      : /^\/room\/[A-Z0-9]{5}$/.test(route) ? "room" : "index";
+    return new Response(Bun.file("dist/" + page + ".html"), { headers: { "cache-control": "no-cache" } });
   })
   .listen({ hostname: process.env.API_HOST ?? "127.0.0.1", port });
 
@@ -187,6 +211,7 @@ async function shutdownAsync() {
   const deadline = setTimeout(() => process.exit(1), 15000);
   deadline.unref();
   clearInterval(reset);
+  stopRecovery();
   tickets.dispose();
   await app.stop(true);
   await Promise.all([...rooms.values()].map(_room => _room.shutdownAsync()));
@@ -194,7 +219,7 @@ async function shutdownAsync() {
   clearTimeout(deadline);
 }
 function fail(_error: Error) {
-  console.error("Сбой игрового сервера", _error.name);
+  console.error(JSON.stringify({ event: "server_failure", error: _error.name }));
   process.exitCode = 1;
   void shutdownAsync();
 }

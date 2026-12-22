@@ -5,8 +5,10 @@ import { ShareCard } from "@/components/sharing";
 import { MenuDock } from "@/components/menu";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { dailySpot } from "@/lib/daily";
+import { useText } from "@/components/locale";
 import { playerToken } from "@/lib/room/identity";
 import { loginProof } from "@/components/platform/host";
+import { postJsonAsync } from "./api";
 interface Result {
   day: string;
   choice?: number;
@@ -14,6 +16,9 @@ interface Result {
   same?: number;
 }
 export default function Daily() {
+  const text=useText();
+  const label=(_ru:string,_en:string)=>text.en?_en:_ru;
+  const action=(_choice:number)=>_choice?label("Колл","Call"):label("Сброс","Fold");
   const [result, update] = createSignal<Result>();
   const [busy, wait] = createSignal(false);
   const [error, warn] = createSignal(false);
@@ -23,20 +28,9 @@ export default function Daily() {
     wait(true);
     warn(false);
     try {
-      const response = await fetch("/api/daily", {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          ...loginProof(playerToken()),
-          day: result()?.day,
-          choice: _choice
-        })
-      });
-      if (!response.ok) throw new Error();
-      update(await response.json());
+      update(await postJsonAsync<Result>("/api/daily", {
+        ...loginProof(playerToken()), day: result()?.day, choice: _choice
+      }, controller.signal));
     } catch {
       if (!controller.signal.aborted) warn(true);
     } finally {
@@ -47,31 +41,32 @@ export default function Daily() {
   onCleanup(() => controller.abort());
   return <main class="lab league">
     <section class="frame daily">
-      <a href="/" class="small-link desktop-return"><Icon name="back" />Лобби</a>
-      <h1>Раздача дня</h1>
-      <Show when={!error()} fallback={<><p role="alert">Не удалось загрузить раздачу.</p><button class="key" onClick={() => loadAsync()}>Попробовать снова</button></>}>
-        <Show keyed when={result()} fallback={<p role="status">Загрузка…</p>}>{_result => {
+      <a href="/" class="small-link desktop-return"><Icon name="back" />{label("Лобби","Lobby")}</a>
+      <h1>{label("Раздача дня","Daily hand")}</h1>
+      <Show when={!error()} fallback={<><p role="alert">{label("Не удалось загрузить раздачу.","Unable to load hand.")}</p><button class="key" onClick={() => loadAsync()}>{label("Повторить","Retry")}</button></>}>
+        <Show keyed when={result()} fallback={<p role="status">{label("Загрузка…","Loading…")}</p>}>{_result => {
             const spot = dailySpot(_result.day);
             const right = _result.choice === spot.answer;
             return <>
-            <small>Тёрн · Общие карты</small>
+            <small>{label("Тёрн · Общие карты","Turn · Board")}</small>
             <div class="board">{<For each={spot.board}>{_card => <PlayingCard card={_card} />}</For>}</div>
-            <small>Ваши карты</small>
+            <small>{label("Ваши карты","Your cards")}</small>
             <div class="board">{<For each={spot.hole}>{_card => <PlayingCard card={_card} />}</For>}</div>
-            <strong>Банк {spot.pot} · Колл {spot.cost}</strong>
+            <strong>{label("Банк","Pot")} {spot.pot} · {action(1)} {spot.cost}</strong>
             <Show when={_result.choice !== undefined} fallback={<>
-              <p>Соперник поставил всё. Вы выиграете, только если соберёте флеш. Подходят 9 карт из 46. Стоит ли уравнять?</p>
+              <p>{label("Соперник пошёл ва-банк. Выиграет только флеш. Подходят 9 карт из 46. Уравнять?","Your opponent is all in. Only a flush wins. You have 9 outs in 46 cards. Call?")}</p>
               <div class="daily-actions">
-                <button disabled={busy()} class="key red" onClick={() => loadAsync(0)}>Сброс</button>
-                <button disabled={busy()} class="key mint" onClick={() => loadAsync(1)}>Колл</button>
+                <button disabled={busy()} class="key red" onClick={() => loadAsync(0)}>{action(0)}</button>
+                <button disabled={busy()} class="key mint" onClick={() => loadAsync(1)}>{action(1)}</button>
               </div>
             </>}>
-              <strong role="status">{right ? "Верно!" : "Лучший ход:"} {spot.answer ? "Колл" : "Сброс"}</strong>
-              <p>Шанс на флеш: <b>19,6%</b> (9 из 46).<br />Для колла нужно <b>{spot.odds.toLocaleString("ru-RU", {
+              <strong role="status">{right ? label("Верно!","Correct!") : label("Лучший ход:","Best move:")} {action(spot.answer)}</strong>
+              <p>{label("Шанс на флеш","Flush chance")}: <b>{label("19,6%","19.6%")}</b><br />{label("Для колла нужно","Break-even equity")} <b>{spot.odds.toLocaleString(text.en?"en":"ru-RU", {
                       maximumFractionDigits: 1
-                    })}%</b> ({spot.cost} из {spot.pot + spot.cost}).</p>
-              <small>Ваш ответ: {_result.choice ? "колл" : "сброс"}. Так ответили {_result.same} из {_result.total}.</small>
-              <ShareCard title="Раздача дня" path="/daily" detail={_result.day + " · " + (right ? "Точный ход" : "Попробуй и ты")} />
+                    })}%</b> ({spot.cost}/{spot.pot + spot.cost})</p>
+              <small>{label("Ваш ответ","You chose")}: {action(_result.choice ?? 0)}
+                {_result.total && _result.total>=10 && _result.same!=null && <> · {label("Так же ответили","Same answer")}: {Math.round(_result.same*100/_result.total)}%</>}</small>
+              <ShareCard title={label("Раздача дня","Daily hand")} path="/daily" detail={_result.day + " · " + (right ? label("Точный ход","Correct play") : label("Попробуй и ты","Your turn"))} />
             </Show>
           </>;
           }}</Show>

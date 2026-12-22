@@ -17,9 +17,9 @@ export interface EvEstimate {
  * gets called ~50% and a 10x overbet ~9%), then adjusts it: players with strong ranges or
  * aggressive styles continue more often.
  */
-export function foldProbability(potFraction: number, read: OpponentRead): number {
-  const mdf = 1 / (1 + Math.max(0.05, potFraction));
-  const stubbornness = 0.65 + 0.4 * read.rangeStrength + 0.15 * read.aggression;
+export function foldProbability(_potFraction: number, _read: OpponentRead): number {
+  const mdf = 1 / (1 + Math.max(0.05, _potFraction));
+  const stubbornness = 0.65 + 0.4 * _read.rangeStrength + 0.15 * _read.aggression;
   return 1 - Math.min(0.97, Math.max(0.02, mdf * stubbornness));
 }
 
@@ -32,28 +32,28 @@ export function foldProbability(potFraction: number, read: OpponentRead): number
  * part of their range), given per option or as one number for all sizes.
  */
 export function estimateEvs(
-  opts: ActionOption[],
-  pot: number,
-  equity: number,
-  equityIfCalled: number | ((o: ActionOption) => number),
-  reads: OpponentRead[]
+  _opts: ActionOption[],
+  _pot: number,
+  _equity: number,
+  _equityIfCalled: number | ((o: ActionOption) => number),
+  _reads: OpponentRead[]
 ): EvEstimate[] {
   // Facing a bet, a caller of our raise only adds the difference above what they already bet
-  const toCall = opts.find((o) => o.id === "call")?.cost ?? 0;
-  return opts.map((o) => {
+  const toCall = _opts.find((o) => o.id === "call")?.cost ?? 0;
+  return _opts.map((o) => {
     switch (o.id) {
       case "fold":
         return { id: o.id, ev: 0 };
       case "check":
-        return { id: o.id, ev: equity * pot };
+        return { id: o.id, ev: _equity * _pot };
       case "call":
-        return { id: o.id, ev: equity * (pot + o.cost) - o.cost };
+        return { id: o.id, ev: _equity * (_pot + o.cost) - o.cost };
       default: {
         const frac = o.potFraction ?? 1;
-        const allFold = reads.reduce((t, r) => t * foldProbability(frac, r), 1);
-        const calledPot = pot + o.cost + (o.cost - toCall);
-        const eqCalled = typeof equityIfCalled === "number" ? equityIfCalled : equityIfCalled(o);
-        const ev = allFold * pot + (1 - allFold) * (eqCalled * calledPot - o.cost);
+        const allFold = _reads.reduce((t, r) => t * foldProbability(frac, r), 1);
+        const calledPot = _pot + o.cost + (o.cost - toCall);
+        const eqCalled = typeof _equityIfCalled === "number" ? _equityIfCalled : _equityIfCalled(o);
+        const ev = allFold * _pot + (1 - allFold) * (eqCalled * calledPot - o.cost);
         return { id: o.id, ev, foldEquity: allFold, equityIfCalled: eqCalled };
       }
     }
@@ -61,15 +61,15 @@ export function estimateEvs(
 }
 
 /** Pick the highest-EV action (used in math-only mode). */
-export function bestByEv(evs: EvEstimate[]): EvEstimate {
-  return evs.reduce((a, b) => (b.ev > a.ev + 1e-9 ? b : a));
+export function bestByEv(_evs: EvEstimate[]): EvEstimate {
+  return _evs.reduce((a, b) => (b.ev > a.ev + 1e-9 ? b : a));
 }
 
 /** Turn EVs into a soft probability distribution (for the probability bars in math-only mode). */
-export function evSoftmax(evs: EvEstimate[], pot: number): Record<string, number> {
-  const temp = Math.max(1, pot * 0.08);
-  const max = Math.max(...evs.map((e) => e.ev));
-  const exps = evs.map((e) => Math.exp((e.ev - max) / temp));
+export function evSoftmax(_evs: EvEstimate[], _pot: number): Record<string, number> {
+  const temp = Math.max(1, _pot * 0.08);
+  const max = Math.max(..._evs.map((e) => e.ev));
+  const exps = _evs.map((e) => Math.exp((e.ev - max) / temp));
   const sum = exps.reduce((a, b) => a + b, 0);
-  return Object.fromEntries(evs.map((e, i) => [e.id, exps[i] / sum]));
+  return Object.fromEntries(_evs.map((e, i) => [e.id, exps[i] / sum]));
 }

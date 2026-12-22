@@ -6,7 +6,7 @@ import {spotFacts,actionMenu} from "../poker/spot";
 import {openingChart,preflop} from "../coach/preflop";
 import {drawInfo} from "../coach/draws";
 import {calculate} from "../coach/calculation";
-import {emptyStats} from "../jev/types";
+import {emptyStats} from "../coach/types";
 import {heuristicRead,grade,closestOption} from "../coach/analysis";
 
 function table(stack=206){

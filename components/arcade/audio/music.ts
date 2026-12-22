@@ -11,53 +11,53 @@ const bars=[
   [45,49,55,59,64,67,64,61],
 ];
 
-export function score(context:AudioContext,output:GainNode){
+export function score(_context:AudioContext,_output:GainNode){
   const beat=60/82;
   let step=0;
-  let next=context.currentTime+.06;
-  const brush=context.createBuffer(1,Math.ceil(context.sampleRate*.1),context.sampleRate);
+  let next=_context.currentTime+.06;
+  const brush=_context.createBuffer(1,Math.ceil(_context.sampleRate*.1),_context.sampleRate);
   const samples=brush.getChannelData(0);
   for(let index=0;index<samples.length;index++) samples[index]=Math.random()*2-1;
 
-  function key(note:number,time:number,length:number,volume:number,bass=false){
-    const tone=context.createOscillator();
-    const gain=context.createGain();
-    const frequency=440*2**((note-69)/12);
+  function key(_note:number,_time:number,_length:number,_volume:number,_bass=false){
+    const tone=_context.createOscillator();
+    const gain=_context.createGain();
+    const frequency=440*2**((_note-69)/12);
     tone.frequency.value=frequency;
-    if(!bass){
-      const bell=context.createOscillator();
-      const depth=context.createGain();
+    if(!_bass){
+      const bell=_context.createOscillator();
+      const depth=_context.createGain();
       bell.frequency.value=frequency*2.002;
-      depth.gain.setValueAtTime(frequency*.62,time);
-      depth.gain.exponentialRampToValueAtTime(.01,time+.35);
+      depth.gain.setValueAtTime(frequency*.62,_time);
+      depth.gain.exponentialRampToValueAtTime(.01,_time+.35);
       bell.connect(depth).connect(tone.frequency);
-      bell.start(time);
-      bell.stop(time+.36);
+      bell.start(_time);
+      bell.stop(_time+.36);
     }
-    gain.gain.setValueAtTime(0,time);
-    gain.gain.linearRampToValueAtTime(volume,time+.014);
-    gain.gain.exponentialRampToValueAtTime(.0001,time+length);
-    tone.connect(gain).connect(output);
-    tone.start(time);
-    tone.stop(time+length);
+    gain.gain.setValueAtTime(0,_time);
+    gain.gain.linearRampToValueAtTime(_volume,_time+.014);
+    gain.gain.exponentialRampToValueAtTime(.0001,_time+_length);
+    tone.connect(gain).connect(_output);
+    tone.start(_time);
+    tone.stop(_time+_length);
   }
 
-  function rhythm(time:number,volume:number){
-    const source=context.createBufferSource();
-    const filter=context.createBiquadFilter();
-    const gain=context.createGain();
+  function rhythm(_time:number,_volume:number){
+    const source=_context.createBufferSource();
+    const filter=_context.createBiquadFilter();
+    const gain=_context.createGain();
     source.buffer=brush;
     filter.type="highpass";
     filter.frequency.value=5100;
-    gain.gain.setValueAtTime(volume,time);
-    gain.gain.exponentialRampToValueAtTime(.0001,time+.09);
-    source.connect(filter).connect(gain).connect(output);
-    source.start(time);
+    gain.gain.setValueAtTime(_volume,_time);
+    gain.gain.exponentialRampToValueAtTime(.0001,_time+.09);
+    source.connect(filter).connect(gain).connect(_output);
+    source.start(_time);
   }
 
   return (scene:Scene,tension:boolean)=>{
-    if(next<context.currentTime) next=context.currentTime+.02;
-    while(next<context.currentTime+.18){
+    if(next<_context.currentTime) next=_context.currentTime+.02;
+    while(next<_context.currentTime+.18){
       const bar=bars[Math.floor(step/8)%bars.length];
       const pulse=step%8;
       if(tension){

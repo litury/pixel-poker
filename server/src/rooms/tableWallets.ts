@@ -4,30 +4,30 @@ import type {RoomData} from "./roomView";
 type Balance={balance:number;bonus:number};
 
 export class TableWallets {
-  private readonly cache=new Map<string,Balance>();
+  private readonly p_cache=new Map<string,Balance>();
 
   constructor(private readonly load:Database["balanceAsync"]){}
 
-  get(player:string){return this.cache.get(player);}
-  delete(player:string){this.cache.delete(player);}
+  get(_player:string){return this.p_cache.get(_player);}
+  delete(_player:string){this.p_cache.delete(_player);}
 
-  async restore(player:string){
-    if(!this.cache.has(player)) this.cache.set(player,{balance:await this.load(player),bonus:0});
+  async restoreAsync(_player:string){
+    if(!this.p_cache.has(_player)) this.p_cache.set(_player,{balance:await this.load(_player),bonus:0});
   }
 
-  async prepare(room:RoomData,buyIn:number){
-    for(const [player,id] of Object.entries(room.tokens)){
-      const seat=room.seats.find(entry=>entry?.seatId===id);
+  async prepareAsync(_room:RoomData,_buyIn:number){
+    for(const [player,id] of Object.entries(_room.tokens)){
+      const seat=_room.seats.find(entry=>entry?.seatId===id);
       if(!seat || seat.isBot) continue;
-      const balance=this.cache.get(player)?.balance??await this.load(player);
-      this.cache.set(player,{balance,bonus:0});
-      seat.stack=Math.min(balance,seat.stack>0?seat.stack:buyIn);
+      const balance=this.p_cache.get(player)?.balance??await this.load(player);
+      this.p_cache.set(player,{balance,bonus:0});
+      seat.stack=Math.min(balance,seat.stack>0?seat.stack:_buyIn);
     }
   }
 
-  settle(room:RoomData,updates:(Balance & {player:string})[]){
-    for(const {player,balance,bonus} of updates){
-      if(room.tokens[player]) this.cache.set(player,{balance,bonus});
+  settle(_room:RoomData,_updates:(Balance & {player:string})[]){
+    for(const {player,balance,bonus} of _updates){
+      if(_room.tokens[player]) this.p_cache.set(player,{balance,bonus});
     }
   }
 }

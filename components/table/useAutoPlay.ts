@@ -6,7 +6,7 @@ export const autoDelay = {
   decision: 1800
 };
 const BOT_MS = 700;
-export function useAutoPlay(connected: () => boolean, blocked: () => boolean) {
+export function useAutoPlay(_connected: () => boolean, _blocked: () => boolean) {
   const model = {
     get game() {
       return game();
@@ -39,15 +39,15 @@ export function useAutoPlay(connected: () => boolean, blocked: () => boolean) {
     manualPause = createMemo(() => useGame(state => state.manualPause)),
     botDelayMs = createMemo(() => useGame(state => state.botDelayMs));
   const [requested, changeAuto] = createSignal(false);
-  function setAuto(on: boolean) {
-    if (model.room) setAutoPlay()(on);
-    changeAuto(on);
+  function setAuto(_on: boolean) {
+    if (model.room) setAutoPlay()(_on);
+    changeAuto(_on);
   }
-  watch(() => [connected()], () => {
-    if (!connected()) changeAuto(false);
+  watch(() => [_connected()], () => {
+    if (!_connected()) changeAuto(false);
   });
   const confirmed = () => model.room?.seats.find(seat => seat?.seatId === heroId())?.auto;
-  const enabled = () => requested() && connected() && (model.room ? coachOn() && !!confirmed() : mode() === "coach");
+  const enabled = () => requested() && _connected() && (model.room ? coachOn() && !!confirmed() : mode() === "coach");
   const online = () => kind() === "room";
   watch(() => [requested(), online(), setAutoPlay()], () => {
     if (!requested() || !online()) return;
@@ -64,21 +64,25 @@ export function useAutoPlay(connected: () => boolean, blocked: () => boolean) {
   const step = () => model.game?.history.length;
   const over = () => model.game?.handOver;
   const mine = () => model.game?.players[model.game.toAct]?.id === heroId();
-  watch(() => [enabled(), suspended(), manualPause(), blocked(), model.hand, model.step, model.over, kind(), mine(), model.advice, botDelayMs(), heroId(), setAutoPlay()], () => {
-    if (!enabled() || suspended() || manualPause() || blocked() || !model.hand) return;
+  const canDeal=()=>!!model.room?.canDeal && !model.room.readyIds?.includes(heroId());
+  watch(() => [enabled(), suspended(), manualPause(), _blocked(), model.hand, model.step, model.over, kind(), mine(), model.advice, botDelayMs(), heroId(), setAutoPlay(),canDeal()], () => {
+    if (!enabled() || suspended() || manualPause() || _blocked() || !model.hand) return;
     const solo = kind() === "solo";
-    if (model.over ? !solo : mine() ? !model.advice || model.advice.step !== model.step : !solo || botDelayMs() !== 0) return;
+    if (model.over ? !solo && !canDeal() : mine() ? !model.advice || model.advice.step !== model.step : !solo || botDelayMs() !== 0) return;
     const timer = setTimeout(() => {
       const state = useGame.getState();
       const current = state.game;
-      if (!current || state.kind !== kind() || current.handNumber !== model.hand || current.history.length !== model.step || state.suspended || state.manualPause || state.heroId !== heroId()) return;
+      if (!enabled() || _blocked() || !current || state.kind !== kind() || current.handNumber !== model.hand || current.history.length !== model.step || state.suspended || state.manualPause || state.heroId !== heroId()) return;
       if (!solo && !state.room?.seats.some(seat => seat?.seatId === heroId() && seat.auto && seat.coached)) return;
       if (document.hidden || document.querySelector("dialog[open]")) {
         changeAuto(false);
         if (!solo) setAutoPlay()(false);
         return;
       }
-      if (current.handOver && solo) state.startHand();else if (current.players[current.toAct]?.id !== heroId() && solo) state.nextBot();else if (model.advice && state.advice === model.advice && current.players[current.toAct]?.id === heroId()) {
+      if (current.handOver) {
+        if (solo) state.startHand();
+        else state.dealNow(current.handNumber);
+      } else if (current.players[current.toAct]?.id !== heroId() && solo) state.nextBot();else if (model.advice && state.advice === model.advice && current.players[current.toAct]?.id === heroId()) {
         const best = model.advice.menu.find(option => option.id === model.advice?.decision.choice);
         if (best) state.humanAct(best.action, best.id, true);else {
           changeAuto(false);

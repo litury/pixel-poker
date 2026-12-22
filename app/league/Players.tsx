@@ -4,6 +4,7 @@ import { Disclosure, Icon, Popup, RankBadge } from "@/components/arcade";
 import { Avatar } from "@/components/cards";
 import { chips, signed } from "@/lib/room/progress";
 import { PublicStyle } from "@/components/progress";
+import { Feedback } from "@/components/progress/Feedback";
 import { division, type LeagueMessage, type LeagueView, type Rank } from "@/lib/room/league";
 import type { SocialAction } from "@/lib/room/social";
 type Props = {
@@ -49,21 +50,21 @@ export function Players(_props: Props & {
     if (!own || !social || _props.view.waiting || selected?.guest) return selected ? <Popup menu title={selected.name} close={() => _props.select()}>
     <div class="player-card"><PublicStats player={selected} />{!selected.guest && <small>Сыграйте в Лиге, чтобы добавить друзей.</small>}</div>
   </Popup> : null;
-    const action = (action: SocialAction, id: string) => _props.send({
+    const action = (_action: SocialAction, _id: string) => _props.send({
       type: "social",
-      action,
-      id
+      action: _action,
+      id: _id
     });
-    const friend = (id: string) => social.contacts.some(entry => entry.id === id);
-    const pending = (id: string) => social.pending.some(entry => entry.id === id);
+    const friend = (_id: string) => social.contacts.some(entry => entry.id === _id);
+    const pending = (_id: string) => social.pending.some(entry => entry.id === _id);
     const recent = social.recent.find(entry => entry.id === _props.view.result?.opponentId);
     const meeting = social.recent.find(entry => entry.id === selected?.id)?.meeting;
     const saved = () => _props.view.friends?.some(entry => entry.id === selected?.id);
-    const row = (player: Rank) => {
-      const available = social.available.includes(player.id);
-      return <Show keyed when={String(player.id)}>{_key => <div class="person">
-      <button onClick={() => _props.select(player)}><Avatar slot={player.avatar ?? 0} /><span>{player.name}<small>{player.rating} Elo{available ? " · В лиге" : ""}</small></span></button>
-      {pending(player.id) ? <><button onClick={() => action("request", player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", player.id)}>×</button></> : available && !social.hidden && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(player)}><Icon name="arrow" /></button>}
+    const row = (_player: Rank) => {
+      const available = social.available.includes(_player.id);
+      return <Show keyed when={String(_player.id)}>{_key => <div class="person">
+      <button onClick={() => _props.select(_player)}><Avatar slot={_player.avatar ?? 0} /><span>{_player.name}<small>{_player.rating} Elo{available ? " · В лиге" : ""}</small></span></button>
+      {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", _player.id)}>×</button></> : available && !social.hidden && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
     </div>}</Show>;
     };
     return <>
@@ -111,6 +112,7 @@ export function Players(_props: Props & {
                 }} />}</Show>
         </div>
         </>}
+        <Show keyed when={selected.id}>{target=><Feedback target={target}/>}</Show>
       </div>
     </Popup>}
   </>;

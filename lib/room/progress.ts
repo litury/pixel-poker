@@ -8,8 +8,8 @@ export type Wallet={balance:number;peak:number;biggestPot:number;today:number;pl
 export type ChipRank=Rank & {balance:number;profit:number;guest:boolean};
 export type ChipBoard={rows:ChipRank[];mine?:ChipRank;balances:Record<string,number>};
 
-export const chips=(amount:number)=>amount.toLocaleString("ru-RU");
-export const percent=(value:number)=>Math.round(value*100)+"%";
+export const chips=(_amount:number)=>_amount.toLocaleString("ru-RU");
+export const percent=(_value:number)=>Math.round(_value*100)+"%";
 
 export type QuickStats={
   hands:number;
@@ -24,6 +24,6 @@ export type QuickStats={
 
 export type QuickProgress={manual:QuickStats;auto:QuickStats};
 
-export function signed(value:number){
-  return value>0?"+"+value:String(value);
+export function signed(_value:number){
+  return _value>0?"+"+_value:String(_value);
 }

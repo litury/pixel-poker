@@ -5,6 +5,12 @@
 !vite.config.ts
 !index.html
 !deploy/frontend.conf
+!deploy/nginx.conf
+!deploy/traefik.conf
+!scripts/revision.sh
+!Dockerfile
+!docker-compose.yml
+!compose.production.yml
 !client/**
 !postcss.config.mjs
 !app/**

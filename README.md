@@ -2,13 +2,14 @@
 
 Texas Hold’em with practice chips, solo training, private tables and ranked heads-up matches.
 Based on [Jev Poker Tutor](https://github.com/Kundhan73/jev-poker-tutor) by Kundhan73.
-The local coach works without API keys. Optional Jev calls run on the server.
+The local coach works without API keys.
 Ranked matches mark coaching and autoplay at the table.
 
 ## Run locally
 
 Install Node.js 22, Bun 1.4.3 and Docker. Run `npm ci` and `npm run dev`.
-Open http://127.0.0.1:5191. This starts an isolated PostgreSQL 16 database
+Open http://127.0.0.1:5191. Vite serves the UI with HMR and proxies API and WebSocket requests to Bun on port 8790.
+Run `npm run check` for lint, types, unused code and unit tests. Development uses an isolated PostgreSQL 16 database
 that disappears when the process stops. For persistent data set `DATABASE_URL`
 in `.env.local` and run `npm run dev:local` instead.
 For Docker, voice credits and artwork see [LOCAL.md](LOCAL.md) and [ART.md](ART.md).
@@ -17,8 +18,10 @@ For Docker, voice credits and artwork see [LOCAL.md](LOCAL.md) and [ART.md](ART.
 
 GitHub Actions checks lint, types, unit tests, PostgreSQL integration tests,
 the SolidJS/Vite build and Compose. A successful main run requests a Dokploy
-deployment via the repository secret `DOKPLOY_WEBHOOK`. The job confirms
-the request, not the rollout. Check the deployment log and HTTPS `/health`.
+deployment via the repository secret `DOKPLOY_WEBHOOK`. The job verifies
+the release fingerprint in both the live HTML and HTTPS `/health`.
+The production proxy image includes its nginx configuration. Telegram uses
+a separately pinned web image and does not follow main automatically.
 
 Use a Git source on main with `compose.production.yml`, a private random
 hex `POSTGRES_PASSWORD` and `POKER_HOST` (hostname only). Do not register a
@@ -36,7 +39,6 @@ See [staging](deploy/STAGING.md) for private test environments.
 | `lib/game/contracts.ts` | State, actions and engine interface for replacing the rules implementation |
 | `lib/training/` | Solo progress, rewards and browser storage |
 | `lib/game/bots.ts` | Five bot personalities |
-| `lib/jev/` | Jev question builders, state payloads and the server-side SDK client |
 | `lib/coach/analysis.ts` | Glues the math engine, opponent reads and grading together |
 | `server/src/api/` | HTTP endpoints for coaching, owner access and connection tickets |
 | `client/` | SolidJS browser entry, routes and client lifecycle |

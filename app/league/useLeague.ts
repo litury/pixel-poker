@@ -8,7 +8,7 @@ import { portraitSlot } from "@/components/platform/portrait";
 import { useGame } from "@/store";
 import { track } from "@/lib/analytics";
 import { cue, setScene } from "@/components/arcade/audio";
-export function useLeague(token: string) {
+export function useLeague(_token: string) {
   const model = {
     get view() {
       return view();
@@ -33,12 +33,15 @@ export function useLeague(token: string) {
   const [error, warn] = createSignal("");
   const transmit = useRoomSocket({
     room: LEAGUE,
-    token,
+    token: _token,
     onOpen: () => connect(true),
-    onClose: () => connect(false),
-    onMessage(event) {
-      const data = JSON.parse(event.data);
-      if (data.type === "error") return warn(data.message);
+    onClose: () => { connect(false); useGame.getState().cancelRoomAction(); },
+    onMessage(_event) {
+      const data = JSON.parse(_event.data);
+      if (data.type === "error") {
+        useGame.getState().cancelRoomAction();
+        return warn(data.message);
+      }
       if (data.type !== "league") return;
       if (model.view && data.visibilityRevision !== model.view.visibilityRevision) selectPlayer(undefined);
       if (data.table && !model.view?.table) {
@@ -69,20 +72,20 @@ export function useLeague(token: string) {
       update(data);
     }
   });
-  const send = (message: LeagueMessage) => {
-    if (message.type === "queue") track("queue");
+  const send = (_message: LeagueMessage) => {
+    if (_message.type === "queue") track("queue");
     warn("");
-    transmit(JSON.stringify(message.type === "queue" ? {
-      ...message,
+    transmit(JSON.stringify(_message.type === "queue" ? {
+      ..._message,
       avatar: portraitSlot()
-    } : message));
+    } : _message));
   };
   const inMatch = createMemo(() => !!model.view?.table);
   watch(() => [inMatch()], () => {
     setScene(inMatch() ? "duel" : "menu");
   });
-  function sendMove(message: ClientMessage) {
-    if (message.type === "act" || message.type === "react" || message.type === "coach" || message.type === "auto") send(message);
+  function sendMove(_message: ClientMessage) {
+    if (_message.type === "deal" || _message.type === "act" || _message.type === "react" || _message.type === "coach" || _message.type === "auto") send(_message);
   }
   return {
     get change() {

@@ -4,21 +4,29 @@ COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 
 FROM deps AS build
-ARG NEXT_PUBLIC_GAME_PLATFORM=web
-ARG NEXT_PUBLIC_TELEGRAM_BOT
-ARG NEXT_PUBLIC_VK_APP_ID
-ARG NEXT_PUBLIC_YANDEX_HOSTED
-ARG NEXT_PUBLIC_YANDEX_GAME_ID
-ARG NEXT_PUBLIC_SITE_URL
+ARG VITE_GAME_PLATFORM=web
+ARG VITE_TELEGRAM_BOT
+ARG VITE_VK_APP_ID
+ARG VITE_YANDEX_HOSTED
+ARG VITE_YANDEX_GAME_ID
+ARG VITE_SITE_URL
+ARG VITE_PAIRING_ORIGIN
+ARG SOURCE_COMMIT
 COPY . .
+RUN sh scripts/revision.sh > revision.txt
+RUN printf '%s' "$SOURCE_COMMIT" > commit.txt
 RUN npm run build
 
 FROM nginx:1.28-alpine AS web
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY deploy/frontend.conf /etc/nginx/conf.d/default.conf
 
-FROM build AS runtime-deps
+FROM deps AS runtime-deps
 RUN npm prune --omit=dev --no-audit --no-fund
+
+FROM nginx:1.28-alpine AS proxy
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/traefik.conf /etc/nginx/conf.d/real-ip.conf
 
 FROM oven/bun:1.4.3-alpine AS api
 WORKDIR /app
@@ -28,5 +36,7 @@ COPY package.json tsconfig.json ./
 COPY lib ./lib
 COPY server ./server
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/revision.txt ./
+COPY --from=build /app/commit.txt ./
 USER bun
 CMD ["bun","server/src/index.ts"]

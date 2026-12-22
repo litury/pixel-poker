@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { glob, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { chromium } from "playwright-core";
 
@@ -15,7 +14,8 @@ assert.equal(cover.status, 200);
 assert.match(cover.headers.get("cache-control"), /stale-while-revalidate=604800/);
 const output = ".visual/effects";
 await mkdir(output, { recursive: true });
-const files = execFileSync("git", ["ls-files", "public/pixel", "public/voice"], { encoding: "utf8" }).trim().split("\n");
+const files = await Array.fromAsync(glob("public/{pixel,voice}/**/*.*"));
+assert.ok(files.length > 0);
 const assets = {};
 for (const path of files) {
   const data = await readFile(path);
@@ -38,6 +38,9 @@ try {
     document.addEventListener("animationstart", _event => {
       window.effects.motion.push(_event.animationName);
     });
+    document.addEventListener("animationend", _event => {
+      if (_event.target.matches(".key-flash") && _event.animationName === "kit-frames") window.effects.pressDone = true;
+    });
   });
   await page.goto(origin);
   await page.getByText("Как играть?", { exact: true }).click();
@@ -58,13 +61,20 @@ try {
   await page.locator(".daily-actions .mint").click();
   await page.locator(".daily [role=status]").waitFor();
   await page.locator(".menu-dock a").click();
+  await page.evaluate(() => {
+    window.originalRandom = Math.random;
+    Math.random = () => 0.51;
+  });
   await page.locator("a[href='/solo']").click();
+  await page.locator(".actions.choosing .red:enabled").waitFor();
+  await page.evaluate(() => { Math.random = window.originalRandom; });
   await page.locator(".coach .radio-prompt:enabled").waitFor();
   await page.locator(".table-title").click();
   await page.waitForFunction(() => window.effects.audio.some(_duration => _duration > 0.6));
   await page.locator(".actions.choosing .red:enabled").click();
   const pocket = page.locator(".mine.folded button.pocket");
   await pocket.waitFor();
+  await page.waitForFunction(() => window.effects.pressDone);
   await page.evaluate(() => {
     window.foldAnimations = document.querySelector(".mine.folded .pocket").getAnimations({ subtree: true });
     for (const animation of window.foldAnimations) animation.pause();

@@ -1,4 +1,5 @@
 import { onCleanup } from "solid-js";
+import { setConnectionError } from "./ConnectionIssue";
 import { loginProof } from "../platform/host";
 import {archivePlatform} from "@/lib/platform";
 import {telegramSharing} from "../platform/TableIdentity";
@@ -18,6 +19,7 @@ interface SocketOptions {
 }
 
 export function openRoomSocket(_options: SocketOptions) {
+  setConnectionError("");
   const { room, token } = _options;
   let socketRef: WebSocket | null = null;
    let active = true;
@@ -36,13 +38,23 @@ export function openRoomSocket(_options: SocketOptions) {
      socket.send(next);
      lastIdentity=next;
    }
-   function reconnect() {
+   function resume() {
+     window.removeEventListener("online", resume);
+     if (active) void connectAsync();
+   }
+   function reconnect(_minimum = 0) {
      if (!active) return;
      _options.onClose();
-     retry = setTimeout(connectAsync, delay);
+     if (!navigator.onLine) {
+       window.addEventListener("online", resume, { once: true });
+       return;
+     }
+     retry = setTimeout(resume, _minimum + delay * (0.75 + Math.random() * 0.5));
      delay = Math.min(delay * 2, MAX_RETRY_MS);
    }
    async function connectAsync() {
+     if (!active) return;
+     if (!navigator.onLine) return reconnect();
      controller=new AbortController();
      const requestTimeout=setTimeout(()=>controller?.abort(),CONNECT_TIMEOUT_MS);
      try {
@@ -54,9 +66,17 @@ export function openRoomSocket(_options: SocketOptions) {
          body:JSON.stringify({room,...login,...options}), signal:controller.signal,
        });
        if (!response.ok) {
-         if (response.status === 401 || response.status === 400) {
-           const message = response.status === 401 ? "Не удалось подтвердить вход. Откройте игру заново." : "Неверный код стола";
-           _options.onMessage(new MessageEvent("message",{data:JSON.stringify({type:"error",message})}));
+         if (!active) return;
+         if ([400, 401, 403].includes(response.status)) {
+           _options.onClose();
+           setConnectionError(response.status === 400 ? "Неверный код стола" :
+             response.status === 401 ? "Не удалось подтвердить вход" : "Доступ к столу ограничен");
+           return;
+         }
+         if (response.status === 429) {
+           const header = response.headers.get("retry-after") ?? "30";
+           const wait = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+           return reconnect(Number.isFinite(wait) ? Math.min(2147400000, Math.max(0, wait)) : 30000);
          }
          return reconnect();
        }
@@ -80,7 +100,15 @@ export function openRoomSocket(_options: SocketOptions) {
          _options.onOpen();
        };
        socket.onmessage = event => { if (active) _options.onMessage(event); };
-       socket.onclose = () => {clearTimeout(timeout);reconnect();};
+       socket.onclose = event => {
+         clearTimeout(timeout);
+         if(active && event.code===4001){
+           _options.onClose();
+           setConnectionError("Сессия завершена. Откройте игру заново.");
+           return;
+         }
+         reconnect();
+       };
      } catch {
        reconnect();
      } finally {
@@ -91,6 +119,8 @@ export function openRoomSocket(_options: SocketOptions) {
    window.addEventListener("pixel-table-identity",updateIdentity);
    window.addEventListener("storage",updateIdentity);
    function close() {
+     window.removeEventListener("online", resume);
+     setConnectionError("");
      window.removeEventListener("pixel-table-identity",updateIdentity);
      window.removeEventListener("storage",updateIdentity);
      active = false;

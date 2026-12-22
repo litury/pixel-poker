@@ -11,8 +11,8 @@ export function Counter(_props: {
     let frame = 0;
     const timer = window.setTimeout(() => {
       const start = performance.now();
-      function count(now: number) {
-        const remaining = Math.max(0, 1 - (now - start) / (_props.delay ? 340 : 190));
+      function count(_now: number) {
+        const remaining = Math.max(0, 1 - (_now - start) / (_props.delay ? 340 : 190));
         show(_props.amount - Math.round(_props.paid * remaining * remaining));
         if (remaining > 0) frame = requestAnimationFrame(count);
       }

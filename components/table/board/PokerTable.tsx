@@ -7,12 +7,12 @@ import { Counter } from "@/components/arcade/Counter";
 import { rivals } from "@/lib/game/crew";
 import { useGame } from "@/store";
 import type { Replay } from "@/lib/training/archive";
-import { Crown, PlayingCard } from "@/components/cards";
+import { PlayingCard } from "@/components/cards";
 import { TableSeats, Assistance, assistance } from "./TableSeats";
 import { useTableMotion } from "./useTableMotion";
 import { gamePlatform } from "@/lib/platform";
 import { Disclosure, Popup, useArcade } from "@/components/arcade";
-import { cue, foley, playVoice, stopVoice, setTension, accent } from "@/components/arcade/audio";
+import { cue, foley, playVoiceAsync, stopVoice, setTension, accent } from "@/components/arcade/audio";
 import { clip } from "@/components/arcade/audio/coach";
 import { impact } from "@/components/platform/host";
 import { SERIES_LENGTH, readProfile, trainingTip } from "@/lib/training";
@@ -59,10 +59,10 @@ export function Results(_props: {
   return <>{contentView()}</>;
 }
 const reducedMotion = "(prefers-reduced-motion: reduce)";
-function listenMotion(change: () => void) {
+function listenMotion(_change: () => void) {
   const media = matchMedia(reducedMotion);
-  media.addEventListener("change", change);
-  return () => media.removeEventListener("change", change);
+  media.addEventListener("change", _change);
+  return () => media.removeEventListener("change", _change);
 }
 export function PokerTable(_props: {
   automatic?: boolean;
@@ -263,7 +263,7 @@ export function PokerTable(_props: {
     const last = decisions().at(-1);
     const topic = focus && decisions().some(entry => entry.street === street) && (street === "preflop" || street === "flop" || street === "turn" || street === "river") ? street : model.net < 0 && !model.hero?.folded && last?.grade === "Best" ? "good" : null;
     if (!topic) return;
-    const timer = setTimeout(() => void playVoice(clip(topic)), 1150);
+    const timer = setTimeout(() => void playVoiceAsync(clip(topic)), 1150);
     return () => {
       clearTimeout(timer);
       stopVoice();
@@ -271,11 +271,11 @@ export function PokerTable(_props: {
   });
   const highlighted = () => model.game && model.stage === "showdown" && model.mainWinner && model.mainWinner.hole.every(card => card >= 0) ? bestFive([...model.mainWinner.hole, ...model.game.board]) : [];
   const opponent = () => model.game?.players.find(player => player.id === model.detail);
-  function control(id: string, human: boolean) {
-    if (!human) return "bot";
-    const seat = model.room?.seats.find(entry => entry?.seatId === id);
-    if (seat?.auto || !model.room && id === heroId() && (_props.automatic ?? false)) return "auto";
-    if (seat?.coached || !model.room && id === heroId() && teaching()) return "coach";
+  function control(_id: string, _human: boolean) {
+    if (!_human) return "bot";
+    const seat = model.room?.seats.find(entry => entry?.seatId === _id);
+    if (seat?.auto || !model.room && _id === heroId() && (_props.automatic ?? false)) return "auto";
+    if (seat?.coached || !model.room && _id === heroId() && teaching()) return "coach";
     return null;
   }
   const detailMode = () => opponent() && control(opponent()!.id, opponent()!.isHuman);
@@ -287,17 +287,17 @@ export function PokerTable(_props: {
     stageRef.current = _element;
   }} data-level={level() || undefined} class={"stage" + (highlighted().length ? " revealed" : "") + (!model.over && raised() && added() >= 20 ? " big-raise" : "") + (tension() ? " tension" : "")} aria-label="Стол">
     <div class="rail"><div class="cloth" /></div>
-    {!model.over && raised() && <Show keyed when={String(model.actionKey)}>{_key => <div aria-hidden class="felt-wave" />}</Show>}
+    {!model.over && raised() && added() < 20 && model.action !== "allin" && <Show keyed when={String(model.actionKey)}>{_key => <div aria-hidden class="felt-wave" />}</Show>}
     <div class="community">
       {model.game ? <>
         {model.over && model.hero ? <Show keyed when={String("result" + model.hand)}>{_key => <div role="status" aria-label={model.outcome + ", изменение вашего стека " + model.net} class={"bank outcome " + (model.victory ? "won" : model.shared ? "split" : model.hero?.folded || model.net === 0 ? "neutral" : "lost") + (rare() || model.tier === 3 ? " premium" : model.tier === 2 ? " major" : "")}>
-          {(model.victory || model.hero?.folded) && <Crown />}<span class="result-label">{model.outcome}</span>
+          {model.victory && <i class="prize-crown" aria-hidden />}<span class="result-label">{model.outcome}</span>
+          {animate() && highlighted().length > 0 && <i class="pixel-fx fx-combo" aria-hidden />}
           {!model.hero?.folded && model.net !== 0 && <><b aria-hidden style={{
                 "min-width": String(Math.abs(model.net)).length + 1 + "ch"
               }}>{model.net > 0 ? "+" : "−"}<Show keyed when={String(String(animate()))}>{_key => <Counter amount={Math.abs(model.net)} paid={animate() && model.net > 0 ? model.net : 0} delay={220} />}</Show></b><span class="chip" /></>}
         </div>}</Show> : <div class="bank"><ChipStack amount={pot(model.game!)} />{textState.t("Банк")} <b><Show keyed when={String(model.hand + ":" + pot(model.game!) + ":" + animate())}>{_key => <Counter amount={pot(model.game!)} paid={animate() ? added() : 0} delay={0} />}</Show></b>
-          <span class="in-pot"><span>{textState.en ? "In" : "В игре"}</span> {model.game.players.filter(player => !player.folded && !player.sittingOut).length}</span>
-          {animate() && added() > 0 && model.action !== "sb" && model.action !== "bb" && <Show keyed when={String(model.actionKey)}>{_key => <i class="pixel-fx fx-impact" aria-hidden />}</Show>}
+          {!model.over && <span class="in-pot"><span>{textState.en ? "In" : "В игре"}</span> {model.game.players.filter(player => !player.folded && !player.sittingOut).length}</span>}
         </div>}
         <div class="board">{Array.from({
             length: 5
@@ -307,7 +307,7 @@ export function PokerTable(_props: {
           })}</div>
         {!model.room && model.skipped && model.skipped.hand === model.hand && !model.over && model.stage === "preflop" && <Show keyed when={String(model.hand)}>{_key => <SkipNote summary={model.skipped!.summary} />}</Show>}
         <Show keyed when={String(model.hand + ":" + model.stage + ":" + model.over)}>{_key => <div class="street">{model.over ? textState.t(winningHand()) : <>{model.stage && textState.t(streets[model.stage])}{combination().name && !model.hero?.folded ? <> · <strong>{textState.t(combination().name)}</strong></> : teaching() && !model.hero?.folded && model.stage === "preflop" && hole().length === 2 && <> · {pocketName(hole(), textState.t)}</>}</>}</div>}</Show>
-      </> : <div class="text-center">{model.room ? "Стол " + model.room.code : "Подключение…"}<br /><small>{model.room?.mySeatId ? "Вы за столом" : model.room ? "Введите имя" : ""}</small></div>}
+      </> : model.room?.quick ? <div class="board">{Array.from({ length: 5 }, () => <span class="card-slot" />)}</div> : <div class="text-center">{model.room ? "Стол " + model.room.code : "Подключение…"}<br /><small>{model.room?.mySeatId ? "Вы за столом" : model.room ? "Введите имя" : ""}</small></div>}
     </div>
     <TableSeats animate={animate()} highlighted={highlighted()} net={model.net} inspect={inspect} control={control} />
     {animate() && model.over && model.victory && <Show keyed when={String("prize" + model.hand)}>{_key => <i class={"pixel-fx " + (rare() || model.tier === 3 ? "fx-royal" : model.tier === 2 ? "fx-payout major-payout" : "fx-payout")} aria-hidden />}</Show>}

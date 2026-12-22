@@ -2,8 +2,9 @@ import { For, createSignal, Show } from "solid-js";
 import { watch } from "@/client/reactivity";
 import { MenuDock, HistoryButton, MenuLoading } from "@/components/menu";
 import { LinkDevice } from "./LinkDevice";
+import { Feedback } from "@/components/progress/Feedback";
+import { ShareCard } from "@/components/sharing";
 import { gamePlatform } from "@/lib/platform";
-import { Plus } from "./Plus";
 import { TableIdentity } from "@/components/platform/TableIdentity";
 import { MyAvatar } from "@/components/platform/MyAvatar";
 import { selectPortrait, usePortrait, usePortraitSlot } from "@/components/platform/portrait";
@@ -55,13 +56,13 @@ export default function ProfilePage() {
   const arcadeState = useArcade();
   const textState = useText();
   const [ready, setReady] = createSignal(false);
-  const [profile, setProfile] = createSignal((() => newProfile())());
+  const [profile, setProfile] = createSignal(newProfile());
   const [light, setLight] = createSignal(0);
   const [best, record] = createSignal<number | null>(null);
   const [name, rename] = createSignal("");
   const summary = usePlayerSummary();
   const [visibility, setVisibility] = createSignal<"idle" | "saving" | "error">("idle");
-  async function togglePrivacy() {
+  async function togglePrivacyAsync() {
     setVisibility("saving");
     try {
       await requestProgress({
@@ -105,16 +106,16 @@ export default function ProfilePage() {
       window.removeEventListener("pixel-training-updated", refresh);
     };
   });
-  function choose(avatar: number) {
+  function choose(_avatar: number) {
     const next = {
       ...readProfile(),
-      avatar
+      avatar: _avatar
     };
-    if (next.xp < avatarCosts[avatar] && avatar !== slot()) return;
+    if (next.xp < avatarCosts[_avatar] && _avatar !== slot()) return;
     cue("avatar");
     setProfile(next);
     saveProfile(next);
-    selectPortrait(model.portrait?.account, true, avatar);
+    selectPortrait(model.portrait?.account, true, _avatar);
     showPortraits(false);
   }
   const contentView = () => {
@@ -144,10 +145,10 @@ export default function ProfilePage() {
       {focus() && <p>Совет тренера: {focus()?.text}</p>}
       <div class="paired-actions"><a href="/solo" class="key gold">С ботами</a><HistoryButton /></div>
       <div class="profile-list">
-      {gamePlatform() !== "yandex" && <Plus />}
       <TableIdentity />
       <Show keyed when={String(model.summary?.name)}>{_key => <PlayStats />}</Show>
       {gamePlatform() !== "yandex" && <LinkDevice />}
+      {gamePlatform() !== "yandex" && <Feedback />}
       <Disclosure label="Тренировки" icon="chart">
       <div class="training-score">
         {model.profile.hands ? <><small>Итог тренировок · фишки</small>
@@ -155,8 +156,9 @@ export default function ProfilePage() {
         <span>Раздач: {model.profile.hands} · Побед: {model.profile.wins}</span></> : <><b>Первая тренировка</b><small>Сыграйте раздачу с подсказками тренера</small></>}
       </div>
         <p>{model.best == null ? "Завершите серию из 10 раздач, чтобы увидеть рекорд." : <>Рекорд серии: <b>{model.best > 0 ? "+" : ""}{model.best} фишек</b></>}</p>
+        {model.best != null && model.best > 0 && <ShareCard title={textState.en?"Practice record":"Рекорд тренировки"} detail={"+"+model.best+(textState.en?" chips in 10 hands":" фишек за 10 раздач")} path="/solo" />}
         <p>Итог учитывает выигранные и проигранные фишки без пополнений.</p>
-        <p>Тренировки не влияют на рейтинг. Статистику можно перенести в разделе «Связать устройства».</p>
+        <p>{textState.en ? "Practice does not affect Elo. Sync progress in My account." : "Тренировки не влияют на Elo. Сверить прогресс можно в разделе «Мой аккаунт»."}</p>
         {focus() && <p>Возможных ошибок на выбранном этапе: {focus()?.missed} из {focus()?.total}.</p>}
       </Disclosure>
       <Disclosure label="Задания дня" icon="sun" count={goals() + "/2"}>
@@ -190,7 +192,7 @@ export default function ProfilePage() {
       </Disclosure>
       <Disclosure label={textState.t("Приватность")} icon="lock">
         <p>{textState.en ? "Daily counters exclude names, cards and IDs. Online stats are saved to your account without cards." : "В общих счётчиках нет имён, карт и ID. Статистика онлайн-игр хранится в аккаунте без карт."}</p>
-        {model.summary?.premium && gamePlatform() !== "yandex" && <button class="setting" disabled={visibility() === "saving"} aria-pressed={!!model.summary?.privateProfile} onClick={togglePrivacy}>
+        {(model.summary?.premium || model.summary?.privateProfile) && gamePlatform() !== "yandex" && <button class="setting" disabled={visibility() === "saving"} aria-pressed={!!model.summary?.privateProfile} onClick={togglePrivacyAsync}>
           <span>{textState.en ? "Hide from rankings" : "Скрыть из рейтингов"}</span><span class="lever" aria-hidden />
         </button>}
         {visibility() === "error" && <p role="alert">{textState.en ? "Could not save setting" : "Не удалось сохранить настройку"}</p>}

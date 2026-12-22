@@ -2,7 +2,7 @@ import { createSignal, createMemo, lazy, Show, type JSX } from "solid-js";
 import { watch } from "@/client/reactivity";
 import { useRouter } from "@/client/navigation";
 import { useGame } from "@/store";
-import { ActionBar, Countdown, MoveFeed, MoveLog, type FeedPanel, Coach } from "./controls";
+import { ActionBar, Countdown, MoveFeed, Coach, TableStatus, actionTitle } from "./controls";
 import { PokerTable } from "./board";
 import { Controls, Popup, Icon, LivePanel } from "@/components/arcade";
 import { ConnectionIssue } from "@/components/roomSocket";
@@ -15,6 +15,8 @@ const Analysis = lazy(() => import("./review"));
 export function TableScreen(_props: {
   management?: JSX.Element;
   connected?: boolean;
+  quickLimit?: string;
+  resume?: () => void;
   leave?: (_afterHand: boolean) => void;
   league?: {
     exit: () => void;
@@ -56,7 +58,6 @@ export function TableScreen(_props: {
     }
   };
   const router = useRouter();
-  const [feed, setFeed] = createSignal<FeedPanel>(null);
   const [exit, setExit] = createSignal<"now" | "later" | null>(null);
   const tableOptionsState = useTableOptions();
   const textState = useText();
@@ -68,12 +69,18 @@ export function TableScreen(_props: {
     practice = createMemo(() => useGame(state => state.practice)),
     reward = createMemo(() => useGame(state => state.reward));
   const done = () => practice().hands === SERIES_LENGTH;
+  const review = createMemo(() => {
+    if (!done() || kind() !== "solo" || !model.game?.handOver) return;
+    const hands = useGame(state => state.history).slice(-SERIES_LENGTH);
+    for (const hand of hands.reverse()) {
+      const move = hand.decisions.find(entry => !entry.automatic && entry.grade === "Mistake");
+      if (move) return {hand:hand.hand,move};
+    }
+  });
   const fresh = () => done() && !model.game?.handOver;
   const progress = () => fresh() ? 0 : practice().hands;
   const profit = () => fresh() ? 0 : practice().net;
   const [panel, show] = createSignal<"history" | "room" | "new" | "quit" | null>(null);
-  const people = () => model.room?.quick ? model.room.seats.filter(seat => seat && !seat.isBot).length : 0;
-  const bots = () => model.room?.quick ? model.room.seats.filter(seat => seat?.isBot).length : 0;
   const session = () => model.room?.session;
   const autoPlayState = useAutoPlay(() => _props.connected ?? true, () => !!panel());
   watch(() => [kind(), panel()], () => {
@@ -100,13 +107,21 @@ export function TableScreen(_props: {
   watch(() => [exit(), model.room, model.seat, _props.connected ?? true, router], () => {
     if (exit() && model.room && (_props.connected ?? true) && (!model.room.mySeatId || exit() === "now" && model.seat?.leaving)) router.replace("/");
   });
-  function depart(when: "now" | "later") {
+  function depart(_when: "now" | "later") {
     if (!(_props.connected ?? true) || !_props.leave) return;
-    setExit(when);
+    setExit(_when);
     show(null);
-    _props.leave(when === "later");
+    _props.leave(_when === "later");
   }
   const controls = () => model.active && (kind() === "solo" || !!model.room?.mySeatId);
+  const quick = () => !!(_props.quickLimit || model.room?.quick);
+  const waiting = () => quick() && (!model.active || !model.hero || model.seat?.away);
+  const waitingText = () => {
+    if (!_props.connected) return textState.en ? "Connecting…" : "Подключаемся…";
+    if (model.seat?.away) return textState.en ? "On break" : "Вы на паузе";
+    if (model.room?.waitingForSeat) return textState.en ? "You join next hand" : "Вступите со следующей раздачи";
+    return model.seat ? (textState.en ? "Waiting for cards" : "Ждём раздачу") : (textState.en ? "Finding a seat" : "Ищем место");
+  };
   const turn = () => model.game && !model.game.handOver && model.game.players[model.game.toAct]?.id === heroId();
   const deadline = () => model.room?.turnDeadline ?? model.room?.nextHandAt;
   const clock = () => model.active && model.room && controls() ? <span class="panel-clock">{textState.t(turn() ? "Ваш ход" : model.game?.handOver ? "Далее" : "Соперник")} {model.deadline && <Countdown deadline={model.deadline} />}</span> : null;
@@ -127,8 +142,18 @@ export function TableScreen(_props: {
       subtitle = label + " · " + model.game?.handNumber + "/" + _props.league.rounds;
     } else if (kind() === "solo") {
       subtitle = autoPlayState.enabled ? textState.en ? "Auto · no XP" : "Авто · без XP" : textState.t("Серия") + " " + model.progress + "/" + SERIES_LENGTH + " · " + signed(model.profit);
-    } else if (model.room?.quick) {
-      subtitle = model.room.wallet?.bonus ? (textState.en ? "Bonus +" : "Начислено +") + model.room.wallet.bonus : model.game?.bb === 5 ? textState.en ? "Table 2/5" : "Стол 2/5" : (textState.en ? "Players " : "Люди ") + people() + (textState.en ? " · Bots " : " · Боты ") + bots();
+    } else if (quick()) {
+      const limit = model.game ? model.game.sb + "/" + model.game.bb : _props.quickLimit;
+      if (model.room?.wallet?.bonus) return (textState.en ? "Bonus +" : "Начислено +") + model.room.wallet.bonus;
+      const seats = model.room?.seats.filter(seat => !!seat);
+      if (!seats?.length) return (textState.en ? "Quick table " : "Быстрый стол ") + limit;
+      const bots = seats.filter(seat => seat.isBot).length;
+      const people = seats.length - bots;
+      return <span class="table-counts">
+        {limit}
+        <span title={textState.en ? "Players" : "Люди"}><i class="people-strip" aria-hidden />{people}</span>
+        <span title={textState.en ? "Bots" : "Боты"}><i class="bot-strip" aria-hidden />{bots}</span>
+      </span>;
     }
     return subtitle;
   };
@@ -152,30 +177,35 @@ export function TableScreen(_props: {
       <i class="night-stars" /><i class="meteor" /><i class="firefly" /><i class="firefly" />
     </div>
     <header class="toolbar">
-      {!model.game && navigation()}
+      {!model.game && !quick() && navigation()}
       <div class="table-title">{heading()}<small class={model.room?.quick ? "quick-count" : undefined}>{subheading()}</small>
         {kind() === "solo" && <span class="series-track"><span style={{
                 "width": model.progress * 100 / SERIES_LENGTH + "%"
               }} /></span>}
       </div>
-      {_props.management && model.active && <button class="square" onClick={() => show("room")}>{textState.t("Стол")}</button>}
+      {_props.management && (model.active || quick()) && <button class="square" disabled={!model.room} onClick={() => show("room")}>{textState.t("Стол")}</button>}
       {kind() === "solo" && <button class="square restart" aria-label={textState.t("Новый стол")} onClick={() => show("new")}>↻</button>}
       <button class="square" aria-label={textState.t("История")} onClick={() => show("history")}><Icon name="history" /></button>
       <Controls><TableSettings toggle={tableOptionsState.toggle} /></Controls>
     </header>
     {!(_props.connected ?? true) && <ConnectionIssue playing={!!model.active} />}
     <PokerTable automatic={autoPlayState.enabled} />
-    {model.game && <Show keyed when={String(model.game.handNumber)}>{_key => <MoveFeed navigation={navigation()} panel={feed()} select={setFeed} leaving={!!model.seat?.leaving} />}</Show>}
-    <div class={"console" + (model.active && controls() && model.hero ? " coached" : "")}>
-      {model.game && feed() === "log" && <Show keyed when={String("log-" + model.game.handNumber)}>{_key => <MoveLog close={() => setFeed(null)} />}</Show>}
-      {model.room?.seats.some(seat => seat?.seatId === heroId() && seat.away) && model.active ? <button class="key mint" onClick={() => show("room")}>Вернуться к игре</button> : !autoPlayState.enabled && kind() === "solo" && done() && model.game?.handOver ? <button class="series-end finish-series" onClick={() => show("history")}>
-          <strong>Итог {model.profit > 0 ? "+" : ""}{model.profit} · +{practice().xp} XP</strong>
-          {!!practice().decisions && <span>Хороших ходов: {practice().accurate}/{practice().decisions}</span>}
-          <small>Рекорд {practice().best} · Разбор ›</small>
-        </button> : !autoPlayState.enabled && kind() === "solo" && model.game?.handOver && model.reward ? <a class="series-end" href="/profile">★ {model.reward} ›</a> : controls() && model.hero && <Show keyed when={String(model.game?.handNumber)}>{_key => <Coach auto={autoPlayState.enabled} setAuto={autoPlayState.setAuto} />}</Show>}
-      {model.active && (_props.connected ?? true) && !model.room?.waitingForSeat && <ActionBar auto={autoPlayState.enabled} takeOver={() => autoPlayState.setAuto(false)} />}
-      {!model.active && _props.management}
-      {model.active && !model.room?.mySeatId && _props.management && (model.room?.quick ? <div class="quick-wait" role="status">{model.room.waitingForSeat ? textState.en ? "You join next hand" : "Сыграете со следующей раздачи" : textState.en ? "Watching" : "Наблюдение"}<a href="/">{textState.en ? "Lobby" : "В лобби"}</a></div> : <button class="key mint" onClick={() => show("room")}>Занять место</button>)}
+    {model.game ? <Show keyed when={String(model.game.handNumber)}>{_key => <MoveFeed navigation={navigation()} leaving={!!model.seat?.leaving} />}</Show> :
+      quick() && <div class="move-feed"><span class="recent">{textState.t("Ходы раздачи")}</span>{navigation()}</div>}
+    <div class={"console" + (quick() || controls() && model.hero ? " coached" : "")}>
+      {!quick() && model.seat?.away && model.active ? <button class="key mint" onClick={_props.resume}>Вернуться к игре</button> : !autoPlayState.enabled && kind() === "solo" && done() && model.game?.handOver ? <button class="series-end finish-series" onClick={() => show("history")}>
+          <strong>{textState.en?"Total":"Итог"} {signed(model.profit)} · +{practice().xp} XP</strong>
+          <Show when={review()} fallback={!!practice().decisions && <span>{textState.en?"Good plays":"Хороших ходов"}: {practice().accurate}/{practice().decisions}</span>}>
+            {entry=><span>№{entry().hand} · {textState.en ? "Coach: "+entry().move.coachLabel : "Совет: "+actionTitle(entry().move.coachLabel)}</span>}
+          </Show>
+          <small>{textState.en?"Best":"Рекорд"} {practice().best} · {textState.en?"Review":"Разбор"} ›</small>
+        </button> : !autoPlayState.enabled && kind() === "solo" && model.game?.handOver && model.reward ? <a class="series-end" href="/profile">★ {model.reward} ›</a> : (quick() || controls() && model.hero) && <Coach status={waiting() ? waitingText() : undefined} auto={autoPlayState.enabled} setAuto={autoPlayState.setAuto} />}
+      {waiting() ? <div class="actions">
+        {model.seat?.away ? <button class="key mint" disabled={!_props.connected} onClick={_props.resume}>{textState.en ? "Return to play" : "Вернуться к игре"}</button> :
+          <TableStatus deal deadline={model.room?.nextHandAt} />}
+      </div> : model.active && (_props.connected ?? true) && !model.room?.waitingForSeat && <ActionBar auto={autoPlayState.enabled} takeOver={() => autoPlayState.setAuto(false)} />}
+      {!quick() && !model.active && _props.management}
+      {!quick() && model.active && !model.room?.mySeatId && _props.management && <button class="key mint" onClick={() => show("room")}>Занять место</button>}
     </div>
     {panel() === "quit" && !(_props.connected ?? true) ? <Popup title={textState.en ? "Connection lost" : "Нет связи"} close={() => show(null)}>
       <div class="exit-sheet">

@@ -33,28 +33,28 @@ function source(): Portrait | undefined {
     name: user.name
   };
 }
-function key(account: string) {
-  return "pixel-portrait:" + account;
+function key(_account: string) {
+  return "pixel-portrait:" + _account;
 }
-function stored(name: string) {
-  if (memory.has(name)) return memory.get(name);
+function stored(_name: string) {
+  if (memory.has(_name)) return memory.get(_name);
   try {
-    return localStorage.getItem(name);
+    return localStorage.getItem(_name);
   } catch {
     return null;
   }
 }
-function store(name: string, value: string) {
+function store(_name: string, _value: string) {
   try {
-    localStorage.setItem(name, value);
-    memory.delete(name);
+    localStorage.setItem(_name, _value);
+    memory.delete(_name);
   } catch {
-    memory.set(name, value);
+    memory.set(_name, _value);
   }
 }
-function choice(account: string): Choice {
-  const value = stored(key(account));
-  if (/^(telegram|vk):/.test(account) && !resolved.has(account)) {
+function choice(_account: string): Choice {
+  const value = stored(key(_account));
+  if (/^(telegram|vk):/.test(_account) && !resolved.has(_account)) {
     return {
       manual: true,
       slot: value && /^[mp][0-5]$/.test(value) ? Number(value[1]) : 0
@@ -65,12 +65,12 @@ function choice(account: string): Choice {
     slot: Number(value[1])
   };
   return {
-    manual: value === "manual" || account === "web",
-    slot: account === "web" || value === "manual" ? readProfile().avatar : 0
+    manual: value === "manual" || _account === "web",
+    slot: _account === "web" || value === "manual" ? readProfile().avatar : 0
   };
 }
-export function manualPortrait(account: string) {
-  return choice(account).manual;
+export function manualPortrait(_account: string) {
+  return choice(_account).manual;
 }
 function activeAccount() {
   return source()?.account ?? gamePlatform();
@@ -78,24 +78,24 @@ function activeAccount() {
 export function portraitSlot() {
   return choice(activeAccount()).slot;
 }
-function apply(account: string, value: Choice) {
-  resolved.add(account);
-  store(key(account), (value.manual ? "m" : "p") + value.slot);
+function apply(_account: string, _value: Choice) {
+  resolved.add(_account);
+  store(key(_account), (_value.manual ? "m" : "p") + _value.slot);
   window.dispatchEvent(new Event(changed));
 }
-export function selectPortrait(account: string | undefined, manual: boolean, slot?: number) {
-  const owner = account ?? activeAccount();
+export function selectPortrait(_account: string | undefined, _manual: boolean, _slot?: number) {
+  const owner = _account ?? activeAccount();
   const value = {
-    slot: slot ?? choice(owner).slot,
-    manual
+    slot: _slot ?? choice(owner).slot,
+    manual: _manual
   };
   revision++;
   apply(owner, value);
   if (gamePlatform() === "yandex" || activeAccount() !== owner || owner === "telegram" || owner === "vk") return;
   store(key(owner) + ":pending", "1");
-  void syncPortrait();
+  void syncPortraitAsync();
 }
-export async function syncPortrait() {
+export async function syncPortraitAsync() {
   const owner = activeAccount();
   if (gamePlatform() === "yandex" || owner === "telegram" || owner === "vk") return;
   const pending = key(owner) + ":pending";
@@ -122,12 +122,12 @@ export async function syncPortrait() {
   }).catch(() => {});
   await writes;
 }
-function subscribe(refresh: () => void) {
-  window.addEventListener(changed, refresh);
-  window.addEventListener("storage", refresh);
+function subscribe(_refresh: () => void) {
+  window.addEventListener(changed, _refresh);
+  window.addEventListener("storage", _refresh);
   return () => {
-    window.removeEventListener(changed, refresh);
-    window.removeEventListener("storage", refresh);
+    window.removeEventListener(changed, _refresh);
+    window.removeEventListener("storage", _refresh);
   };
 }
 function snapshot() {

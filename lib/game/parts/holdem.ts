@@ -2,44 +2,44 @@ import type { GameState, LegalActions, NewHandOptions, Player, PlayerAction, Pot
 import { fullDeck, shuffle } from "../../poker/cards";
 import { evaluate, winners as bestOf } from "../../poker/evaluator";
 
-export function payout(result: PotResult, id: string) {
-  const order = result.winners.indexOf(id);
+export function payout(_result: PotResult, _id: string) {
+  const order = _result.winners.indexOf(_id);
   if (order < 0) return 0;
-  const count = result.winners.length;
-  return Math.floor(result.amount / count) + Number(order < result.amount % count);
+  const count = _result.winners.length;
+  return Math.floor(_result.amount / count) + Number(order < _result.amount % count);
 }
 
-const clone = (s: GameState): GameState => ({
-  ...s,
-  players: s.players.map((p) => ({ ...p, hole: [...p.hole] })),
-  board: [...s.board],
-  deck: [...s.deck],
-  history: [...s.history],
-  results: s.results ? [...s.results] : null,
+const clone = (_s: GameState): GameState => ({
+  ..._s,
+  players: _s.players.map((p) => ({ ...p, hole: [...p.hole] })),
+  board: [..._s.board],
+  deck: [..._s.deck],
+  history: [..._s.history],
+  results: _s.results ? [..._s.results] : null,
 });
 
-export const pot = (s: GameState) => s.players.reduce((t, p) => t + p.totalCommitted, 0);
+export const pot = (_s: GameState) => _s.players.reduce((t, p) => t + p.totalCommitted, 0);
 
-const inHand = (p: Player) => !p.sittingOut && !p.folded;
-const canAct = (p: Player) => inHand(p) && !p.allIn;
+const inHand = (_p: Player) => !_p.sittingOut && !_p.folded;
+const canAct = (_p: Player) => inHand(_p) && !_p.allIn;
 
-function nextSeat(s: GameState, from: number, pred: (p: Player) => boolean): number {
-  const n = s.players.length;
+function nextSeat(_s: GameState, _from: number, _pred: (p: Player) => boolean): number {
+  const n = _s.players.length;
   for (let i = 1; i <= n; i++) {
-    const idx = (from + i) % n;
-    if (pred(s.players[idx])) return idx;
+    const idx = (_from + i) % n;
+    if (_pred(_s.players[idx])) return idx;
   }
   return -1;
 }
 
 export function newHand(
-  seats: Pick<Player, "id" | "name" | "stack" | "isHuman">[],
-  button: number,
-  opts: NewHandOptions = {}
+  _seats: Pick<Player, "id" | "name" | "stack" | "isHuman">[],
+  _button: number,
+  _opts: NewHandOptions = {}
 ): GameState {
-  const sb = opts.sb ?? 1;
-  const bb = opts.bb ?? 2;
-  const players: Player[] = seats.map((p) => ({
+  const sb = _opts.sb ?? 1;
+  const bb = _opts.bb ?? 2;
+  const players: Player[] = _seats.map((p) => ({
     ...p,
     hole: [],
     folded: false,
@@ -51,24 +51,24 @@ export function newHand(
   }));
   let s: GameState = {
     players,
-    button,
+    button: _button,
     sb,
     bb,
     street: "preflop",
     board: [],
-    deck: opts.deck ? [...opts.deck] : shuffle(fullDeck()),
+    deck: _opts.deck ? [..._opts.deck] : shuffle(fullDeck()),
     toAct: -1,
     currentBet: 0,
     minRaise: bb,
     history: [],
     handOver: false,
     results: null,
-    handNumber: opts.handNumber ?? 1,
+    handNumber: _opts.handNumber ?? 1,
   };
 
   const active = players.filter((p) => !p.sittingOut);
   if (active.length < 2) throw new Error("Need at least 2 players with chips");
-  if (players[button].sittingOut) s.button = nextSeat(s, button, (p) => !p.sittingOut);
+  if (players[_button].sittingOut) s.button = nextSeat(s, _button, (p) => !p.sittingOut);
 
   for (let round = 0; round < 2; round++) {
     let idx = s.button;
@@ -90,47 +90,47 @@ export function newHand(
   return settleIfDone(s);
 }
 
-function postBlind(s: GameState, seat: number, amount: number, type: "sb" | "bb"): GameState {
-  const p = s.players[seat];
-  const paid = Math.min(amount, p.stack);
+function postBlind(_s: GameState, _seat: number, _amount: number, _type: "sb" | "bb"): GameState {
+  const p = _s.players[_seat];
+  const paid = Math.min(_amount, p.stack);
   p.stack -= paid;
   p.committed += paid;
   p.totalCommitted += paid;
   if (p.stack === 0) p.allIn = true;
-  s.history.push({ street: "preflop", playerId: p.id, type, to: p.committed, added: paid, potAfter: pot(s) });
-  return s;
+  _s.history.push({ street: "preflop", playerId: p.id, type: _type, to: p.committed, added: paid, potAfter: pot(_s) });
+  return _s;
 }
 
-export function legalActions(s: GameState): LegalActions {
-  const p = s.players[s.toAct];
-  const callAmount = Math.min(s.currentBet - p.committed, p.stack);
+export function legalActions(_s: GameState): LegalActions {
+  const p = _s.players[_s.toAct];
+  const callAmount = Math.min(_s.currentBet - p.committed, p.stack);
   const maxRaiseTo = p.committed + p.stack;
-  const minRaiseTo = Math.min(s.currentBet + s.minRaise, maxRaiseTo);
+  const minRaiseTo = Math.min(_s.currentBet + _s.minRaise, maxRaiseTo);
 
-  const othersCanAct = s.players.some((o, i) => i !== s.toAct && canAct(o));
+  const othersCanAct = _s.players.some((o, i) => i !== _s.toAct && canAct(o));
   return {
     canFold: callAmount > 0,
     canCheck: callAmount === 0,
     canCall: callAmount > 0,
     callAmount,
-    canRaise: maxRaiseTo > s.currentBet && othersCanAct,
+    canRaise: maxRaiseTo > _s.currentBet && othersCanAct,
     minRaiseTo,
     maxRaiseTo,
-    isBet: s.currentBet === 0,
+    isBet: _s.currentBet === 0,
   };
 }
 
-export function applyAction(state: GameState, action: PlayerAction): GameState {
-  if (state.handOver) throw new Error("Hand is over");
-  const s = clone(state);
+export function applyAction(_state: GameState, _action: PlayerAction): GameState {
+  if (_state.handOver) throw new Error("Hand is over");
+  const s = clone(_state);
   const p = s.players[s.toAct];
   const legal = legalActions(s);
-  let type = action.type;
+  let type = _action.type;
 
-  const commitTo = (to: number) => {
-    const added = to - p.committed;
+  const commitTo = (_to: number) => {
+    const added = _to - p.committed;
     p.stack -= added;
-    p.committed = to;
+    p.committed = _to;
     p.totalCommitted += added;
     if (p.stack === 0) p.allIn = true;
     return added;
@@ -153,7 +153,7 @@ export function applyAction(state: GameState, action: PlayerAction): GameState {
     case "bet":
     case "raise":
     case "allin": {
-      const to = type === "allin" ? legal.maxRaiseTo : Math.round(action.amount ?? 0);
+      const to = type === "allin" ? legal.maxRaiseTo : Math.round(_action.amount ?? 0);
       if (to <= s.currentBet) {
 
         if (type === "allin" && legal.canCall) {
@@ -183,55 +183,55 @@ export function applyAction(state: GameState, action: PlayerAction): GameState {
   return settleIfDone(s);
 }
 
-function settleIfDone(s: GameState): GameState {
-  const remaining = s.players.filter(inHand);
-  if (remaining.length === 1) return finishHand(s);
+function settleIfDone(_s: GameState): GameState {
+  const remaining = _s.players.filter(inHand);
+  if (remaining.length === 1) return finishHand(_s);
 
-  const roundOpen = s.players.some((p) => canAct(p) && p.needsToAct);
-  if (roundOpen && s.toAct >= 0) return s;
+  const roundOpen = _s.players.some((p) => canAct(p) && p.needsToAct);
+  if (roundOpen && _s.toAct >= 0) return _s;
 
-  const actors = s.players.filter(canAct);
+  const actors = _s.players.filter(canAct);
   const runOut = actors.length <= 1;
   while (true) {
-    if (s.street === "river") return finishHand(s);
-    dealNextStreet(s);
+    if (_s.street === "river") return finishHand(_s);
+    dealNextStreet(_s);
     if (!runOut) {
-      for (const p of s.players) p.needsToAct = canAct(p);
-      s.toAct = nextSeat(s, s.button, canAct);
-      return s;
+      for (const p of _s.players) p.needsToAct = canAct(p);
+      _s.toAct = nextSeat(_s, _s.button, canAct);
+      return _s;
     }
   }
 }
 
-function dealNextStreet(s: GameState) {
-  for (const p of s.players) p.committed = 0;
-  s.currentBet = 0;
-  s.minRaise = s.bb;
-  s.deck.shift();
-  if (s.street === "preflop") {
-    s.board.push(s.deck.shift()!, s.deck.shift()!, s.deck.shift()!);
-    s.street = "flop";
-  } else if (s.street === "flop") {
-    s.board.push(s.deck.shift()!);
-    s.street = "turn";
-  } else if (s.street === "turn") {
-    s.board.push(s.deck.shift()!);
-    s.street = "river";
+function dealNextStreet(_s: GameState) {
+  for (const p of _s.players) p.committed = 0;
+  _s.currentBet = 0;
+  _s.minRaise = _s.bb;
+  _s.deck.shift();
+  if (_s.street === "preflop") {
+    _s.board.push(_s.deck.shift()!, _s.deck.shift()!, _s.deck.shift()!);
+    _s.street = "flop";
+  } else if (_s.street === "flop") {
+    _s.board.push(_s.deck.shift()!);
+    _s.street = "turn";
+  } else if (_s.street === "turn") {
+    _s.board.push(_s.deck.shift()!);
+    _s.street = "river";
   }
 }
 
-export function buildPots(players: Player[]): { amount: number; eligible: string[] }[] {
-  const levels = [...new Set(players.filter((p) => p.totalCommitted > 0).map((p) => p.totalCommitted))].sort(
+export function buildPots(_players: Player[]): { amount: number; eligible: string[] }[] {
+  const levels = [...new Set(_players.filter((p) => p.totalCommitted > 0).map((p) => p.totalCommitted))].sort(
     (a, b) => a - b
   );
   const pots: { amount: number; eligible: string[] }[] = [];
   let prev = 0;
   for (const level of levels) {
-    const amount = players.reduce(
+    const amount = _players.reduce(
       (t, p) => t + Math.max(0, Math.min(p.totalCommitted, level) - Math.min(p.totalCommitted, prev)),
       0
     );
-    const eligible = players.filter((p) => inHand(p) && p.totalCommitted >= level).map((p) => p.id);
+    const eligible = _players.filter((p) => inHand(p) && p.totalCommitted >= level).map((p) => p.id);
     prev = level;
     if (amount === 0) continue;
     const last = pots[pots.length - 1];
@@ -242,72 +242,72 @@ export function buildPots(players: Player[]): { amount: number; eligible: string
   return pots;
 }
 
-const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+const sameSet = (_a: string[], _b: string[]) => _a.length === _b.length && _a.every((x) => _b.includes(x));
 
-function finishHand(s: GameState): GameState {
-  const [leader,runnerUp]=[...s.players].sort((left,right)=>right.totalCommitted-left.totalCommitted);
+function finishHand(_s: GameState): GameState {
+  const [leader,runnerUp]=[..._s.players].sort((left,right)=>right.totalCommitted-left.totalCommitted);
   const uncalled=leader.totalCommitted-runnerUp.totalCommitted;
   if(uncalled>0 && inHand(leader)){
     leader.stack+=uncalled;
     leader.totalCommitted-=uncalled;
     leader.committed=Math.max(0,leader.committed-uncalled);
-    s.currentBet=Math.max(...s.players.map(player=>player.committed));
+    _s.currentBet=Math.max(..._s.players.map(player=>player.committed));
   }
-  const remaining = s.players.filter(inHand);
-  s.toAct = -1;
-  s.handOver = true;
+  const remaining = _s.players.filter(inHand);
+  _s.toAct = -1;
+  _s.handOver = true;
   if (remaining.length === 1) {
     const w = remaining[0];
-    const amount = pot(s);
+    const amount = pot(_s);
     w.stack += amount;
-    s.results = [{ amount, eligible: [w.id], winners: [w.id] }];
-    return s;
+    _s.results = [{ amount, eligible: [w.id], winners: [w.id] }];
+    return _s;
   }
 
-  while (s.board.length < 5) {
-    s.deck.shift();
-    s.board.push(s.deck.shift()!);
+  while (_s.board.length < 5) {
+    _s.deck.shift();
+    _s.board.push(_s.deck.shift()!);
   }
-  s.street = "showdown";
-  const scores = new Map(remaining.map((p) => [p.id, evaluate([...p.hole, ...s.board])]));
+  _s.street = "showdown";
+  const scores = new Map(remaining.map((p) => [p.id, evaluate([...p.hole, ..._s.board])]));
   const results: PotResult[] = [];
-  for (const potInfo of buildPots(s.players)) {
+  for (const potInfo of buildPots(_s.players)) {
     const elig = potInfo.eligible;
     const idxs = bestOf(elig.map((id) => scores.get(id)!));
     const winnerIds = idxs.map((i) => elig[i]);
 
-    const ordered = orderFromButton(s, winnerIds);
+    const ordered = orderFromButton(_s, winnerIds);
     const result = { amount: potInfo.amount, eligible: elig, winners: ordered };
     for (const id of ordered) {
-      const pl = s.players.find((p) => p.id === id)!;
+      const pl = _s.players.find((p) => p.id === id)!;
       pl.stack += payout(result, id);
     }
     results.push(result);
   }
-  s.results = results;
-  return s;
+  _s.results = results;
+  return _s;
 }
 
-function orderFromButton(s: GameState, ids: string[]): string[] {
-  const n = s.players.length;
+function orderFromButton(_s: GameState, _ids: string[]): string[] {
+  const n = _s.players.length;
   const out: string[] = [];
   for (let i = 1; i <= n; i++) {
-    const p = s.players[(s.button + i) % n];
-    if (ids.includes(p.id)) out.push(p.id);
+    const p = _s.players[(_s.button + i) % n];
+    if (_ids.includes(p.id)) out.push(p.id);
   }
   return out;
 }
 
-export function positionName(s: GameState, seat: number): string {
-  const active = s.players.map((p, i) => ({ p, i })).filter(({ p }) => !p.sittingOut);
+export function positionName(_s: GameState, _seat: number): string {
+  const active = _s.players.map((p, i) => ({ p, i })).filter(({ p }) => !p.sittingOut);
   const n = active.length;
   const order: number[] = [];
-  let idx = s.button;
+  let idx = _s.button;
   for (let k = 0; k < n; k++) {
     order.push(idx);
-    idx = nextSeat(s, idx, (p) => !p.sittingOut);
+    idx = nextSeat(_s, idx, (p) => !p.sittingOut);
   }
-  const k = order.indexOf(seat);
+  const k = order.indexOf(_seat);
   if (k < 0) return "";
   if (n === 2) return k === 0 ? "BTN/SB" : "BB";
   const names: Record<number, string[]> = {

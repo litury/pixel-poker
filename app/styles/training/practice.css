@@ -18,8 +18,6 @@
 .quiz .quiz-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
 .quiz .quiz-actions .key {min-width:0}
 .quiz .quiz-actions .square {width:100%}
-.quick-wait {background:#151733;border:2px solid #635984;border-radius:9px;padding:8px;font-size:14px;display:flex;align-items:center;gap:12px}
-.quick-wait a {color:var(--aqua);white-space:nowrap;line-height:44px}
 .league .small-link.share-button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;text-decoration:none}
 .league .daily .share-button {justify-self:center;width:100%;border:2px solid #736497;border-radius:8px;background:#1a1b3c;box-shadow:inset 0 2px #ffffff18,0 3px #100f26;font:16px "Russo One",sans-serif}
 .league .share-button .pixel-icon {color:var(--aqua)}

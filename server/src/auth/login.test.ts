@@ -19,11 +19,11 @@ it("повторяет загрузку после сетевого сбоя и 
   const release=photos.register(identity)!;
   const clock=vi.spyOn(Date,"now").mockReturnValue(100);
   try{
-    expect(await photos.read(path)).toBeUndefined();
-    expect(await photos.read(path)).toBeUndefined();
+    expect(await photos.readAsync(path)).toBeUndefined();
+    expect(await photos.readAsync(path)).toBeUndefined();
     expect(fetchPhoto).toHaveBeenCalledOnce();
     clock.mockReturnValue(1600);
-    const [image,copy]=await Promise.all([photos.read(path),photos.read(path)]);
+    const [image,copy]=await Promise.all([photos.readAsync(path),photos.readAsync(path)]);
     expect(image?.subarray(0,2).toString("hex")).toBe("ffd8");
     expect(copy).toBe(image);
     expect(fetchPhoto).toHaveBeenCalledTimes(2);
@@ -40,7 +40,7 @@ it("использует фото VK только с разрешением и �
   const release=photos.register(identity)!;
   const request=vi.fn(async()=>Response.json({response:[{id:43,photo_200:"https://test.userapi.com/test.jpg"}]}));
   vi.stubGlobal("fetch",request);
-  expect(await photos.read(identity.profile.photo!)).toBeUndefined();
+  expect(await photos.readAsync(identity.profile.photo!)).toBeUndefined();
   expect(request).toHaveBeenCalledOnce();
   release();
 });
@@ -77,17 +77,17 @@ it("показывает только подтверждённое имя и в�
     vi.stubGlobal("fetch",fetchPhoto);
     const photos=portraits();
     const close=photos.register(entry.identity)!;
-    const image=await photos.read(profile.photo!);
+    const image=await photos.readAsync(profile.photo!);
     const metadata=await sharp(image).metadata();
     expect(metadata).toMatchObject({width:160,height:160,format:"jpeg"});
     expect(metadata.exif).toBeUndefined();
-    await photos.read(profile.photo!);
+    await photos.readAsync(profile.photo!);
     expect(fetchPhoto).toHaveBeenCalledTimes(1);
     close();
-    expect(await photos.read(profile.photo!)).toBeUndefined();
+    expect(await photos.readAsync(profile.photo!)).toBeUndefined();
     fetchPhoto.mockResolvedValueOnce(new Response(new Uint8Array([255,216,255,217]),{headers:{"Content-Type":"image/jpeg"}}));
     photos.register(entry.identity);
-    expect(await photos.read(profile.photo!)).toBeUndefined();
+    expect(await photos.readAsync(profile.photo!)).toBeUndefined();
   }finally{tickets.dispose();}
 });
 

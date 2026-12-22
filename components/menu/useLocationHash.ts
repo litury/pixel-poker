@@ -1,7 +1,7 @@
 import { observe } from "@/client/reactivity";
-function subscribe(update: () => void) {
-  window.addEventListener("hashchange", update);
-  return () => window.removeEventListener("hashchange", update);
+function subscribe(_update: () => void) {
+  window.addEventListener("hashchange", _update);
+  return () => window.removeEventListener("hashchange", _update);
 }
 export function useLocationHash() {
   return observe(subscribe, () => location.hash.slice(1));

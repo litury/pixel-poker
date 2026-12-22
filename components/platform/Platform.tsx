@@ -1,10 +1,11 @@
 import { watch } from "@/client/reactivity";
 import { createSignal, Show, onCleanup, onMount, type JSX } from "solid-js";
 import Script from "@/client/Script";
-import { usePathname, useRouter } from "@/client/navigation";
-import { bindBack, impact, initializeHostAsync, loginProof, refreshHostPortrait, SDK_SOURCE } from "./host";
+import { usePathname, useRouter } from "@/client";
+import { bindBack, impact, initializeHostAsync, loginProof, refreshHostPortraitAsync, SDK_SOURCE } from "./host";
 import { gamePlatform } from "@/lib/platform";
-import { syncPortrait } from "./portrait";
+import { syncPortraitAsync } from "./portrait";
+import { startTrainingSync } from "@/client/trainingSync";
 export default function Platform(_props: { children: JSX.Element }) {
   const telegram = gamePlatform() === "telegram";
   const router = useRouter();
@@ -32,17 +33,18 @@ export default function Platform(_props: { children: JSX.Element }) {
         setFailed(true);
         return;
       }
-      if (room && location.pathname === "/") router.replace("/room/" + room);
+      if (room && location.pathname === "/") router.replace(room.startsWith("/") ? room : "/room/" + room);
       setReady(true);
       window.dispatchEvent(new Event("pixel-platform-ready"));
       window.dispatchEvent(new Event("pixel-table-identity"));
-      void syncPortrait();
+      void syncPortraitAsync();
     } catch {
       started = false;
       setFailed(true);
     }
   };
   onMount(() => {
+    onCleanup(startTrainingSync());
     function resume() {
       if (document.hidden) return;
       if (failed() && !ready()) {
@@ -50,12 +52,12 @@ export default function Platform(_props: { children: JSX.Element }) {
       } else if (!started && SDK_SOURCE) {
         if ("Telegram" in window || "vkBridge" in window || "YaGames" in window) void initializeAsync();
       } else {
-        void refreshHostPortrait(window).catch(() => {});
+        void refreshHostPortraitAsync(window).catch(() => {});
         window.dispatchEvent(new Event("pixel-table-identity"));
-        void syncPortrait();
+        void syncPortraitAsync();
       }
     }
-    if (!SDK_SOURCE) void syncPortrait();
+    if (!SDK_SOURCE) void syncPortraitAsync();
     window.addEventListener("online", resume);
     window.addEventListener("pixel-account-linked", resume);
     document.addEventListener("visibilitychange", resume);
@@ -82,16 +84,16 @@ export default function Platform(_props: { children: JSX.Element }) {
       if (document.documentElement.dataset.haptics === "on") impact(false);
     };
     let start: Touch | undefined;
-    const begin = (event: TouchEvent) => {
+    const begin = (_event: TouchEvent) => {
       start = undefined;
-      if (event.touches.length !== 1 || !matchMedia("(max-width:760px)").matches) return;
-      if (!(event.target instanceof Element) || !event.target.closest(".menu-popup,.lab:has(.menu-dock)") || event.target.closest("input,select,textarea,button,a,[role=slider]")) return;
-      if (event.touches[0].clientX > 30) start = event.touches[0];
+      if (_event.touches.length !== 1 || !matchMedia("(max-width:760px)").matches) return;
+      if (!(_event.target instanceof Element) || !_event.target.closest(".menu-popup,.lab:has(.menu-dock)") || _event.target.closest("input,select,textarea,button,a,[role=slider]")) return;
+      if (_event.touches[0].clientX > 30) start = _event.touches[0];
     };
-    const end = (event: TouchEvent) => {
+    const end = (_event: TouchEvent) => {
       const origin = start;
       start = undefined;
-      const touch = event.changedTouches[0];
+      const touch = _event.changedTouches[0];
       if (!origin || !touch || touch.identifier !== origin.identifier) return;
       const distance = touch.clientX - origin.clientX;
       if (distance > 90 && distance > 3 * Math.abs(touch.clientY - origin.clientY)) back();

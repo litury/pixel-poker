@@ -1,0 +1,11 @@
+[Unit]
+Description=Pixel Poker database backup and balance reconciliation
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/pixel-poker/backup.env
+ExecStart=/bin/bash /etc/pixel-poker/backup.sh
+TimeoutStartSec=20min
+UMask=0077
+Nice=10

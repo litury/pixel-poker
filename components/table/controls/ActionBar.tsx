@@ -9,8 +9,9 @@ import { actionMenu } from "@/lib/poker/spot";
 import { useGame } from "@/store";
 import { SERIES_LENGTH } from "@/lib/training";
 import { autoDelay } from "../useAutoPlay";
-export function actionTitle(label: string) {
-  return label.replace(/fold/i, "Сброс").replace(/check/i, "Чек").replace(/call/i, "Колл").replace(/raise to/i, "Рейз до").replace(/bet/i, "Ставка").replace(/all-in/i, "Олл-ин");
+import { TableStatus } from "./TableStatus";
+export function actionTitle(_label: string) {
+  return _label.replace(/fold/i, "Сброс").replace(/check/i, "Чек").replace(/call/i, "Колл").replace(/raise to/i, "Рейз до").replace(/bet/i, "Ставка").replace(/all-in/i, "Олл-ин");
 }
 export function Countdown(_props: {
   deadline: number;
@@ -93,7 +94,7 @@ export function ActionBar(_props: {
     const seated = () => !model.room || !!model.room.mySeatId;
     const mine = () => !currentGame.handOver && acting()?.id === heroId() && seated();
     const hint = () => (model.room ? coachOn() : model.mode === "coach") && mine() && model.advice?.step === currentGame.history.length ? model.advice.decision.choice : undefined;
-    if (_props.auto) {
+    if (_props.auto && !(currentGame.handOver && model.room?.canDeal)) {
       const choice = model.advice?.menu.find(option => option.id === panelState.hint);
       const action = currentGame.handOver ? textState.t("Следующая раздача") : mine() ? choice ? textState.en ? choice.label : actionTitle(choice.label) : textState.t("Считаю шансы…") : textState.t("Ходит") + " " + panelState.actor;
       const delay = currentGame.handOver && !model.room ? "next" : choice ? "decision" : undefined;
@@ -105,11 +106,14 @@ export function ActionBar(_props: {
     {panelState.step && <button class="key mint next-hand" onClick={nextBot()}>{panelState.actor} ›</button>}
     {!_props.auto && automatic() && <Show keyed when={String([currentGame.handNumber, currentGame.street, currentGame.currentBet, panelState.hero?.committed, heroId()].join(":"))}>{_key => <Preselect mine={mine()} check={currentGame.currentBet === panelState.hero?.committed} />}</Show>}
     {currentGame.handOver ? <>
-      {model.room ? <span>{textState.t("Следующая раздача")} {model.room.nextHandAt && <Countdown deadline={model.room.nextHandAt} />}</span> : practice().hands === SERIES_LENGTH ? <div class="series-actions">
+      {model.room ? <>
+        <TableStatus deal deadline={model.room.nextHandAt} />
+        {_props.auto && <button class="key mint stop-auto" onClick={_props.takeOver}>{textState.en ? "Stop auto" : "Стоп авто"}</button>}
+      </> : practice().hands === SERIES_LENGTH ? <div class="series-actions">
           <button class="key gold next-hand" onClick={startHand()}>{textState.t("Новая серия")}</button>
           <a href="/league#friends">К друзьям ›</a>
-        </div> : <button class="key gold next-hand" onClick={startHand()}>{textState.t("Следующая раздача")}</button>}
-    </> : kind() === "solo" && currentGame.players.find(player => player.id === heroId())?.folded ? <button class="key next-hand" onClick={skipFoldedHand()}>{textState.t("Пропустить ходы ботов")}</button> : mine() ? <Show keyed when={String(currentGame.handNumber + ":" + currentGame.history.length)}>{_key => <Decision game={currentGame} />}</Show> : panelState.step ? null : <span class="waiting">{!seated() && textState.t("Наблюдение") + " · "}{seated() && !panelState.hero?.folded && (model.room ? coachOn() : model.mode === "coach") ? (textState.en ? "Stack: " : "Стек: ") + (panelState.hero?.stack ?? 0) + " · " + ((panelState.hero?.stack ?? 0) / currentGame.bb).toLocaleString(textState.en ? "en" : "ru") + " " + textState.t("ББ") : textState.t("Ходит") + " " + panelState.actor}</span>}
+        </div> : <button class="key gold next-hand solo-deal" onClick={startHand()}><i aria-hidden class="deck-strip" />{textState.en ? "Deal" : "Раздать"}</button>}
+    </> : kind() === "solo" && currentGame.players.find(player => player.id === heroId())?.folded ? <button class="key next-hand" onClick={skipFoldedHand()}>{textState.t("Пропустить ходы ботов")}</button> : mine() ? <Show keyed when={String(currentGame.handNumber + ":" + currentGame.history.length)}>{_key => <Decision game={currentGame} />}</Show> : panelState.step ? null : <TableStatus actor={acting()?.id} name={panelState.actor} deadline={model.room?.turnDeadline} />}
   </div>;
   };
   return <>{contentView()}</>;
@@ -184,12 +188,12 @@ function Decision(_props: {
     returning.current = true;
     openRaise(false);
   }
-  function confirmAll(event: MouseEvent) {
-    protectedUntil.current = event.timeStamp + 300;
+  function confirmAll(_event: MouseEvent) {
+    protectedUntil.current = _event.timeStamp + 300;
     ask(true);
   }
-  function beginRaise(event: MouseEvent) {
-    protectedUntil.current = event.timeStamp + 300;
+  function beginRaise(_event: MouseEvent) {
+    protectedUntil.current = _event.timeStamp + 300;
     const enabled = model.room ? coachOn() : mode() === "coach";
     const suggested = enabled && model.advice?.step === _props.game.history.length ? menu().find(option => option.id === model.advice?.decision.choice)?.action.amount : undefined;
     change(suggested && suggested < legal().maxRaiseTo ? suggested : legal().minRaiseTo);
@@ -203,15 +207,15 @@ function Decision(_props: {
   const presets = () => [legal().minRaiseTo, _props.game.currentBet + Math.round(afterCall() / 2), _props.game.currentBet + afterCall(), legal().maxRaiseTo];
   const labels = () => ["Мин", "½ банка", "Банк", "Макс"];
   const valid = () => draft() === undefined || /^\d+$/.test(draft() ?? "") && Number(draft()) >= legal().minRaiseTo && Number(draft()) <= legal().maxRaiseTo;
-  function choose(value: number) {
+  function choose(_value: number) {
     edit(undefined);
-    if (value !== model.amount && presets().includes(value) && arcadeState.options.haptics) impact(false);
-    change(value);
+    if (_value !== model.amount && presets().includes(_value) && arcadeState.options.haptics) impact(false);
+    change(_value);
   }
   const allIn = () => model.amount === legal().maxRaiseTo;
-  function submit(event: MouseEvent) {
-    if (!valid() || event.timeStamp < protectedUntil.current) return;
-    if (allIn()) confirmAll(event);else humanAct()({
+  function submit(_event: MouseEvent) {
+    if (!valid() || _event.timeStamp < protectedUntil.current) return;
+    if (allIn()) confirmAll(_event);else humanAct()({
       type: legal().isBet ? "bet" : "raise",
       amount: model.amount
     });

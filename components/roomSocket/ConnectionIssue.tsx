@@ -1,14 +1,19 @@
-import { watch } from "@/client/reactivity";
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup, onMount } from "solid-js";
+export const [connectionError, setConnectionError] = createSignal("");
 export function ConnectionIssue(_props: {
   playing?: boolean;
 }) {
   const [delayed, setDelayed] = createSignal(false);
-  watch(() => [], () => {
+  onMount(() => {
     const timer = setTimeout(() => setDelayed(true), 3500);
-    return () => clearTimeout(timer);
+    onCleanup(() => clearTimeout(timer));
   });
   const contentView = () => {
+    if (connectionError()) return <div class="notice connection" role="alert">
+      <strong>{connectionError()}</strong>
+      <button class="key gold" onClick={() => location.reload()}>Повторить вход</button>
+      <a class="small-link" href="/">В лобби</a>
+    </div>;
     if (!delayed()) return _props.playing ?? false ? <span class="notice" role="status">Восстанавливаем связь…</span> : null;
     return <div class="notice connection" role="alert">
     <strong>Нет связи с сервером</strong>

@@ -25,7 +25,6 @@
   .stage .player-name,.stage .stack,.stage .street {font-size:16px}
   .stage .bank:not(.outcome) b {font-size:18px}
   .stage .move {font-size:14px;line-height:20px}
-  .game-shell .move-feed {width:min(100%,820px)}
 }
 @media (max-width:900px) and (orientation:portrait) {
   .stage .stack,.stage .player-name {font-size:13px}

@@ -5,7 +5,12 @@ services:
       service: db
     mem_limit: 224m
     cpus: 0.5
-    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30"]
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - max_connections=30
   api:
     extends:
       file: docker-compose.yml
@@ -14,23 +19,24 @@ services:
       context: .
       target: api
       args:
-        NEXT_PUBLIC_SITE_URL: https://${POKER_HOST:?Set POKER_HOST}
+        VITE_SITE_URL: https://${POKER_HOST:?Set POKER_HOST}
     mem_limit: 224m
     cpus: 0.6
     environment:
-      APP_ORIGINS: https://${POKER_HOST:?Set POKER_HOST}
+      APP_ORIGINS: ${APP_ORIGINS:-https://${POKER_HOST:?Set POKER_HOST}}
   proxy:
-    image: nginx:1.28-alpine
+    build:
+      context: .
+      target: proxy
     restart: unless-stopped
     mem_limit: 48m
     cpus: 0.25
     depends_on:
       api:
         condition: service_healthy
-    volumes:
-      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./deploy/traefik.conf:/etc/nginx/conf.d/real-ip.conf:ro
-    networks: [default, dokploy-network]
+    networks:
+      - default
+      - dokploy-network
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
@@ -47,4 +53,4 @@ networks:
   dokploy-network:
     external: true
 volumes:
-  poker_data:
+  poker_data: null

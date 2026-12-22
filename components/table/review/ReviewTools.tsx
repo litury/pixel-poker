@@ -43,16 +43,16 @@ export function DecisionMetrics(_props: {
     <div><dt>Эквити</dt><dd>≈{percent(_props.record.equity)}</dd></div>
   </dl>;
 }
-function compare(record: DecisionRecord, answer: Choice) {
-  const selected = record.options.find(option => option.id === answer)!;
-  const advice = record.options.find(option => option.id === record.coachChoice);
+function compare(_record: DecisionRecord, _answer: Choice) {
+  const selected = _record.options.find(option => option.id === _answer)!;
+  const advice = _record.options.find(option => option.id === _record.coachChoice);
   const gap = selected.ev != null && advice?.ev != null ? advice.ev - selected.ev : null;
-  const exact = answer === record.coachChoice;
-  const acceptable = ["Best", "Good"].includes(decisionGrade(record.options, record.pot, record.probabilities, record.coachChoice, answer));
+  const exact = _answer === _record.coachChoice;
+  const acceptable = ["Best", "Good"].includes(decisionGrade(_record.options, _record.pot, _record.probabilities, _record.coachChoice, _answer));
   const difference = gap == null ? "" : Math.abs(gap).toLocaleString("ru-RU", {
     maximumFractionDigits: 1
   });
-  const note = gap == null ? record.reason : exact ? null : Math.abs(gap) < .05 ? "Оба хода почти равноценны." : (gap > 0 ? "Совет" : "Ваш ход") + " выгоднее примерно на " + difference + " фиш.";
+  const note = gap == null ? _record.reason : exact ? null : Math.abs(gap) < .05 ? "Оба хода почти равноценны." : (gap > 0 ? "Совет" : "Ваш ход") + " выгоднее примерно на " + difference + " фиш.";
   return {
     selected,
     good: exact || acceptable,

@@ -34,13 +34,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3
-      - run: npm run lint
-      - run: npm run audit:code
+      - run: npm run check
       - run: npm run audit:duplicates
-      - run: npx tsc --noEmit
-      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
       - name: Check fresh PostgreSQL, legacy upgrade and server restart
-        run: npm run test:server
+        run: |
+          npm run test:server
+          bash scripts/testRestore.sh "${{ job.services.postgres.id }}"
         env:
           TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/poker_test
       - run: npm run build
@@ -55,15 +55,49 @@ jobs:
     needs: check
     if: github.repository == 'litury/pixel-poker' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Trigger Dokploy
         env:
           WEBHOOK: ${{ secrets.DOKPLOY_WEBHOOK }}
+          TELEGRAM_WEBHOOK: ${{ secrets.DOKPLOY_TELEGRAM_WEBHOOK }}
+          TELEGRAM_URL: ${{ vars.TELEGRAM_APP_URL }}
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           payload=$(jq -nc --arg sha "$GITHUB_SHA" '{ref:"refs/heads/main",after:$sha,head_commit:{id:$sha,message:"Verified main"},commits:[]}')
-          status=$(curl --silent --show-error --max-time 60 -o /dev/null -w '%{http_code}' \
-            -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' --data "$payload" "$WEBHOOK")
-          [[ "$status" == 2* ]]
+          [[ -z "$TELEGRAM_WEBHOOK" || "$TELEGRAM_URL" == https://* ]]
+          for endpoint in "$WEBHOOK" "$TELEGRAM_WEBHOOK"; do
+            if [[ -z "$endpoint" ]]; then continue; fi
+            status=$(curl --silent --show-error --max-time 60 -o /dev/null -w '%{http_code}' \
+              -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' --data "$payload" "$endpoint")
+            [[ "$status" == 2* ]]
+          done
+      - name: Verify live frontend and Bun API
+        env:
+          TELEGRAM_URL: ${{ vars.TELEGRAM_APP_URL }}
+          REQUIRE_SHA: ${{ vars.REQUIRE_RELEASE_SHA }}
+        run: |
+          revision=$(sh scripts/revision.sh)
+          if [[ -z "$TELEGRAM_URL" ]]; then echo "::warning::TELEGRAM_APP_URL missing; Telegram not verified"; fi
+          if [[ "$REQUIRE_SHA" != true ]]; then echo "::warning::Commit metadata optional; checking source revision"; fi
+          check_page() {
+            local html
+            html=$(curl -fsS --max-time 8 "${1%/}/?check=$GITHUB_SHA") || return 1
+            [[ "$html" == *"name=\"revision\" content=\"$revision\""* &&
+               "$html" == *"name=\"platform\" content=\"$2\""* &&
+               ( "$html" == *"name=\"commit\" content=\"$GITHUB_SHA\""* ||
+                 ( "$REQUIRE_SHA" != true && "$html" == *'name="commit" content=""'* ) ) ]]
+          }
+          for attempt in {1..70}; do
+            if check_page https://pixelpoker.online web &&
+               { [[ -z "$TELEGRAM_URL" ]] || check_page "$TELEGRAM_URL" telegram; } &&
+               curl -fsS --max-time 8 https://pixelpoker.online/health | jq -e --arg rev "$revision" --arg sha "$GITHUB_SHA" --arg strict "$REQUIRE_SHA" '.ok and .runtime and .revision == $rev and (.commit == $sha or ($strict != "true" and .commit == ""))' >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

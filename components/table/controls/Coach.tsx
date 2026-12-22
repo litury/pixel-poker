@@ -1,4 +1,4 @@
-import { untrack, For, createSignal, createMemo, Show } from "solid-js";
+import { For, createSignal, createMemo, Show } from "solid-js";
 import { watch, reference } from "@/client/reactivity";
 import { useGame } from "@/store";
 import type { DecisionRecord } from "@/lib/training/archive";
@@ -6,15 +6,16 @@ import { actionTitle } from "./ActionBar";
 import { Disclosure, Popup, Icon, useArcade } from "@/components/arcade";
 import { readProfile, trainingTip } from "@/lib/training";
 import { rivals } from "@/lib/game/crew";
-import { track } from "@/lib/analytics";
+import { count, track } from "@/lib/analytics";
 import { clip, topicFor } from "@/components/arcade/audio/coach";
 import { useText } from "@/components/locale";
 import { positions } from "@/lib/coach/preflop";
+import { positionName } from "@/lib/game";
 import type { HandRecord } from "@/lib/training/archive";
-import { playVoice, stopVoice, watchVoice, whenAudioReady } from "@/components/arcade/audio";
+import { playVoiceAsync, stopVoice, watchVoice, whenAudioReady } from "@/components/arcade/audio";
 import { percent, signed } from "@/lib/room/progress";
-function sessionNote(history: HandRecord[], en: boolean) {
-  const hands = history.slice(-20).filter(record => !record.decisions.some(move => move.automatic));
+function sessionNote(_history: HandRecord[], _en: boolean) {
+  const hands = _history.slice(-20).filter(record => !record.decisions.some(move => move.automatic));
   if (hands.length < 5) return;
   const folds = hands.filter(record => record.replay.outcome === "Пас").length;
   const net = hands.reduce((total, record) => total + record.net, 0);
@@ -24,18 +25,18 @@ function sessionNote(history: HandRecord[], en: boolean) {
     const similar = position ? hands.filter(record => record.decisions[0]?.position === position) : [];
     if (position && similar.length >= 4) {
       const count = similar.filter(record => record.decisions.some(move => move.street === "preflop" && move.chosen === "fold")).length;
-      return position + (en ? " · Preflop folds: " : " · Пас до флопа: ") + count + "/" + similar.length;
+      return position + (_en ? " · Preflop folds: " : " · Пас до флопа: ") + count + "/" + similar.length;
     }
-    return en ? "Folded " + folds + " of " + hands.length + " hands." : "Пас в " + folds + " из " + hands.length + " раздач.";
+    return _en ? "Folded " + folds + " of " + hands.length + " hands." : "Пас в " + folds + " из " + hands.length + " раздач.";
   }
-  return en ? hands.length + " hands: " + change + " chips." : "За " + hands.length + " раздач: " + change + " фишек.";
+  return _en ? hands.length + " hands: " + change + " chips." : "За " + hands.length + " раздач: " + change + " фишек.";
 }
-function explain(choice: DecisionRecord["coachChoice"], equity: number, threshold: number | null) {
-  if (choice === "check") return "Можно не ставить и остаться в игре.";
-  if (choice === "fold") return threshold != null && equity < threshold ? "Колл слишком дорог." : "Лучше сохранить фишки.";
-  if (choice === "call") return threshold != null && equity >= threshold ? "Шансов хватает для колла." : "Уравняйте ставку без повышения.";
-  if (choice === "all_in") return "Поставьте все оставшиеся фишки.";
-  return equity >= .5 ? "Сильная рука. Можно увеличить банк." : "Ставка может заставить соперников сбросить карты.";
+function explain(_choice: DecisionRecord["coachChoice"], _equity: number, _threshold: number | null) {
+  if (_choice === "check") return "Можно не ставить и остаться в игре.";
+  if (_choice === "fold") return _threshold != null && _equity < _threshold ? "Колл слишком дорог." : "Лучше сохранить фишки.";
+  if (_choice === "call") return _threshold != null && _equity >= _threshold ? "Шансов хватает для колла." : "Уравняйте ставку без повышения.";
+  if (_choice === "all_in") return "Поставьте все оставшиеся фишки.";
+  return _equity >= .5 ? "Сильная рука. Можно увеличить банк." : "Ставка может заставить соперников сбросить карты.";
 }
 function CoachRadio() {
   const radio = reference<HTMLSpanElement>(null);
@@ -64,6 +65,7 @@ function CoachLine(_props: {
   return <>{contentView()}</>;
 }
 export function Coach(_props: {
+  status?: string;
   auto: boolean;
   setAuto: (on: boolean) => void;
 }) {
@@ -98,9 +100,6 @@ export function Coach(_props: {
     get folded() {
       return folded();
     },
-    get actor() {
-      return actor();
-    },
     get tip() {
       return tip();
     },
@@ -123,7 +122,8 @@ export function Coach(_props: {
   const arcadeState = useArcade();
   const speaking = () => arcadeState.options.sound && !!arcadeState.options.mix.speech && arcadeState.options.mix.mode !== "off";
   const [detail, setDetail] = createSignal(false);
-  const enabled = () => model.room ? coachOn() : mode() === "coach";
+  const enabled = () => !_props.status && (model.room ? coachOn() : mode() === "coach");
+  watch(() => [model.game?.handNumber], () => { setDetail(false); });
   const mine = () => model.game && !model.game.handOver && model.game.players[model.game.toAct]?.id === heroId();
   const current = () => mine() && enabled() && model.advice?.step === model.game?.history.length ? model.advice : null;
   const best = () => model.current?.menu.find(option => option.id === model.current?.decision.choice);
@@ -132,8 +132,21 @@ export function Coach(_props: {
   const previous = () => enabled() && model.game?.handOver ? decisions().at(-1) : undefined;
   const equity = () => model.current?.equity;
   const folded = () => model.game?.players.find(player => player.id === heroId())?.folded;
-  const acting = () => model.game?.players[model.game.toAct];
-  const actor = () => acting() && textState.playerName(acting()!, model.room);
+  const context = () => {
+    const game = model.game;
+    if (!enabled() || !game || mine() || model.tip) return;
+    const last = decisions().at(-1);
+    if (model.folded && last?.chosen === "fold") {
+      const equity = (textState.en ? "Equity at fold ≈" : "Эквити при пасе ≈") + percent(last.equity);
+      return last.potOdds ? equity + (textState.en ? " · Call " : " · Для колла ") + percent(last.potOdds) : equity;
+    }
+    if (game.handOver || model.folded) return;
+    const index = game.players.findIndex(player => player.id === heroId());
+    if (index < 0) return;
+    const position = positionName(game, index);
+    const count = game.players.filter(player => !player.sittingOut && !player.folded && player.id !== heroId()).length;
+    return textState.en ? position + " · Opponents: " + count : (positions[position] ?? position) + " · Соперников: " + count;
+  };
   const grades = () => ({
     Best: "Точный ход",
     Good: "Хороший ход",
@@ -141,7 +154,7 @@ export function Coach(_props: {
     Mistake: "Возможная ошибка"
   });
   const goodFold = () => model.folded && decisions().at(-1)?.grade === "Best";
-  const title = () => !enabled() ? "Тренер" : model.current ? model.text : mine() ? "Считаю шансы…" : goodFold() ? "Верный пас" : model.previous ? grades()[model.previous.grade] : model.game?.handOver ? "Раздача завершена" : model.folded ? "Вы сбросили" : "Ходит " + model.actor;
+  const title = () => !enabled() ? "Тренер" : model.current ? model.text : mine() ? "Считаю шансы…" : goodFold() ? "Верный пас" : model.previous ? grades()[model.previous.grade] : model.game?.handOver ? "Раздача завершена" : model.folded ? "Вы сбросили" : "Тренер";
   const aggressor = createMemo(() => {
     const street = model.game?.street;
     const ownId = heroId();
@@ -153,11 +166,26 @@ export function Coach(_props: {
   const focus = () => enabled() && !model.room && model.game?.handOver ? trainingTip(readProfile().reviews) : null;
   const tip = () => !textState.en && focus() && decisions().some(entry => entry.street === focus()?.street) ? focus() : null;
   const englishComment = () => model.current ? model.threshold != null && model.threshold > 0 ? "Break-even equity: " + percent(model.threshold) : model.best?.id === "check" ? "No need to bet here." : "Consider your position and stack." : model.previous ? "Your play: " + model.previous.chosenLabel + " · Coach: " + model.previous.coachLabel : mine() ? "Comparing actions…" : "Waiting for the next decision.";
-  const [intro] = createSignal(untrack(() => !model.room && !textState.en && !_props.auto && readProfile().hands < 3));
+  const [dismissed, dismiss] = createSignal(false);
+  try { dismiss(localStorage.getItem("pixel-intro-done") === "1"); } catch {}
+  const intro = createMemo(() => !dismissed() && !model.room && !_props.auto && !!model.game?.handNumber && readProfile().hands < 3);
+  function finishIntro(_skip:boolean) {
+    dismiss(true);
+    try { localStorage.setItem("pixel-intro-done","1"); } catch {}
+    count(_skip ? "tutorial_skip" : "tutorial_complete");
+  }
+  watch(() => [model.game?.handOver, model.game?.handNumber], () => {
+    if (!dismissed() && !model.room && !_props.auto && enabled() && model.game?.handOver && readProfile().hands === 3) finishIntro(false);
+  });
   const reason = () => intro() && model.best?.id.startsWith("raise") ? "Рейз повышает ставку. Выберите сумму." : model.current?.strategy?.cls.endsWith("s") && model.best?.id === "fold" && !model.current.strategy.raises ? "Одной масти мало для входа." : model.current?.strategy?.reason;
-  const lesson = () => intro() && !_props.auto && !model.room && !textState.en && !model.current && !mine() && !model.folded && !model.game?.handOver ? model.game?.street === "preflop" ? "Две нижние карты только ваши. МБ и ББ уже в банке." : model.game?.street === "flop" ? "Три карты в центре общие для всех." : null : null;
+  const lesson = () => {
+    if (!intro() || model.current || mine() || model.folded || model.game?.handOver || !enabled() || _props.status) return;
+    if (model.game?.street === "preflop") return textState.en ? "Only you see your two cards. The blinds are in the pot." : "Две нижние карты только ваши. Блайнды уже в банке.";
+    if (model.game?.street === "flop") return textState.en ? "Everyone shares the three cards in the middle." : "Три карты в центре общие для всех.";
+    if (model.game?.street === "river") return textState.en ? "Your best five cards count." : "Сравниваем лучшие пять карт из семи.";
+  };
   const insight = () => enabled() && !_props.auto && !model.room && !model.tip && model.game?.handOver && model.game.handNumber % 5 === 0 ? sessionNote(history(), textState.en) : undefined;
-  const comment = () => insight() ?? lesson() ?? (textState.en ? englishComment() : model.tip ? model.tip.text : model.current ? reason() ?? explain(model.current.decision.choice, model.current.equity, model.threshold ?? null) : model.previous ? intro() ? "Откройте историю для разбора ходов." : "Ваш ход: " + actionTitle(model.previous.chosenLabel) + " · Совет: " + actionTitle(model.previous.coachLabel) : mine() ? "Сравниваю ходы." : model.game?.handOver ? "Результат в истории." : model.folded ? model.room ? "Ждём следующую раздачу." : "Можно пропустить ходы ботов." : "Подскажу, когда придёт ваш ход.");
+  const comment = () => insight() ?? lesson() ?? context() ?? (textState.en ? englishComment() : model.tip ? model.tip.text : model.current ? reason() ?? explain(model.current.decision.choice, model.current.equity, model.threshold ?? null) : model.previous ? intro() ? "Откройте историю для разбора ходов." : "Ваш ход: " + actionTitle(model.previous.chosenLabel) + " · Совет: " + actionTitle(model.previous.coachLabel) : mine() ? "Сравниваю ходы." : model.game?.handOver ? "Результат в истории." : model.folded ? model.room ? "Ждём следующую раздачу." : "Можно пропустить ходы ботов." : "Подскажу, когда придёт ваш ход.");
   const basic = () => model.current && model.best ? topicFor(arcadeState.options.mix.mode, model.best.id, model.current.equity, model.threshold ?? null, model.current.facts.street, model.best.cost >= model.current.facts.stack || model.current.facts.toCall >= model.current.facts.stack, model.best.action.type === "bet") : null;
   const topic = () => basic() && model.current?.strategy && model.best?.id === "fold" && !model.current.strategy.raises ? model.current.strategy.cls.endsWith("s") ? "suitedPass" : "fold" : basic() && model.current?.strategy && !model.current.strategy.raises && model.best?.id.startsWith("raise") ? "opening" : basic() && model.current?.draw && model.best?.id === "check" ? "drawCheck" : basic();
   const step = () => model.current?.step;
@@ -166,7 +194,7 @@ export function Coach(_props: {
     if (!speaking() || !voiceTopic) return;
     let timer: ReturnType<typeof setTimeout>;
     const unsubscribe = whenAudioReady(() => {
-      timer = setTimeout(() => void playVoice(clip(voiceTopic)), 180);
+      timer = setTimeout(() => void playVoiceAsync(clip(voiceTopic)), 180);
     });
     return () => {
       unsubscribe();
@@ -175,15 +203,16 @@ export function Coach(_props: {
     };
   });
   return <div class="coach">
-    <button class="radio-prompt" disabled={!model.current} title={model.current ? textState.t("Подробные расчёты") : undefined} onClick={() => {
+    <button class="radio-prompt" disabled={!model.current && !lesson()} title={model.current ? textState.t("Подробные расчёты") : undefined} onClick={() => {
+      if (lesson()) return finishIntro(true);
       track("coach_detail");
       setDetail(true);
     }}>
       <span class="coach-copy" aria-live="polite" aria-atomic="true">
-        <strong>{model.tip ? "Разбор" : textState.en && title().startsWith("Ходит ") ? "Acting: " + model.actor : textState.t(title())}{model.current && intro() && !textState.en && !_props.auto && <span class="intro-tip"> · Почему? ›</span>}</strong>
-        {enabled() ? <Show keyed when={String(comment())}>{_key => <CoachLine text={comment()} animate={arcadeState.options.motion && !!(model.current || model.previous || model.tip)} />}</Show> : <span>{textState.en ? "Tips off" : "Подсказки выключены"}</span>}
+        <strong>{model.tip ? "Разбор" : textState.t(title())}{intro() && (model.current || lesson()) && <span class="intro-tip"> · {model.current ? textState.en ? "Why?" : "Почему?" : textState.en ? "Skip tips" : "Пропустить урок"} ›</span>}</strong>
+        {_props.status ? <span>{_props.status}</span> : enabled() ? <Show keyed when={String(comment())}>{_key => <CoachLine text={comment()} animate={arcadeState.options.motion && !!(model.current || model.previous || model.tip)} />}</Show> : <span>{textState.en ? "Tips off" : "Подсказки выключены"}</span>}
         {model.tip ? <small>Возможных ошибок: {model.tip.missed} из {model.tip.total}</small> : model.current && model.equity != null && <small><span>{textState.t("Эквити")} <b>≈{percent(model.equity)}</b></span>
-          {textState.en ? <> · {model.current.facts.position} · {model.current.facts.playersInHand - 1} {model.current.facts.playersInHand === 2 ? "rival" : "rivals"}</> : model.threshold != null && model.threshold > 0 ? <> · Колл от <b>{percent(model.threshold)}</b></> : model.current.draw ? <> · Ауты: <b>{model.current.draw.outs}</b></> : <> · {model.current.facts.playersInHand - 1} соп.</>} ›</small>}
+          <span class="coach-context">{textState.en ? <> · {model.current.facts.position} · {model.current.facts.playersInHand - 1} {model.current.facts.playersInHand === 2 ? "rival" : "rivals"}</> : model.threshold != null && model.threshold > 0 ? <> · Колл от <b>{percent(model.threshold)}</b></> : model.current.draw ? <> · Ауты: <b>{model.current.draw.outs}</b></> : <> · {model.current.facts.playersInHand - 1} соп.</>}</span> ›</small>}
       </span>
     </button>
     <button class="coach-voice" aria-label={textState.t("Голос тренера")} aria-pressed={speaking()} title={textState.t(speaking() ? "Выключить голос" : "Включить голос")} onClick={() => {
@@ -194,13 +223,13 @@ export function Coach(_props: {
         speech: arcadeState.options.mix.speech || 80
       }, !speaking());
     }}><CoachRadio /><Icon name={speaking() ? "sound" : "mute"} /></button>
-    <div class="coach-switches">
+    {!_props.status && <div class="coach-switches">
       <button class="switch" aria-label={textState.t("Подсказки")} aria-pressed={enabled()} onClick={() => {
         if (_props.auto) _props.setAuto(false);
         if (model.room) setCoach()(!enabled());else setMode()(enabled() ? "quiz" : "coach");
       }}><span class="lever" />{textState.t("Совет")}</button>
       {model.room?.allowAuto !== false && <button class="switch" disabled={!enabled()} aria-label={textState.t("Автоход")} aria-pressed={_props.auto} onClick={() => _props.setAuto(!_props.auto)}><span class="lever" />{textState.t("Авто")}</button>}
-    </div>
+    </div>}
     {detail() && model.current && <Popup menu title={model.text} close={() => setDetail(false)}>
       <div class="move-review">
         <p>{comment()}</p>
@@ -233,7 +262,7 @@ export function Coach(_props: {
         <Disclosure label={textState.t("Как считаем")} icon="info">
           <p>{textState.en ? "Equity is your average share of the pot at showdown. Opponents’ cards are unknown." : "Эквити показывает, какая доля банка в среднем достанется вам при вскрытии. Карты соперников неизвестны."}</p>
           {model.threshold != null && <p>{textState.t("Банк")} {model.current.facts.pot} · {textState.en ? "Break-even equity before future bets" : "Порог колла без дальнейших ставок"} {percent(model.threshold)}</p>}
-          <small>{model.current.decision.source === "math" ? textState.t("Локальная модель") : "Jev"}</small>
+          <small>{textState.t("Локальная модель")}</small>
         </Disclosure>
       </div>
     </Popup>}

@@ -50,10 +50,10 @@ export function PublicStyle(_props: {
   </Disclosure>;
 }
 const metrics = [["folds", "Пас до флопа", "Preflop fold"], ["entries", "Вход в банк", "Voluntary entry"], ["raises", "Рейз до флопа", "Preflop raise"], ["wins", "Взяли банк или долю на вскрытии", "Won or split at showdown"], ["steals", "Победы без вскрытия", "Uncontested wins"]] as const;
-function rate(stats: Counts | null | undefined, key: typeof metrics[number][0]) {
-  if (!stats) return "…";
-  const total = key === "wins" ? stats.shows : stats.hands;
-  return total >= 10 ? Math.round(stats[key] * 100 / total) + "%" : "…";
+function rate(_stats: Counts | null | undefined, _key: typeof metrics[number][0]) {
+  if (!_stats) return "…";
+  const total = _key === "wins" ? _stats.shows : _stats.hands;
+  return total >= 10 ? Math.round(_stats[_key] * 100 / total) + "%" : "…";
 }
 function ComparisonTable() {
   const model = {

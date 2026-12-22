@@ -1,7 +1,8 @@
 import { render } from "solid-js/web";
 import { Arcade } from "@/components/arcade";
 import { Platform } from "@/components/platform";
-import { createSignal, onCleanup, Show, lazy, Suspense } from "solid-js";
+import { createSignal, ErrorBoundary, onCleanup, Show, lazy, Suspense } from "solid-js";
+import { count } from "@/lib/analytics";
 import "@fontsource/exo-2/500.css";
 import "@fontsource/press-start-2p/latin-400.css";
 import "@fontsource/press-start-2p/cyrillic-400.css";
@@ -11,6 +12,7 @@ import "@/app/globals.css";
 import { router, subscribe } from "./navigation";
 import { Lobby } from "./Lobby";
 import { Practice } from "./Practice";
+import { useGame } from "@/store";
 
 const pages = {
   league: lazy(() => import("@/app/league")),
@@ -33,6 +35,13 @@ function follow(_event: MouseEvent) {
 }
 
 function App() {
+  const reset=()=>{
+    if(location.pathname==="/profile" || location.pathname==="/"){
+      useGame.getState().resetOwner();
+    }else location.reload();
+  };
+  window.addEventListener("pixel-owner-changed",reset);
+  onCleanup(()=>window.removeEventListener("pixel-owner-changed",reset));
   if (location.pathname === "/duel") router.replace("/league");
   const [path, update] = createSignal(location.pathname);
   onCleanup(subscribe(() => update(location.pathname)));
@@ -49,4 +58,28 @@ function App() {
   }}</Show>;
 }
 
-render(() => <Arcade><Platform><App/></Platform></Arcade>, document.getElementById("shell")!);
+window.addEventListener("vite:preloadError", () => {
+  if (!navigator.onLine || location.pathname.startsWith("/room/") || location.pathname === "/solo") return;
+  try {
+    const key = "pixel-preload-retry";
+    if (Date.now() - Number(sessionStorage.getItem(key)) < 60000) return;
+    sessionStorage.setItem(key, String(Date.now()));
+    location.reload();
+  } catch {
+    return;
+  }
+});
+
+function Recovery() {
+  count("client_error");
+  return <main class="lab"><section class="frame" role="alert">
+    <h1>Не удалось открыть экран</h1>
+    <p>Проверьте соединение и попробуйте снова.</p>
+    <button class="key gold" onClick={() => location.reload()}>Обновить</button>
+    <button class="key" onClick={() => location.assign("/")}>В лобби</button>
+  </section></main>;
+}
+
+render(() => <ErrorBoundary fallback={() => <Recovery/>}>
+  <Arcade><Platform><App/></Platform></Arcade>
+</ErrorBoundary>, document.getElementById("shell")!);

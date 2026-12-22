@@ -11,10 +11,10 @@ interface EquityResult {
 }
 
 /** Cumulative-weight sampler for a range. */
-function sampler(range: Range) {
+function sampler(_range: Range) {
   const cum: number[] = [];
   let t = 0;
-  for (const c of range) {
+  for (const c of _range) {
     t += c.w;
     cum.push(t);
   }
@@ -27,7 +27,7 @@ function sampler(range: Range) {
       if (cum[m] < x) lo = m + 1;
       else hi = m;
     }
-    return range[lo];
+    return _range[lo];
   };
 }
 
@@ -35,14 +35,14 @@ function sampler(range: Range) {
  * Monte Carlo equity of `hero` against one range per opponent.
  */
 export function equityVsRanges(
-  hero: Card[],
-  board: Card[],
-  opponents: Range[],
-  iterations = 4000,
-  rand: () => number = Math.random
+  _hero: Card[],
+  _board: Card[],
+  _opponents: Range[],
+  _iterations = 4000,
+  _rand: () => number = Math.random
 ): EquityResult {
-  const dead = new Set([...hero, ...board]);
-  const ranges = opponents.map((r) => r.filter((c) => !dead.has(c.a) && !dead.has(c.b) && c.w > 0));
+  const dead = new Set([..._hero, ..._board]);
+  const ranges = _opponents.map((r) => r.filter((c) => !dead.has(c.a) && !dead.has(c.b) && c.w > 0));
   if (ranges.some((r) => r.length === 0)) return { equity: 1, win: 1, tie: 0, iterations: 0 };
   const samplers = ranges.map(sampler);
   const baseDeck = fullDeck().filter((c) => !dead.has(c));
@@ -53,12 +53,12 @@ export function equityVsRanges(
   let done = 0;
   const used = new Uint8Array(52);
 
-  for (let it = 0; it < iterations * 3 && done < iterations; it++) {
+  for (let it = 0; it < _iterations * 3 && done < _iterations; it++) {
     used.fill(0);
     const oppHands: Card[][] = [];
     let ok = true;
     for (const smp of samplers) {
-      const c = smp(rand);
+      const c = smp(_rand);
       if (used[c.a] || used[c.b]) {
         ok = false;
         break;
@@ -68,15 +68,15 @@ export function equityVsRanges(
     }
     if (!ok) continue;
 
-    const runout = [...board];
+    const runout = [..._board];
     let guard = 0;
     while (runout.length < 5 && guard++ < 100) {
-      const c = baseDeck[Math.floor(rand() * baseDeck.length)];
+      const c = baseDeck[Math.floor(_rand() * baseDeck.length)];
       if (used[c] || runout.includes(c)) continue;
       runout.push(c);
     }
 
-    const heroScore = evaluate([...hero, ...runout]);
+    const heroScore = evaluate([..._hero, ...runout]);
     let best = heroScore;
     let heroTied = 1;
     let heroBest = true;
@@ -103,8 +103,8 @@ export function equityVsRanges(
 }
 
 /** Seeded PRNG (mulberry32) for reproducible tests. */
-export function seeded(seed: number): () => number {
-  let a = seed >>> 0;
+export function seeded(_seed: number): () => number {
+  let a = _seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;

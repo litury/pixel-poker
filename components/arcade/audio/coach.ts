@@ -6,25 +6,25 @@ export {counts};
 export type Topic=keyof typeof counts;
 const last=new Map<Topic,number>();
 
-export function clip(topic:Topic){
-  const previous=last.get(topic);
-  const count=counts[topic];
+export function clip(_topic:Topic){
+  const previous=last.get(_topic);
+  const count=counts[_topic];
   const index=previous===undefined?Math.floor(Math.random()*count):(previous+1+Math.floor(Math.random()*(count-1)))%count;
-  last.set(topic,index);
-  return topic+"-"+index;
+  last.set(_topic,index);
+  return _topic+"-"+index;
 }
 
-export function topicFor(mode:Mix["mode"],choice:ActionId,equity:number,threshold:number|null,street:string,allIn:boolean,bet:boolean):Topic|null{
-  if(mode==="off") return null;
-  const close=threshold!==null && Math.abs(equity-threshold)<.055;
-  const pressure=threshold!==null && threshold>=.33 && street!=="preflop";
-  if(mode==="important" && !allIn && choice!=="all_in" && !close && !pressure && choice!=="raise_big") return null;
-  if(choice==="all_in") return "all";
-  if(choice==="fold") return threshold!==null && equity<threshold?"price":"fold";
-  if(choice==="check") return street==="river" || street==="preflop"?"check":"free";
-  if(choice==="call"){
-    if(allIn) return "risk";
-    return threshold!==null && equity>=threshold?"odds":"call";
+export function topicFor(_mode:Mix["mode"],_choice:ActionId,_equity:number,_threshold:number|null,_street:string,_allIn:boolean,_bet:boolean):Topic|null{
+  if(_mode==="off") return null;
+  const close=_threshold!==null && Math.abs(_equity-_threshold)<.055;
+  const pressure=_threshold!==null && _threshold>=.33 && _street!=="preflop";
+  if(_mode==="important" && !_allIn && _choice!=="all_in" && !close && !pressure && _choice!=="raise_big") return null;
+  if(_choice==="all_in") return "all";
+  if(_choice==="fold") return _threshold!==null && _equity<_threshold?"price":"fold";
+  if(_choice==="check") return _street==="river" || _street==="preflop"?"check":"free";
+  if(_choice==="call"){
+    if(_allIn) return "risk";
+    return _threshold!==null && _equity>=_threshold?"odds":"call";
   }
-  return bet?"bet":"raise";
+  return _bet?"bet":"raise";
 }

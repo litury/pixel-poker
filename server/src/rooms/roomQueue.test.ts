@@ -3,6 +3,20 @@ import { RoomQueue } from "./roomQueue";
 
 afterEach(() => { vi.useRealTimers(); });
 
+it("после сбоя записи не выполняет принятые ходы и не освобождает чужую комнату", async () => {
+  const lifecycle = { alarmAsync: vi.fn(), onIdle: vi.fn(), onFailure: vi.fn() };
+  const queue = new RoomQueue(lifecycle);
+  const move = vi.fn(async () => {});
+  queue.enqueue(async () => { throw new Error("write"); });
+  queue.enqueue(move);
+  await queue.ready();
+  queue.enqueue(move);
+  await queue.shutdownAsync();
+  expect(move).not.toHaveBeenCalled();
+  expect(lifecycle.onFailure).toHaveBeenCalledOnce();
+  expect(lifecycle.onIdle).not.toHaveBeenCalled();
+});
+
 it("processes a missed deadline before queued actions and releases only once", async () => {
   vi.useFakeTimers();
   const events: string[] = [];

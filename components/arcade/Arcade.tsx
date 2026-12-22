@@ -6,9 +6,9 @@ import { gamePlatform } from "@/lib/platform";
 import { readProfile } from "@/lib/training";
 import { impact } from "@/components/platform/host";
 import { count, disableMetrics, track } from "@/lib/analytics";
-import { configureAudio, cue, endPreview, initialMix, pauseAudio, playVoice, setScene, stopVoice, unlockAudio, type Mix } from "./audio";
+import { configureAudio, cue, endPreview, initialMix, pauseAudio, playVoiceAsync, setScene, stopVoice, unlockAudio, type Mix } from "./audio";
 import { usePathname } from "@/client/navigation";
-import { useLanguageChoice, useText } from "@/components/locale";
+import { useLanguageChoice, useText } from "@/components";
 import { changeLanguage, choices } from "@/lib/language";
 export const LivePanel = createContext<() => JSX.Element>(() => null);
 type IconName = keyof typeof icons;
@@ -107,13 +107,27 @@ export function Arcade(_props: {
     window.addEventListener("pixel-pause", pause);
     window.addEventListener("pixel-resume", resume);
     document.addEventListener("visibilitychange", visibility);
-    function activate(event: PointerEvent | KeyboardEvent) {
-      if (event instanceof KeyboardEvent && (event.repeat || !["Enter", " "].includes(event.key))) return;
+    function activate(_event: PointerEvent | KeyboardEvent) {
+      if (_event instanceof KeyboardEvent && (_event.repeat || !["Enter", " "].includes(_event.key))) return;
       unlockAudio();
-      if (!(event.target instanceof Element) || !event.target.closest("button:enabled,a,summary,input[type=range]")) return;
-      if (document.documentElement.dataset.haptics === "on") impact(!!event.target.closest(".actions"));
-      if (event.target.closest(".setting,.actions,input,.profile-id button,.skins") || location.pathname === "/playground") return;
-      cue(event.target.closest("[aria-label='Закрыть'],.fold-trigger[aria-expanded=true]") ? "close" : event.target.closest("[aria-label='Настройки'],.fold-trigger,.menu-links button,.lobby-menu>button") ? "open" : "tap");
+      if (!(_event.target instanceof Element) || !_event.target.closest("button:enabled,a,summary,input[type=range]")) return;
+      if (document.documentElement.dataset.haptics === "on") impact(!!_event.target.closest(".actions"));
+      const key = _event.target.closest(".actions.choosing>.key:enabled");
+      if (key && motionEnabled()) {
+        const bounds = key.getBoundingClientRect();
+        const flash = document.createElement("i");
+        flash.className = "key-flash";
+        flash.setAttribute("aria-hidden", "true");
+        flash.style.left = bounds.left + bounds.width / 2 + "px";
+        flash.style.top = bounds.top + bounds.height / 2 + "px";
+        flash.style.width = Math.min(bounds.width, bounds.height * 1.8) + "px";
+        document.body.append(flash);
+        flash.addEventListener("animationend", () => flash.remove(), { once: true });
+        flash.addEventListener("animationcancel", () => flash.remove(), { once: true });
+        if (!flash.getAnimations().length) flash.remove();
+      }
+      if (_event.target.closest(".setting,.actions,input,.profile-id button,.skins") || location.pathname === "/playground") return;
+      cue(_event.target.closest("[aria-label='Закрыть'],.fold-trigger[aria-expanded=true]") ? "close" : _event.target.closest("[aria-label='Настройки'],.fold-trigger,.menu-links button,.lobby-menu>button") ? "open" : "tap");
     }
     document.addEventListener("pointerdown", activate);
     document.addEventListener("keydown", activate);
@@ -131,34 +145,34 @@ export function Arcade(_props: {
     for (const [key, value] of Object.entries(options())) if (key !== "mix") document.documentElement.dataset[key] = value ? "on" : "off";
     configureAudio(options().sound, options().mix);
   });
-  function save(next: typeof defaults) {
-    const enableAudio = next.sound && !options().sound;
-    setOptions(next);
-    configureAudio(next.sound, next.mix);
+  function save(_next: typeof defaults) {
+    const enableAudio = _next.sound && !options().sound;
+    setOptions(_next);
+    configureAudio(_next.sound, _next.mix);
     if (enableAudio) unlockAudio();
     try {
-      localStorage.setItem("pixel-settings", JSON.stringify(next));
+      localStorage.setItem("pixel-settings", JSON.stringify(_next));
     } catch {}
   }
-  function toggle(key: Setting) {
+  function toggle(_key: Setting) {
     const next = {
       ...options(),
-      [key]: !options()[key]
+      [_key]: !options()[_key]
     };
     save(next);
-    cue(next[key] ? "on" : "off");
-    if (key === "analytics") {
+    cue(next[_key] ? "on" : "off");
+    if (_key === "analytics") {
       if (next.analytics) track("visit");else disableMetrics();
     }
   }
-  function adjust(change: Partial<Mix>, enableSound = false) {
-    if (options().mix.mode === "off" && change.mode && change.mode !== "off") count("voice_on");
+  function adjust(_change: Partial<Mix>, _enableSound = false) {
+    if (options().mix.mode === "off" && _change.mode && _change.mode !== "off") count("voice_on");
     save({
       ...options(),
-      sound: enableSound || options().sound,
+      sound: _enableSound || options().sound,
       mix: {
         ...options().mix,
-        ...change
+        ..._change
       }
     });
   }
@@ -382,7 +396,7 @@ export function Controls(_props: {
             </div>
             <small role="status">{!arcadeState.options.sound ? textState.t("Включите «Звук», чтобы услышать тренера.") : !arcadeState.options.mix.speech ? textState.t("Увеличьте громкость голоса.") : hint()}</small>
           </div>
-          <button type="button" class="key" disabled={!arcadeState.options.sound || !arcadeState.options.mix.speech} onClick={() => void playVoice("preview-0", true)}><Icon name="play" />{textState.t("Пример голоса")}</button>
+          <button type="button" class="key" disabled={!arcadeState.options.sound || !arcadeState.options.mix.speech} onClick={() => void playVoiceAsync("preview-0", true)}><Icon name="play" />{textState.t("Пример голоса")}</button>
         </div>
       </Disclosure>
     </Popup>}

@@ -59,78 +59,78 @@ export const PROFILES: Record<Personality, BotProfile> = {
 
 const RANDOM_RANGE: Range = allCombos();
 
-const pick = (menu: ActionOption[], ...ids: string[]) => {
-  for (const id of ids) {
-    const o = menu.find((m) => m.id === id);
+const pick = (_menu: ActionOption[], ..._ids: string[]) => {
+  for (const id of _ids) {
+    const o = _menu.find((m) => m.id === id);
     if (o) return o.action;
   }
   return null;
 };
 
-const passive = (menu: ActionOption[]): PlayerAction => pick(menu, "check", "fold")!;
+const passive = (_menu: ActionOption[]): PlayerAction => pick(_menu, "check", "fold")!;
 
-function aggressiveIds(profile: BotProfile, rand: () => number): string[] {
-  const r = rand();
-  if (profile.aggression > 0.7) return r < 0.5 ? ["raise_big", "raise_medium", "all_in"] : ["raise_medium", "raise_big", "all_in"];
-  if (profile.aggression < 0.35) return ["raise_small", "raise_medium", "all_in"];
+function aggressiveIds(_profile: BotProfile, _rand: () => number): string[] {
+  const r = _rand();
+  if (_profile.aggression > 0.7) return r < 0.5 ? ["raise_big", "raise_medium", "all_in"] : ["raise_medium", "raise_big", "all_in"];
+  if (_profile.aggression < 0.35) return ["raise_small", "raise_medium", "all_in"];
   return r < 0.6 ? ["raise_medium", "raise_small", "all_in"] : ["raise_big", "raise_medium", "all_in"];
 }
 
 /** Choose an action for the bot at `s.toAct`. Rule-based with randomness. */
-export function botDecision(s: GameState, profile: BotProfile, rand: () => number = Math.random): PlayerAction {
-  const seat = s.toAct;
-  const me = s.players[seat];
-  const menu = actionMenu(s);
-  const toCall = Math.min(s.currentBet - me.committed, me.stack);
-  const potNow = pot(s);
+export function botDecision(_s: GameState, _profile: BotProfile, _rand: () => number = Math.random): PlayerAction {
+  const seat = _s.toAct;
+  const me = _s.players[seat];
+  const menu = actionMenu(_s);
+  const toCall = Math.min(_s.currentBet - me.committed, me.stack);
+  const potNow = pot(_s);
 
   const aggressive = () => {
-    const a = pick(menu, ...aggressiveIds(profile, rand));
+    const a = pick(menu, ...aggressiveIds(_profile, _rand));
     return a ?? pick(menu, "call", "check")!;
   };
-  const callOr = (fallback: PlayerAction) => pick(menu, "call", "check") ?? fallback;
+  const callOr = (_fallback: PlayerAction) => pick(menu, "call", "check") ?? _fallback;
 
-  if (s.street === "preflop") {
+  if (_s.street === "preflop") {
     const pct = classPercentile(handClass(me.hole[0], me.hole[1]));
-    const raises = s.history.filter((h) => h.street === "preflop" && (h.type === "raise" || h.type === "allin" || h.type === "bet")).length;
-    const jitter = (rand() - 0.5) * 0.06;
+    const raises = _s.history.filter((h) => h.street === "preflop" && (h.type === "raise" || h.type === "allin" || h.type === "bet")).length;
+    const jitter = (_rand() - 0.5) * 0.06;
     const p = pct + jitter;
     if (raises === 0) {
-      if (p < profile.pfr) return aggressive();
-      if (p < profile.vpip) return callOr(passive(menu));
+      if (p < _profile.pfr) return aggressive();
+      if (p < _profile.vpip) return callOr(passive(menu));
       return passive(menu);
     }
     // Facing a raise: tighten up, more for each re-raise and for big price relative to stack
     const tighten = Math.pow(0.4, raises - 1);
     const expensive = toCall > me.stack * 0.3 ? 0.4 : 1;
-    if (p < profile.pfr * 0.3 * tighten * expensive + (pct < 0.02 ? 1 : 0)) return aggressive();
-    if (p < (profile.vpip * 0.5 + profile.stickiness * 0.1) * tighten * expensive) return callOr(passive(menu));
+    if (p < _profile.pfr * 0.3 * tighten * expensive + (pct < 0.02 ? 1 : 0)) return aggressive();
+    if (p < (_profile.vpip * 0.5 + _profile.stickiness * 0.1) * tighten * expensive) return callOr(passive(menu));
     return passive(menu);
   }
 
   // Postflop: equity against random hands for each live opponent
-  const opps = s.players.filter((o, i) => i !== seat && !o.folded && !o.sittingOut).length;
+  const opps = _s.players.filter((o, i) => i !== seat && !o.folded && !o.sittingOut).length;
   const eq = equityVsRanges(
     me.hole,
-    s.board,
+    _s.board,
     Array.from({ length: opps }, () => RANDOM_RANGE),
     250,
-    rand
+    _rand
   ).equity;
   // Normalise equity for number of opponents so thresholds mean "relative strength"
   const strength = Math.min(1, eq * (opps + 1) * 0.5 + (opps > 1 ? 0.05 : 0));
 
   if (toCall === 0) {
-    if (strength > 0.75 && rand() < profile.aggression + 0.25) return aggressive();
-    if (strength > 0.5 && rand() < profile.aggression * 0.6) return aggressive();
-    if (rand() < profile.bluff) return aggressive();
+    if (strength > 0.75 && _rand() < _profile.aggression + 0.25) return aggressive();
+    if (strength > 0.5 && _rand() < _profile.aggression * 0.6) return aggressive();
+    if (_rand() < _profile.bluff) return aggressive();
     return passive(menu);
   }
 
   const potOdds = toCall / (potNow + toCall);
-  if (strength > 0.82 && rand() < profile.aggression) return aggressive();
-  const needed = potOdds * (1.25 - 0.7 * profile.stickiness);
-  if (eq > needed || (strength > 0.55 && rand() < profile.stickiness)) return callOr(passive(menu));
-  if (rand() < profile.bluff * 0.25) return aggressive();
+  if (strength > 0.82 && _rand() < _profile.aggression) return aggressive();
+  const needed = potOdds * (1.25 - 0.7 * _profile.stickiness);
+  if (eq > needed || (strength > 0.55 && _rand() < _profile.stickiness)) return callOr(passive(menu));
+  if (_rand() < _profile.bluff * 0.25) return aggressive();
   return passive(menu);
 }

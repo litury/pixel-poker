@@ -23,10 +23,10 @@ export interface BoardTexture {
 }
 
 /** Concrete menu of actions for the player to act, with sensible bet sizes. */
-export function actionMenu(s: GameState): ActionOption[] {
-  const l = legalActions(s);
-  const p = s.players[s.toAct];
-  const potNow = pot(s);
+export function actionMenu(_s: GameState): ActionOption[] {
+  const l = legalActions(_s);
+  const p = _s.players[_s.toAct];
+  const potNow = pot(_s);
   const opts: ActionOption[] = [];
   if (l.canFold) opts.push({ id: "fold", label: "Fold", action: { type: "fold" }, cost: 0 });
   if (l.canCheck) opts.push({ id: "check", label: "Check", action: { type: "check" }, cost: 0 });
@@ -40,15 +40,15 @@ export function actionMenu(s: GameState): ActionOption[] {
   if (l.canRaise) {
     const verb = l.isBet ? "Bet" : "Raise to";
     let sizes: { id: ActionId; to: number }[];
-    if (s.street === "preflop") {
-      const base = s.currentBet;
-      const limpers = s.players.filter((o) => !o.folded && o.committed === s.currentBet).length - 1;
-      const open = s.currentBet === s.bb;
+    if (_s.street === "preflop") {
+      const base = _s.currentBet;
+      const limpers = _s.players.filter((o) => !o.folded && o.committed === _s.currentBet).length - 1;
+      const open = _s.currentBet === _s.bb;
       sizes = open
         ? [
-            { id: "raise_small", to: Math.round(s.bb * (2.5 + limpers)) },
-            { id: "raise_medium", to: Math.round(s.bb * (3 + limpers)) },
-            { id: "raise_big", to: Math.round(s.bb * (4 + limpers)) },
+            { id: "raise_small", to: Math.round(_s.bb * (2.5 + limpers)) },
+            { id: "raise_medium", to: Math.round(_s.bb * (3 + limpers)) },
+            { id: "raise_big", to: Math.round(_s.bb * (4 + limpers)) },
           ]
         : [
             { id: "raise_small", to: Math.round(base * 2.5) },
@@ -58,9 +58,9 @@ export function actionMenu(s: GameState): ActionOption[] {
     } else {
       const potAfterCall = potNow + l.callAmount;
       sizes = [
-        { id: "raise_small", to: Math.round(s.currentBet + potAfterCall * 0.33) },
-        { id: "raise_medium", to: Math.round(s.currentBet + potAfterCall * 0.66) },
-        { id: "raise_big", to: Math.round(s.currentBet + potAfterCall * 1.0) },
+        { id: "raise_small", to: Math.round(_s.currentBet + potAfterCall * 0.33) },
+        { id: "raise_medium", to: Math.round(_s.currentBet + potAfterCall * 0.66) },
+        { id: "raise_big", to: Math.round(_s.currentBet + potAfterCall * 1.0) },
       ];
     }
     const seen = new Set<number>();
@@ -74,7 +74,7 @@ export function actionMenu(s: GameState): ActionOption[] {
         label: `${verb} ${to}`,
         action: { type: l.isBet ? "bet" : "raise", amount: to },
         cost,
-        potFraction: (to - s.currentBet) / Math.max(1, potNow + l.callAmount),
+        potFraction: (to - _s.currentBet) / Math.max(1, potNow + l.callAmount),
       });
     }
     opts.push({
@@ -82,7 +82,7 @@ export function actionMenu(s: GameState): ActionOption[] {
       label: `All-in ${l.maxRaiseTo}`,
       action: { type: "allin" },
       cost: p.stack,
-      potFraction: (l.maxRaiseTo - s.currentBet) / Math.max(1, potNow + l.callAmount),
+      potFraction: (l.maxRaiseTo - _s.currentBet) / Math.max(1, potNow + l.callAmount),
     });
   } else if (l.canCall && l.callAmount === p.stack) {
     // Calling puts us all-in; relabel for clarity
@@ -92,11 +92,11 @@ export function actionMenu(s: GameState): ActionOption[] {
   return opts;
 }
 
-function boardTexture(board: Card[]): BoardTexture | null {
-  if (board.length < 3) return null;
-  const ranks = board.map(rankOf).sort((a, b) => b - a);
+function boardTexture(_board: Card[]): BoardTexture | null {
+  if (_board.length < 3) return null;
+  const ranks = _board.map(rankOf).sort((a, b) => b - a);
   const suits = [0, 0, 0, 0];
-  for (const c of board) suits[suitOf(c)]++;
+  for (const c of _board) suits[suitOf(c)]++;
   const maxSuit = Math.max(...suits);
   const paired = new Set(ranks).size < ranks.length;
   const uniq = [...new Set(ranks)];
@@ -133,15 +133,15 @@ export interface SpotFacts {
   texture: BoardTexture | null;
 }
 
-export function spotFacts(s: GameState, seat: number): SpotFacts {
-  const p = s.players[seat];
-  const potNow = pot(s);
-  const toCall = Math.max(0, Math.min(s.currentBet - p.committed, p.stack));
-  const opps = s.players.filter((o, i) => i !== seat && !o.folded && !o.sittingOut);
+export function spotFacts(_s: GameState, _seat: number): SpotFacts {
+  const p = _s.players[_seat];
+  const potNow = pot(_s);
+  const toCall = Math.max(0, Math.min(_s.currentBet - p.committed, p.stack));
+  const opps = _s.players.filter((o, i) => i !== _seat && !o.folded && !o.sittingOut);
   const effectiveStack = Math.min(p.stack, Math.max(0, ...opps.map((o) => o.stack)));
   return {
-    street: s.street,
-    position: positionName(s, seat),
+    street: _s.street,
+    position: positionName(_s, _seat),
     pot: potNow,
     toCall,
     potOdds: toCall > 0 ? toCall / (potNow + toCall) : null,
@@ -149,6 +149,6 @@ export function spotFacts(s: GameState, seat: number): SpotFacts {
     effectiveStack,
     spr: potNow > 0 ? effectiveStack / potNow : 0,
     playersInHand: opps.length + 1,
-    texture: boardTexture(s.board),
+    texture: boardTexture(_s.board),
   };
 }

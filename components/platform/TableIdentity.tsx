@@ -9,44 +9,44 @@ import { loginProof } from "./host";
 import { manualPortrait, usePortrait } from "./portrait";
 const changed = "pixel-table-identity";
 const temporary = new Map<string, string>();
-function subscribe(refresh: () => void) {
-  window.addEventListener(changed, refresh);
-  window.addEventListener("storage", refresh);
+function subscribe(_refresh: () => void) {
+  window.addEventListener(changed, _refresh);
+  window.addEventListener("storage", _refresh);
   return () => {
-    window.removeEventListener(changed, refresh);
-    window.removeEventListener("storage", refresh);
+    window.removeEventListener(changed, _refresh);
+    window.removeEventListener("storage", _refresh);
   };
 }
-function preference(key: string) {
-  if (temporary.has(key)) return temporary.get(key)!;
+function preference(_key: string) {
+  if (temporary.has(_key)) return temporary.get(_key)!;
   try {
-    return localStorage.getItem(key);
+    return localStorage.getItem(_key);
   } catch {
     return null;
   }
 }
-function accountKey(id: string) {
-  return "pixel-table-identity:" + id;
+function accountKey(_id: string) {
+  return "pixel-table-identity:" + _id;
 }
-function sharing(choice: string | null) {
-  const shareFullName = choice === "full" || choice === "linked";
-  const shareLink = choice === "linked" || choice === "name-linked";
+function sharing(_choice: string | null) {
+  const shareFullName = _choice === "full" || _choice === "linked";
+  const shareLink = _choice === "linked" || _choice === "name-linked";
   return {
-    shareTelegram: choice === null || choice === "name" || shareFullName || shareLink,
+    shareTelegram: _choice === null || _choice === "name" || shareFullName || shareLink,
     shareFullName,
     shareLink
   };
 }
-export function telegramSharing(proof: string) {
+export function telegramSharing(_proof: string) {
   if (gamePlatform() === "vk") {
-    const id = new URLSearchParams(proof).get("vk_user_id");
+    const id = new URLSearchParams(_proof).get("vk_user_id");
     return {
       shareVK: !!id && preference(accountKey("vk:" + id)) === "photo",
       hidePhoto: manualPortrait("vk:" + id)
     };
   }
   if (gamePlatform() !== "telegram") return {};
-  const preview = telegramPreview(proof);
+  const preview = telegramPreview(_proof);
   if (!preview) return {};
   const settings = sharing(preference(accountKey(preview.id)));
   return manualPortrait("telegram:" + preview.id) ? {
@@ -64,9 +64,9 @@ export function TableIdentity(_props: {
   children?: JSX.Element;
 }) {
   const contentView = () => {
-    if (gamePlatform() === "vk" && !_props.children) return <VKChoice />;
+    if (gamePlatform() === "vk" && !("children" in _props)) return <VKChoice />;
     if (gamePlatform() !== "telegram") return _props.children ?? null;
-    return <TelegramChoice>{_props.children}</TelegramChoice>;
+    return "children" in _props ? <TelegramChoice>{_props.children}</TelegramChoice> : <TelegramChoice />;
   };
   return <>{contentView()}</>;
 }
@@ -110,16 +110,16 @@ function TelegramChoice(_props: {
   const textState = useText();
   const state = observe(subscribe, snapshot);
   const contentView = () => {
-    if (!model.state) return _props.children ? <><MenuLoading label="Telegram" /><ConnectionIssue /></> : null;
-    if (_props.children || model.state === "alias") return _props.children ?? null;
+    if (!model.state) return "children" in _props ? <><MenuLoading label="Telegram" /><ConnectionIssue /></> : null;
+    if ("children" in _props || model.state === "alias") return _props.children ?? null;
     const [preview, choice] = JSON.parse(model.state) as [NonNullable<ReturnType<typeof telegramPreview>>, string | null];
-    function choose(value: "name" | "name-linked" | "full" | "linked" | "alias") {
+    function choose(_value: "name" | "name-linked" | "full" | "linked" | "alias") {
       const key = accountKey(preview.id);
       try {
-        localStorage.setItem(key, value);
+        localStorage.setItem(key, _value);
         temporary.delete(key);
       } catch {
-        temporary.set(key, value);
+        temporary.set(key, _value);
       }
       window.dispatchEvent(new Event(changed));
     }

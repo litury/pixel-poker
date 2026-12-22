@@ -2,7 +2,7 @@ import { For } from "solid-js";
 import { createSignal, Show } from "solid-js";
 import { PlayingCard, Avatar } from "@/components/cards";
 import { Controls } from "@/components/arcade";
-import { cue, foley, playVoice } from "@/components/arcade/audio";
+import { cue, foley, playVoiceAsync } from "@/components/arcade/audio";
 export default function Playground() {
   const [deal, repeat] = createSignal(0);
   return <main class="lab">
@@ -32,7 +32,7 @@ export default function Playground() {
       <button class="key" onClick={() => cue("turn")}>Ваш ход</button>
       <button class="key" onClick={() => cue("warning")}>Таймер</button>
       <button class="key red" onClick={() => foley("fold")}>Сброс</button>
-      <button class="key" onClick={() => void playVoice("preview-0", true)}>Тренер</button>
+      <button class="key" onClick={() => void playVoiceAsync("preview-0", true)}>Тренер</button>
       <Show keyed when={String(deal())}>{_key => <div class="board">{<For each={[32, 36, 40, 44, 48]}>{(card, index) => <PlayingCard highlight card={card} delay={index() * 100} />}</For>}</div>}</Show>
     </section>
     <section class="frame">

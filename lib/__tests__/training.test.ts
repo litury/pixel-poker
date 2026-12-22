@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {useGame} from "../../store/game";
-import {archiveHand,clearArchive,readArchive} from "../training/archive";
+import {archiveHand,clearArchive,readArchive,selectArchiveOwner} from "../training/archive";
 import {applyAction,newHand} from "../game";
 import { emptyPractice, newProfile, readPractice, readProfile, recordTrainingHand, saveProfile, trainingTip } from "../training";
 
@@ -11,7 +11,27 @@ it("даёт одну подсказку только после повторя�
 });
 
 afterEach(() => {
+  selectArchiveOwner();
   vi.unstubAllGlobals();
+});
+
+it("waits for confirmation before accepting a second action and clears state on owner change",()=>{
+  const state=useGame.getState();
+  const send=vi.fn();
+  const game=newHand(state.seats.map(seat=>({...seat,stack:200})),3);
+  try{
+    state.enterRoom(send);
+    state.applyRoomView({game,code:"ABCDE",mySeatId:state.heroId,seats:[],started:true,
+      hostSeatId:null,turnDeadline:null,nextHandAt:null,serverNow:Date.now()});
+    state.humanAct({type:"call"});
+    state.humanAct({type:"fold"});
+    expect(send).toHaveBeenCalledTimes(1);
+    state.cancelRoomAction();
+    state.humanAct({type:"fold"});
+    expect(send).toHaveBeenCalledTimes(2);
+    state.resetOwner();
+    expect(useGame.getState()).toMatchObject({room:null,game:null,history:[],decisions:[],advice:null});
+  }finally{useGame.setState(state);}
 });
 
 it("таймер делает бесплатный чек один раз и игнорирует паузу и старый ход",()=>{
@@ -84,6 +104,7 @@ it("после пропуска десятой раздачи показывае
     expect(readArchive("solo")[0].hand).toBe(11);
     expect(readArchive("room")).toEqual([]);
     archiveHand("room",record);
+    archiveHand("room",record);
     online.clear();
     expect(readArchive("room")).toHaveLength(1);
     entries.set("pixel-archive-owner","second");
@@ -92,9 +113,19 @@ it("после пропуска десятой раздачи показывае
     expect(clearArchive("room")).toBe(true);
     expect(readArchive("room")).toHaveLength(0);
     online.set("pixel-hands-v1",JSON.stringify([record]));
-    expect(readArchive("room")).toHaveLength(1);
-    expect(online.size).toBe(0);
+    expect(readArchive("room")).toHaveLength(0);
+    expect(online.size).toBe(1);
+    entries.set("pixel-hands-v1",JSON.stringify([record]));
+    selectArchiveOwner("first");
     expect(readArchive("solo")).toHaveLength(50);
+    clearArchive("solo");
+    archiveHand("solo",record);
+    selectArchiveOwner("second");
+    expect(readArchive("solo")).toHaveLength(0);
+    selectArchiveOwner("first");
+    expect(readArchive("solo")).toHaveLength(1);
+    selectArchiveOwner();
+    expect(readArchive("solo")).toHaveLength(0);
   } finally {
     useGame.setState(initial);
   }

@@ -61,31 +61,50 @@ html[data-light="2"] .stage .cloth {filter:hue-rotate(115deg)}
 @media (max-width:760px), (max-aspect-ratio:4/5) {
   .game-shell .console.coached {grid-template-rows:92px 46px;gap:7px}
   .game-shell .coach .radio-prompt {font-size:clamp(12px,3.55vw,15px)}
-  .game-shell .console.coached:has(.wager) .coach {display:none}
-  .game-shell .console.coached:has(.wager) .actions {grid-row:1/-1}
-  .game-shell .console.coached .wager {grid-template-columns:44px 1fr 44px;grid-template-rows:44px 44px 46px;gap:4px}
+  .game-shell .console.coached:has(.wager) {grid-template-rows:46px 92px}
+  .game-shell .console.coached:has(.deal-panel) {grid-template-rows:60px 78px}
+  .game-shell .console .actions:has(.deal-panel) {height:78px}
+  .deal-panel {grid-template-rows:29px 44px;gap:5px}
+  .deal-panel :is(.deck-strip,.deal-strip) {--size:24px}
+  .deal-panel .time-rail {height:3px;margin-top:1px}
+  .game-shell .console:has(.deal-panel) .coach {padding-block:0}
+  .game-shell .console:has(.deal-panel) .coach-switches {display:flex}
+  .game-shell .console:has(.deal-panel) .radio-prompt {font-size:12px}
+  .console:has(.wager) .coach-switches {display:flex}
+  .console:has(.wager) .coach .radio {width:27px}
+  .game-shell .console.coached .wager {grid-template-columns:44px 44px minmax(36px,1fr) 44px minmax(100px,29%);grid-template-rows:44px 44px;gap:4px}
   .game-shell .console.coached .wager .presets {display:flex;font-size:12px}
   .game-shell .wager .presets button {font-size:12px;min-height:44px}
-  .game-shell .wager .cancel {grid-column:1;grid-row:3}
-  .game-shell .wager .submit-bet {grid-column:2/-1;grid-row:3;flex-direction:row;gap:6px;font-size:14px}
+  .game-shell .wager .cancel {grid-column:1;grid-row:2}
+  .game-shell .wager .submit-bet {grid-column:5;grid-row:2;min-width:0;gap:1px;font-size:12px}
+}
+@media (max-width:760px), (max-aspect-ratio:4/5), (max-height:560px) {
+  .console:has(.wager) .coach-copy>span,.console:has(.wager) .intro-tip,.console:has(.wager) .coach-context {display:none}
+  .console:has(.wager) .coach-copy {display:block}
+  .console:has(.wager) .coach-copy small {display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @media (orientation:landscape) and (max-height:560px) {
   .game-shell:has(.move-feed) {grid-template-rows:44px minmax(0,1fr) 44px}
   .game-shell .console .coach .coach-voice {min-height:44px;right:0}
   .game-shell .coach .radio-prompt {min-height:0;font-size:12px}
-  .game-shell .console.coached:has(.wager) .coach {display:none}
+  .game-shell .console.coached:has(.wager) .coach {height:auto;min-height:44px;flex-direction:row;padding:1px 5px}
+  .game-shell .console.coached:has(.wager) .coach-switches {display:none}
+  .game-shell .console.coached:has(.wager) .radio-prompt {margin-right:40px}
   .game-shell .console.coached:has(.wager) .actions {height:auto}
   .game-shell .console.coached .wager {grid-template-columns:44px 1fr 44px;grid-template-rows:auto 44px 44px}
   .game-shell .console.coached .wager .presets {display:grid;grid-template-columns:1fr 1fr}
   .game-shell .wager .presets input {grid-column:1/-1;width:100%}
   .game-shell .console .wager .cancel,.game-shell .console .wager .submit-bet {grid-row:3}
+  .game-shell .console .wager .submit-bet {grid-column:2/-1}
 }
 @media (orientation:landscape) and (max-height:380px) {
+  .game-shell .console.coached .wager .presets {grid-template-columns:repeat(4,1fr)}
+  .game-shell .console.coached .wager .presets button {font-size:10px;padding:0;min-height:44px}
   .game-shell .console.coached .actions:not(:has(.wager)) {height:95px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:44px 44px;gap:6px;width:100%}
   .game-shell .console.coached .actions:not(:has(.wager))>:last-child {grid-column:1/-1}
   .game-shell .console.coached .actions:not(:has(.wager))>:only-child {grid-row:1/-1}
   .game-shell .console.coached .actions.choosing>.key {font-size:12px}
-  .game-shell .console.coached :is(.coach,.move-log) {height:clamp(128px,calc(100dvh - 180px),148px)}
+  .game-shell .console.coached .coach {height:clamp(128px,calc(100dvh - 180px),148px)}
   .game-shell .coach-copy small {font-size:11px}
   .game-shell:has(.move-feed) .stage .seat0 {top:77%}
   .game-shell .coach-copy .intro-tip {display:none}

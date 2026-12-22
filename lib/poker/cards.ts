@@ -7,37 +7,37 @@ type Suit = (typeof SUITS)[number];
 /** Card encoded as 0..51: rankIndex * 4 + suitIndex. rankIndex 0 = deuce, 12 = ace. */
 export type Card = number;
 
-export const rankOf = (c: Card) => c >> 2;
-export const suitOf = (c: Card) => c & 3;
+export const rankOf = (_c: Card) => _c >> 2;
+export const suitOf = (_c: Card) => _c & 3;
 
-function cardFromString(s: string): Card {
-  const r = RANKS.indexOf(s[0].toUpperCase() as Rank);
-  const su = SUITS.indexOf(s[1].toLowerCase() as Suit);
-  if (r < 0 || su < 0) throw new Error(`Bad card: ${s}`);
+function cardFromString(_s: string): Card {
+  const r = RANKS.indexOf(_s[0].toUpperCase() as Rank);
+  const su = SUITS.indexOf(_s[1].toLowerCase() as Suit);
+  if (r < 0 || su < 0) throw new Error(`Bad card: ${_s}`);
   return r * 4 + su;
 }
 
-export const cardToString = (c: Card) => RANKS[rankOf(c)] + SUITS[suitOf(c)];
+export const cardToString = (_c: Card) => RANKS[rankOf(_c)] + SUITS[suitOf(_c)];
 
-export const cards = (s: string): Card[] =>
-  s.trim().split(/\s+/).filter(Boolean).map(cardFromString);
+export const cards = (_s: string): Card[] =>
+  _s.trim().split(/\s+/).filter(Boolean).map(cardFromString);
 
 export const fullDeck = (): Card[] => Array.from({ length: 52 }, (_, i) => i);
 
 /** Uniform random int in [0, n). Uses crypto when available. */
-function randInt(n: number): number {
+function randInt(_n: number): number {
   if (typeof crypto !== "undefined" && crypto.getRandomValues) {
     const buf = new Uint32Array(1);
     crypto.getRandomValues(buf);
-    return buf[0] % n;
+    return buf[0] % _n;
   }
-  return Math.floor(Math.random() * n);
+  return Math.floor(Math.random() * _n);
 }
 
-export function shuffle<T>(arr: T[], rand: (n: number) => number = randInt): T[] {
-  const a = arr.slice();
+export function shuffle<T>(_arr: T[], _rand: (n: number) => number = randInt): T[] {
+  const a = _arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
-    const j = rand(i + 1);
+    const j = _rand(i + 1);
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;

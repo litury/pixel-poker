@@ -14,8 +14,6 @@
 # testing
 /coverage
 
-# next.js
-/.next/
 /out/
 
 # production
@@ -33,16 +31,14 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
-
-# vercel
-.vercel
+.dev.vars
+*.dump
+*.dump.gpg
+*.key
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 !.env.example
-.dev.vars
-.wrangler
 /.art-drafts/
 /.visual/
 proj-str.md

@@ -1,15 +1,14 @@
+import { createSoloTurns } from "./soloTurns";
 import { createSnapshot } from "./snapshot";
-import { createOpponentReads } from "./opponentReads";
-import {coachStatus} from "@/lib/coach/status";
-import {beginTraining,campaignMove,count,firstAction,track} from "@/lib/analytics";
+import {beginTable,beginTraining,campaignMove,count,firstAction,observeHand,track} from "@/lib/analytics";
 import { archiveHand, type HandRecord, type DecisionRecord } from "@/lib/training/archive";
 import { emptyPractice, readPractice, recordTrainingHand, SERIES_LENGTH, type Practice } from "@/lib/training";
 import { applyAction, applyTimeout, GameState, legalActions, newHand, PlayerAction, pot, payout } from "@/lib/game";
 import { botDecision, Personality, PROFILES, rivals } from "@/lib/game/bots";
-import { shuffle } from "@/lib/poker/cards";
+import { shuffle } from "@/lib/poker";
 import {buildReplay,updateStats} from "./handSummary";
 import {evaluate} from "@/lib/poker/evaluator";
-import {calculateAsync,cancelCalculation} from "@/lib/coach/workerClient";
+import { createAdvice } from "./advice";
 import type {Analysis} from "@/lib/coach/analysis";
 import type { ActionId, ActionOption, SpotFacts } from "@/lib/poker/spot";
 import type { EvEstimate } from "@/lib/poker/ev";
@@ -18,7 +17,7 @@ import {
   closestOption,
   decisionGrade,
 } from "@/lib/coach/analysis";
-import type { DecideResponse, ReadResponse, SessionStats } from "@/lib/jev/types";
+import type { DecideResponse, SessionStats } from "@/lib/coach/types";
 import type { ClientMessage, RoomView } from "@/lib/room/protocol";
 
 const HERO_ID = "hero";
@@ -42,7 +41,7 @@ interface Advice {
   decision: DecideResponse;
 }
 
-interface Store {
+export interface Store {
   practice: Practice;
   reward:string;
   seats: Seat[];
@@ -50,8 +49,6 @@ interface Store {
   button: number;
   handNumber: number;
   mode: "coach" | "quiz";
-  jev: { checked: boolean; available: boolean };
-  reads: Record<string, ReadResponse>;
   stats: Record<string, SessionStats>;
   advice: Advice | null;
   decisions: DecisionRecord[];
@@ -71,10 +68,9 @@ interface Store {
   /** Server clock minus local clock, for countdowns. */
   clockSkew: number;
 
-  initAsync(): Promise<void>;
+  init(): void;
+  resetOwner():void;
   pauseSolo(paused:boolean):void;
-  /** Ask the server whether Jev is configured. */
-  checkJevAsync(): Promise<void>;
   startHand(): void;
   skipFoldedHand(): void;
   fastFold(game:GameState):void;
@@ -86,19 +82,16 @@ interface Store {
   /** Switch the store into multiplayer mode, sending actions with `send`. */
   enterRoom(send: (msg: ClientMessage) => void): void;
   applyRoomView(view: RoomView): void;
+  cancelRoomAction():void;
   setCoach(on: boolean): void;
   setAutoPlay(on:boolean):void;
   react(face:number):void;
+  dealNow(hand:number):void;
 }
 
-let botTimer: ReturnType<typeof setTimeout> | null = null;
 let heroStackAtStart = START_STACK;
 let sendToRoom: ((msg: ClientMessage) => void) | null = null;
-/** Room mode: history entries already processed (to trigger opponent reads for new actions). */
-let seenHistory = 0;
 let finishedHand = -1;
-/** "hand:step" the latest advice request was made for, so each turn is analysed once. */
-let adviceFor = "";
 
 function makeSeats(): Seat[] {
   const personalities = shuffle<Personality>(["rock", "tag", "lag", "station", "maniac"]);
@@ -109,81 +102,12 @@ function makeSeats(): Seat[] {
 }
 
 export const useGame = createSnapshot<Store>((set, get) => {
-  const opponents = createOpponentReads(get, (_id, _read) => {
-    set(_state => ({ reads: { ..._state.reads, [_id]: _read } }));
-  });
-  const { baseRead, requestRead } = opponents;
-  let paused=false;
-  // ---------- helpers ----------
-  const tick = () => {
-    const { game } = get();
-    if (!game) return;
-    if (game.handOver) return finishHand();
-    if(paused || get().manualPause) return;
-    const p = game.players[game.toAct];
-    if (p.id === get().heroId) void requestAdviceAsync();
-    else {
-      if (botTimer) clearTimeout(botTimer);
-      if(!get().botDelayMs) return;
-      const style = get().seats.find(seat=>seat.id===p.id)?.personality;
-      const tempo = style ? 1.25 - PROFILES[style].aggression * .65 : 1;
-      const folded=game.players.find(player=>player.id===get().heroId)?.folded;
-      const delay=get().botDelayMs*tempo;
-      botTimer=setTimeout(botAct,folded?Math.min(delay,190):delay);
-    }
-  };
+  const coachRequests = createAdvice(get, set);
+  let pending:{hand:number;step:number;hero:string;action:PlayerAction;record?:DecisionRecord;automatic:boolean}|undefined;
+  let usedAuto=false;
+  const turns = createSoloTurns(get, set, () => finishHand(), coachRequests.requestAdviceAsync);
+  const { tick } = turns;
 
-  const botAct = () => {
-    const { game, seats } = get();
-    if (!game || game.handOver || paused || get().manualPause || get().kind!=="solo") return;
-    const p = game.players[game.toAct];
-    if (p.id === get().heroId) return;
-    const seat = seats.find((s) => s.id === p.id)!;
-    const action = botDecision(game, PROFILES[seat.personality!]);
-    const next = applyAction(game, action);
-    set({ game: next });
-    void requestRead(p.id);
-    tick();
-  };
-
-  const requestAdviceAsync = async () => {
-    const g0 = get().game!;
-    const step = g0.history.length;
-    const key = `${g0.handNumber}:${step}`;
-    adviceFor = key;
-    const stale = () => {
-      const g = get().game;
-      return !g || g.handOver || adviceFor!==key || g.players[0]?.id!==g0.players[0]?.id || `${g.handNumber}:${g.history.length}` !== key;
-    };
-    // Wait (briefly) for opponent reads still in flight, so the decision uses the freshest reads
-    await opponents.waitAsync();
-    if (stale()) return;
-    const g = get().game!;
-    const heroSeat = g.players.findIndex((p) => p.id === get().heroId);
-    if (heroSeat < 0) return;
-    const reads: Record<string, ReadResponse> = {};
-    for (const p of g.players) if (p.id !== get().heroId) reads[p.id] = get().reads[p.id] ?? baseRead(p.id, g);
-
-    // Let the UI paint "thinking" before the synchronous equity crunch
-    await new Promise((r) => setTimeout(r, 16));
-    if(stale()) return;
-    const a = await calculateAsync(g, heroSeat, reads);
-    if(!a || stale()) return;
-    let decision = a.decision;
-    if (get().jev.available && !a.strategy) {
-      try {
-        const r = await fetch("/api/decide", { method: "POST", body: JSON.stringify(a.request), signal:AbortSignal.timeout(1500) });
-        if (!r.ok) throw new Error((await r.json()).error ?? r.statusText);
-        decision = (await r.json()) as DecideResponse;
-      } catch {
-        decision=a.decision;
-      }
-    }
-    if (stale()) return;
-    set({
-      advice: { step, facts: a.facts, menu: a.menu, equity: a.equity, evs: a.evs, decision, strategy:a.strategy,draw:a.draw },
-    });
-  };
 
   const finishHand = () => {
     const { game, stats } = get();
@@ -191,11 +115,12 @@ export const useGame = createSnapshot<Store>((set, get) => {
     const next=updateStats(game,stats);
     const hero = game.players.find((p) => p.id === get().heroId);
     if (!hero) return set({ stats: next, advice: null });
+    observeHand(game.handNumber,true);
     const replay=buildReplay(game,hero,heroStackAtStart);
     const record = { hand: game.handNumber, decisions: get().decisions, net: hero.stack - heroStackAtStart,replay };
     if (get().kind === "solo") {
       const category = game.street === "showdown" && !hero.folded ? evaluate([...hero.hole, ...game.board]) >> 20 : -1;
-      if(game.history.some(event=>event.timedOut)) set({reward:""});
+      if(usedAuto || game.history.some(event=>event.timedOut)) set({reward:""});
       else set(recordTrainingHand(get().practice, { ...record, category }));
       track("hand_end");
       if(record.net>0) count("solo_win");
@@ -212,8 +137,6 @@ export const useGame = createSnapshot<Store>((set, get) => {
     button: 0,
     handNumber: 0,
     mode: "coach",
-    jev: { checked: false, available: false },
-    reads: {},
     stats: {},
     advice: null,
     decisions: [],
@@ -221,37 +144,24 @@ export const useGame = createSnapshot<Store>((set, get) => {
     botDelayMs: 440,
     manualPause:false,
     suspended:false,
-    setTempo(delay){
-      if(get().kind!=="solo") return;
-      set({botDelayMs:delay});
-      try{localStorage.setItem("pixel-tempo",String(delay));}catch{}
-      if(botTimer) clearTimeout(botTimer);
-      const {game,heroId}=get();
-      if(game && !game.handOver && game.players[game.toAct]?.id!==heroId) tick();
-    },
-    togglePause(){
-      if(get().kind!=="solo") return;
-      set({manualPause:!get().manualPause});
-      if(botTimer) clearTimeout(botTimer);
-      const {game,heroId}=get();
-      if(game && !game.handOver && game.players[game.toAct]?.id!==heroId) tick();
-    },
-    nextBot(){if(get().botDelayMs===0) botAct();},
+    ...turns.controls,
     kind: "solo",
     heroId: HERO_ID,
     coachOn: true,
     room: null,
     clockSkew: 0,
 
-    pauseSolo(value){
-      if(get().kind!=="solo" || paused===value) return;
-      paused=value;
-      set({suspended:value});
-      if(botTimer) clearTimeout(botTimer);
-      const game=get().game;
-      if(!paused && game && !game.handOver && game.players[game.toAct]?.id!==get().heroId) tick();
+    resetOwner(){
+      turns.cancel();
+      coachRequests.cancel();
+      pending=undefined;
+      sendToRoom=null;
+      finishedHand=-1;
+      set({kind:"solo",heroId:HERO_ID,game:null,room:null,seats:makeSeats(),handNumber:0,
+        history:[],decisions:[],advice:null,stats:{},reward:"",skipped:undefined,practice:readPractice(),
+        manualPause:false,suspended:false,coachOn:true});
     },
-    async initAsync() {
+    init() {
       try{
         const delay=Number(localStorage.getItem("pixel-tempo")??440);
         if([0,440,900,1550].includes(delay)) set({botDelayMs:delay});
@@ -260,25 +170,18 @@ export const useGame = createSnapshot<Store>((set, get) => {
       if (get().kind === "room") {
         // Coming back from a room: reset to a fresh solo table
         sendToRoom = null;
-        set({ kind: "solo", heroId: HERO_ID, coachOn: true, room: null, game: null, seats: makeSeats(), stats: {}, reads: {}, history: [], decisions: [], handNumber: 0, advice: null, skipped:undefined });
+        set({ kind: "solo", heroId: HERO_ID, coachOn: true, room: null, game: null, seats: makeSeats(), stats: {}, history: [], decisions: [], handNumber: 0, advice: null, skipped:undefined });
       }
       if (get().kind==="solo" && !get().game) {
         beginTraining();
         get().startHand();
       }
-      if (!get().jev.checked) await get().checkJevAsync();
-    },
-
-    async checkJevAsync() {
-      const {jev}=await coachStatus();
-      set({jev:{checked:true,available:jev}});
     },
 
     startHand() {
-      cancelCalculation();
-      if (botTimer) clearTimeout(botTimer);
-      opponents.clear();
-      adviceFor="";
+      usedAuto=false;
+      coachRequests.cancel();
+      turns.cancel();
       const { seats, game, button, handNumber } = get();
       const stacks = new Map(game?.players.map((p) => [p.id, p.stack]) ?? []);
       // Cash game: anyone who busted auto-rebuys to 100 big blinds
@@ -290,17 +193,16 @@ export const useGame = createSnapshot<Store>((set, get) => {
       }));
       const nextButton = game ? (button + 1) % seats.length : Math.floor(Math.random() * seats.length);
       const g = newHand(seatInfo, nextButton, { handNumber: handNumber + 1 });
+      observeHand(g.handNumber);
       heroStackAtStart = seatInfo.find((s) => s.id === HERO_ID)!.stack;
-      const reads: Record<string, ReadResponse> = {};
-      for (const p of g.players) if (p.id !== HERO_ID) reads[p.id] = baseRead(p.id, g);
-      set({ game: g, button: g.button, handNumber: handNumber + 1, decisions: [], advice: null, reads });
+      set({ game: g, button: g.button, handNumber: handNumber + 1, decisions: [], advice: null });
       tick();
     },
 
-    fastFold(game){
+    fastFold(_game){
       const state=get();
-      if(state.kind!=="solo" || state.game!==game || game.handOver || paused || state.manualPause ||
-        game.players[game.toAct]?.id!==HERO_ID || !legalActions(game).canFold) return;
+      if(state.kind!=="solo" || state.game!==_game || _game.handOver || get().suspended || state.manualPause ||
+        _game.players[_game.toAct]?.id!==HERO_ID || !legalActions(_game).canFold) return;
       state.humanAct({type:"fold"},"fold");
       if(get().game?.handOver){
         if(get().practice.hands!==SERIES_LENGTH) get().startHand();
@@ -310,7 +212,7 @@ export const useGame = createSnapshot<Store>((set, get) => {
     skipFoldedHand() {
       const {game,kind,seats}=get();
       if(kind!=="solo" || !game || game.handOver || !game.players.find(player=>player.id===HERO_ID)?.folded) return;
-      if(botTimer) clearTimeout(botTimer);
+      turns.cancel();
       let next=game;
       while(!next.handOver){
         const actor=next.players[next.toAct];
@@ -329,36 +231,40 @@ export const useGame = createSnapshot<Store>((set, get) => {
       }
     },
 
-    expireTurn(hand,step){
+    expireTurn(_hand,_step){
       const {kind,game,manualPause,heroId}=get();
-      if(kind!=="solo" || manualPause || paused || !game || game.handOver ||
-        game.handNumber!==hand || game.history.length!==step || game.players[game.toAct]?.id!==heroId) return;
-      cancelCalculation();
-      adviceFor="";
+      if(kind!=="solo" || manualPause || get().suspended || !game || game.handOver ||
+        game.handNumber!==_hand || game.history.length!==_step || game.players[game.toAct]?.id!==heroId) return;
+      coachRequests.cancel();
       set({game:applyTimeout(game),advice:null});
       tick();
     },
 
-    humanAct(action, optionId, automatic=false) {
-      if(get().kind==="solo" && (get().manualPause || paused)) return;
+    humanAct(_action, _optionId, _automatic=false) {
+      if(get().kind==="solo" && (get().manualPause || get().suspended)) return;
       const { game, advice } = get();
       if (!game || game.handOver || game.players[game.toAct]?.id !== get().heroId) return;
-      if(!automatic) campaignMove();
-      cancelCalculation();
-      adviceFor="";
-      const menuOpt = advice?.menu.find((o) => o.id === optionId);
+      const online=get().kind==="room";
+      if(online && pending) return;
+      if(!online && !_automatic) {
+        campaignMove();
+        firstAction();
+      }
+      coachRequests.cancel();
+      const menuOpt = advice?.menu.find((o) => o.id === _optionId);
       const chosen: ActionId =
-        optionId ??
-        (action.type === "allin"
+        _optionId ??
+        (_action.type === "allin"
           ? "all_in"
-          : action.amount !== undefined && advice
-            ? closestOption(advice.menu, action.amount, game.players[game.toAct].committed + game.players[game.toAct].stack)
-            : (action.type as ActionId));
+          : _action.amount !== undefined && advice
+            ? closestOption(advice.menu, _action.amount, game.players[game.toAct].committed + game.players[game.toAct].stack)
+            : (_action.type as ActionId));
+      let record:DecisionRecord|undefined;
       if (advice && advice.step === game.history.length) {
         const hero = game.players[game.toAct];
         const last = game.history.filter((h) => h.street === game.street && h.playerId !== hero.id).at(-1);
-        const rec: DecisionRecord = {
-          automatic,
+        record = {
+          automatic: _automatic,
           position:advice.facts.position,
           pot:advice.facts.pot,
           reason:advice.strategy?.reason,
@@ -369,7 +275,7 @@ export const useGame = createSnapshot<Store>((set, get) => {
           hole: cardsStr(hero.hole),
           facing: advice.facts.toCall > 0 ? `${advice.facts.toCall} to call into ${advice.facts.pot}` : last ? "checked to you" : "first to act",
           chosen,
-          chosenLabel: menuOpt?.label ?? (action.amount ? (action.type==="bet"?"Bet ":"Raise to ")+action.amount : action.type),
+          chosenLabel: menuOpt?.label ?? (_action.amount ? (_action.type==="bet"?"Bet ":"Raise to ")+_action.amount : _action.type),
           coachChoice: advice.decision.choice,
           coachLabel: advice.menu.find((o) => o.id === advice.decision.choice)?.label ?? advice.decision.choice,
           probabilities: advice.decision.probabilities,
@@ -377,28 +283,27 @@ export const useGame = createSnapshot<Store>((set, get) => {
           grade: decisionGrade(advice.strategy?[]:advice.evs,advice.facts.pot,advice.decision.probabilities,advice.decision.choice,chosen),
           source: advice.decision.source,
         };
-        set({ decisions: [...get().decisions, rec] });
       }
-      if (get().kind === "room") {
+      if (online) {
+        pending={hand:game.handNumber,step:game.history.length,hero:get().heroId,action:_action,record,automatic:_automatic};
         // The room server is authoritative: send the action and wait for the new state
-        sendToRoom?.({ type: "act", action, hand: game.handNumber, step: game.history.length, automatic });
+        sendToRoom?.({ type: "act", action: _action, hand: game.handNumber, step: game.history.length, automatic: _automatic });
         set({ advice: null });
         return;
       }
-      if(!automatic) firstAction();
-      set({ game: applyAction(game, action), advice: null });
+      const next=applyAction(game,_action);
+      usedAuto ||= _automatic;
+      set({game:next,advice:null,decisions:record?[...get().decisions,record]:get().decisions});
       tick();
     },
 
     setMode: (m) => set({ mode: m }),
-    enterRoom(send) {
-      cancelCalculation();
-      paused=false;
-      if (botTimer) clearTimeout(botTimer);
-      opponents.clear();
-      sendToRoom = send;
-      adviceFor = "";
-      seenHistory = 0;
+    enterRoom(_send) {
+      pending=undefined;
+      beginTable();
+      coachRequests.cancel();
+      turns.cancel();
+      sendToRoom = _send;
       finishedHand = -1;
       set({
         kind: "room",
@@ -408,7 +313,6 @@ export const useGame = createSnapshot<Store>((set, get) => {
         room: null,
         seats: [],
         stats: {},
-        reads: {},
         history: [],
         decisions: [],
         advice: null,
@@ -416,44 +320,56 @@ export const useGame = createSnapshot<Store>((set, get) => {
       });
     },
 
-    applyRoomView(view) {
+    cancelRoomAction(){
+      if(!pending) return;
+      pending=undefined;
+      coachRequests.cancel();
+      const {room,game,heroId,coachOn}=get();
+      if(room && coachOn && game && !game.handOver && game.players[game.toAct]?.id===heroId) void coachRequests.requestAdviceAsync();
+    },
+
+    applyRoomView(_view) {
       const prev = get().game;
-      const heroId = view.mySeatId ?? "__spectator__";
-      const mySeat = view.seats.find((s) => s?.seatId === view.mySeatId);
+      const heroId = _view.mySeatId ?? "__spectator__";
+      const mySeat = _view.seats.find((s) => s?.seatId === _view.mySeatId);
       const coachOn = !!mySeat?.coached;
       if (!coachOn) {
-        adviceFor = "";
-        cancelCalculation();
+        coachRequests.cancel();
         set({advice:null});
       }
-      const seats: Seat[] = view.seats
+      const seats: Seat[] = _view.seats
         .filter((s): s is NonNullable<typeof s> => !!s)
         .map((s) => ({ id: s.seatId, name: s.name, isHuman: !s.isBot, personality: s.personality }));
-      set({ room: view, heroId, coachOn, seats, clockSkew: view.serverNow - Date.now() });
+      set({ room: _view, heroId, coachOn, seats, clockSkew: _view.serverNow - Date.now() });
 
-      const g = view.game;
+      const g = _view.game;
+      if(pending){
+        const {hand,step,hero,action,record,automatic}=pending;
+        if(!g || g.handNumber!==hand || heroId!==hero) pending=undefined;
+        else if(g.history.length>step){
+          pending=undefined;
+          const move=g.history[step];
+          const sameType=move.type===action.type || (move.type==="allin" && ["call","raise","bet"].includes(action.type));
+          if(move.playerId===hero && !move.timedOut && sameType && (action.amount===undefined || move.to===action.amount)){
+            if(record) set({decisions:[...get().decisions,record]});
+            if(!automatic){
+              campaignMove();
+              firstAction();
+            }
+          }
+        }
+      }
       if (!g) {
-        opponents.clear();
         return set({ game: null });
       }
       if (!prev || prev.handNumber !== g.handNumber) {
-        opponents.clear();
         // New hand: reset per-hand coaching state
-        seenHistory = 0;
         const hero = g.players.find((p) => p.id === heroId);
+        if(hero?.hole.length===2 && !g.handOver) observeHand(g.handNumber);
         heroStackAtStart = hero ? hero.stack + hero.totalCommitted - (g.results??[]).reduce((sum,result)=>sum+payout(result,hero.id),0) : 0;
         set({ game: g, decisions: [], advice: null });
-        const reads: Record<string, ReadResponse> = {};
-        for (const p of g.players) if (p.id !== heroId) reads[p.id] = baseRead(p.id, g);
-        set({ reads });
       } else set({ game: g });
 
-      if (coachOn) {
-        // Ask Jev for fresh reads on anyone who acted since the last update
-        const fresh = g.history.slice(seenHistory).filter((h) => h.playerId !== heroId && h.type !== "sb" && h.type !== "bb");
-        for (const id of new Set(fresh.map((h) => h.playerId))) void requestRead(id);
-      }
-      seenHistory = g.history.length;
 
       if (g.handOver) {
         if (finishedHand !== g.handNumber) {
@@ -463,24 +379,28 @@ export const useGame = createSnapshot<Store>((set, get) => {
         return;
       }
       const heroTurn = g.players[g.toAct]?.id === heroId;
-      if (coachOn && heroTurn && adviceFor !== `${g.handNumber}:${g.history.length}`) void requestAdviceAsync();
+      if (!pending && coachOn && heroTurn && coachRequests.key !== `${g.handNumber}:${g.history.length}`) void coachRequests.requestAdviceAsync();
       if (!heroTurn && get().advice) set({ advice: null });
     },
 
-    setAutoPlay(on){sendToRoom?.({type:"auto",on});},
-    setCoach(on) {
-      sendToRoom?.({ type: "coach", on });
+    setAutoPlay(_on){sendToRoom?.({type:"auto",on: _on});},
+    setCoach(_on) {
+      sendToRoom?.({ type: "coach", on: _on });
     },
-    react(face){
+    react(_face){
       const game=get().game;
-      if(game?.handOver) sendToRoom?.({type:"react",hand:game.handNumber,face});
+      if(game?.handOver) sendToRoom?.({type:"react",hand:game.handNumber,face: _face});
+    },
+    dealNow(_hand){
+      const {room,game}=get();
+      if(room?.canDeal && (!game || game.handOver) && (game?.handNumber ?? 0)===_hand) sendToRoom?.({type:"deal",hand:_hand});
     },
 
     newSession() {
       set({manualPause:false});
       beginTraining();
-      if (botTimer) clearTimeout(botTimer);
-      set({ seats: makeSeats(), game: null, stats: {}, reads: {}, history: [], decisions: [], handNumber: 0, advice: null, skipped:undefined });
+      turns.cancel();
+      set({ seats: makeSeats(), game: null, stats: {}, history: [], decisions: [], handNumber: 0, advice: null, skipped:undefined });
       get().startHand();
     },
   };

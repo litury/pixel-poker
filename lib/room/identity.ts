@@ -28,8 +28,8 @@ export function savedName(): string {
   }
 }
 
-export function saveName(name: string) {
+export function saveName(_name: string) {
   try {
-    localStorage.setItem(NAME_KEY, name);
+    localStorage.setItem(NAME_KEY, _name);
   } catch {}
 }

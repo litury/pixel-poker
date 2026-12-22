@@ -1,11 +1,12 @@
-import { untrack, For, createSignal, createMemo, Show } from "solid-js";
+import { untrack, For, createSignal, createMemo, Show, onCleanup } from "solid-js";
 import { watch, reference } from "@/client/reactivity";
 import { useGame } from "@/store";
 import type { DecisionRecord } from "@/lib/training/archive";
 import { Disclosure, Icon, Popup, Segments } from "@/components/arcade";
 import { PlayingCard } from "@/components/cards";
 import { MyAvatar } from "@/components/platform/MyAvatar";
-import { Trend, plusRequest } from "@/components/progress";
+import { ShareCard } from "@/components/sharing";
+import { Trend } from "@/components/progress";
 import { actionTitle } from "../controls";
 import { Results, streets } from "../board";
 import { Alternatives, DecisionMetrics, Exercise } from "./ReviewTools";
@@ -21,16 +22,13 @@ const grades = {
   Questionable: "Спорно",
   Mistake: "Проверить"
 };
-const tone = (value: number) => value > 0 ? "profit" : value < 0 ? "loss" : "flat";
-const missed = (record: DecisionRecord) => record.grade === "Mistake" || record.grade === "Questionable";
+const tone = (_value: number) => _value > 0 ? "profit" : _value < 0 ? "loss" : "flat";
+const missed = (_record: DecisionRecord) => _record.grade === "Mistake" || _record.grade === "Questionable";
 function TrainingReview(_props: {
   decisions: DecisionRecord[];
   start: (records: DecisionRecord[]) => void;
 }) {
   const model = {
-    get access() {
-      return access();
-    },
     get pending() {
       return pending();
     },
@@ -43,28 +41,17 @@ function TrainingReview(_props: {
   };
   const [available, enable] = createSignal(false);
   const textState = useText();
-  const [remaining, setRemaining] = createSignal<number>();
-  const [access, setAccess] = createSignal<"demo" | "plus" | "owner">("owner");
   const [pending, wait] = createSignal(false);
   const [review, show] = createSignal("");
   const [error, warn] = createSignal("");
   watch(() => [], () => {
-    void plusRequest({
-      action: "status"
-    }).then(status => {
-      if (!status.until || !status.reviews) return;
-      setAccess(status.sandbox ? "demo" : "plus");
-      setRemaining(status.remaining);
-      enable(true);
-    }).catch(() => {}).finally(() => void coachStatus().then(data => {
-      if (data.review) enable(true);
-    }));
+    void coachStatus().then(data => enable(data.review));
   });
   const mistakes = () => _props.decisions.filter(missed);
   const accurate = () => _props.decisions.length - mistakes().length;
   const recent = () => _props.decisions.slice(-12);
   const priority = () => recent().findLast(move => move.grade === "Mistake") ?? recent().findLast(missed);
-  async function ask() {
+  async function askAsync() {
     wait(true);
     warn("");
     try {
@@ -82,17 +69,6 @@ function TrainingReview(_props: {
         potOdds
       }));
       const language = textState.en ? "en" : "ru";
-      if (model.access !== "owner") {
-        const result = await plusRequest<{
-          text: string;
-        }>({
-          action: "review",
-          decisions: sample,
-          language
-        });
-        show(result.text);
-        return;
-      }
       const response = await fetch("/api/review", {
         method: "POST",
         headers: {
@@ -105,12 +81,9 @@ function TrainingReview(_props: {
       });
       if (!response.ok) throw new Error();
       show((await response.json()).text);
-    } catch (error) {
-      if (error instanceof Error && error.message === "429") setRemaining(0);else warn(textState.en ? "Review unavailable. Try again later." : "Разбор недоступен. Повторите позже.");
+    } catch {
+      warn(textState.en ? "Review unavailable. Try again later." : "Разбор недоступен. Повторите позже.");
     } finally {
-      if (model.access !== "owner") void plusRequest({
-        action: "status"
-      }).then(status => setRemaining(status.remaining)).catch(() => {});
       wait(false);
     }
   }
@@ -138,8 +111,7 @@ function TrainingReview(_props: {
           }}</For>}
     </section>}
     <button class="key gold" onClick={() => _props.start(_props.decisions.slice().reverse())}>Проверить себя</button>
-    {remaining() != null && <small>{textState.en ? "Reviews left: " : "Осталось разборов: "}{remaining()} · {textState.en ? "Resets" : "Обновление"} 00:00 UTC</small>}
-    {model.review ? <p>{model.review}</p> : available() && <button class="key" disabled={model.pending || remaining() === 0} onClick={ask}>{model.pending ? textState.en ? "Reviewing…" : "Разбираю…" : model.access === "demo" ? textState.en ? "Demo review" : "Тестовый разбор" : textState.en ? "DeepSeek review" : "Разбор DeepSeek"}</button>}
+    {model.review ? <p>{model.review}</p> : available() && <button class="key" disabled={model.pending} onClick={askAsync}>{model.pending ? textState.en ? "Reviewing…" : "Разбираю…" : textState.en ? "DeepSeek review" : "Разбор DeepSeek"}</button>}
     {model.error && <small>{model.error}</small>}
   </>;
   };
@@ -153,7 +125,10 @@ export function Archive(_props: {
       return selected();
     }
   };
-  const [records, update] = createSignal((() => [readArchive("solo"), readArchive("room")])());
+  const [records, update] = createSignal([readArchive("solo"), readArchive("room")]);
+  const close=()=>_props.close();
+  window.addEventListener("pixel-owner-changed",close);
+  onCleanup(()=>window.removeEventListener("pixel-owner-changed",close));
   const [selected, choose] = createSignal(untrack(() => !records()[0].length && records()[1].length ? 1 : 0));
   function clear() {
     if (!clearArchive(model.selected ? "room" : "solo")) return false;
@@ -247,6 +222,10 @@ export default function Analysis(_props: {
         <div class="hand-score"><MyAvatar /><span>{model.hand.replay.outcome}</span><strong class={tone(model.hand.net)}>{signed(model.hand.net)}</strong><span class="chip" /></div>
         <Playback data={model.hand.replay} />
         <Results replay={model.hand.replay} />
+        {model.hand.net > 0 && model.hand.replay.outcome === "Победа" && <ShareCard
+          title={model.hand.replay.board.length === 5 && model.hand.replay.hole.length === 2 && Object.keys(model.hand.replay.shown ?? {}).length > 0
+            ? combinationOf([...model.hand.replay.hole,...model.hand.replay.board]).name : "Победа"}
+          detail={signed(model.hand.net) + " фишек"} path="/" />}
         {(_props.archive ? _props.archive.index === 0 : solo()) && model.hand.replay.outcome === "Пас" && model.hand.replay.board.length === 5 && model.hand.replay.moves.some(move => move.type === "fold" && move.street !== "river" && model.hand?.replay.names?.[move.playerId] === "Вы") && <div class="fold-review"><strong>К риверу: {combinationOf([...model.hand.replay.hole, ...model.hand.replay.board]).name}</strong>
             <p>Эти карты открылись позже. Оценивайте пас по тому, что знали в момент хода.</p></div>}
         {!!model.hand.decisions.length && <section><h3>Ваши решения</h3>

@@ -13,6 +13,7 @@ export interface SeatRecord extends RoomSeat {
 }
 
 export interface RoomData {
+  readyIds?:string[];
   allowAuto?:boolean;
   reactions?:Record<string,number>;
   seats: (SeatRecord | null)[];
@@ -27,15 +28,16 @@ export interface RoomData {
   turnKey: string | null;
 }
 
-export function roomView(room:RoomData, name:string, quick:boolean, seatId: string | null): RoomView {
+export function roomView(_room:RoomData, _name:string, _quick:boolean, _seatId: string | null): RoomView {
   return {
-    quick,
-    session:quick && progressEnabled && seatId?room.seats.find(seat=>seat?.seatId===seatId)?.session:undefined,
-    code: quick?"Быстрый стол":name,
-    allowAuto:room.allowAuto!==false,
-    reactions:room.reactions,
+    quick: _quick,
+    session:_quick && progressEnabled && _seatId?_room.seats.find(seat=>seat?.seatId===_seatId)?.session:undefined,
+    code: _quick?"Быстрый стол":_name,
+    allowAuto:_room.allowAuto!==false,
+    reactions:_room.reactions,
+    readyIds:_room.readyIds,
 
-    seats: room.seats.map((s) =>
+    seats: _room.seats.map((s) =>
       s
         ? {
             seatId: s.seatId,
@@ -50,13 +52,13 @@ export function roomView(room:RoomData, name:string, quick:boolean, seatId: stri
           }
         : null
     ),
-    hostSeatId: room.hostSeatId,
-    started: room.started,
-    mySeatId: seatId,
-    game: room.game ? redactGame(room.game, seatId) : null,
-    turnDeadline: room.turnDeadline,
-    turnSeconds:quick?TURN_SECONDS:PRIVATE_SECONDS,
-    nextHandAt: room.nextHandAt,
+    hostSeatId: _room.hostSeatId,
+    started: _room.started,
+    mySeatId: _seatId,
+    game: _room.game ? redactGame(_room.game, _seatId) : null,
+    turnDeadline: _room.turnDeadline,
+    turnSeconds:_quick?TURN_SECONDS:PRIVATE_SECONDS,
+    nextHandAt: _room.nextHandAt,
     serverNow: Date.now(),
   };
 }

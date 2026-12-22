@@ -8,7 +8,7 @@ it("не показывает заглушки VK и посторонние URL 
 });
 
 it("не смешивает выбранные персонажи двух профилей",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","telegram");
+  vi.stubEnv("VITE_GAME_PLATFORM","telegram");
   const data=new Map<string,string>();
   const app={initData:""};
   vi.stubGlobal("window",Object.assign(new EventTarget(),{Telegram:{WebApp:app}}));
@@ -26,13 +26,13 @@ it("не смешивает выбранные персонажи двух пр�
 });
 
 it("показывает имя и фото по умолчанию и сохраняет выбор ника для конкретного аккаунта",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","telegram");
+  vi.stubEnv("VITE_GAME_PLATFORM","telegram");
   const getItem=vi.fn((key:string):string|null=>key==="pixel-table-identity:42"?"alias":null);
   vi.stubGlobal("localStorage",{getItem});
   const app={initData:""};
   vi.stubGlobal("window",Object.assign(new EventTarget(),{Telegram:{WebApp:app}}));
   vi.stubGlobal("fetch",vi.fn(async()=>Response.json(null)));
-  const {syncPortrait}=await import("./portrait");
+  const {syncPortraitAsync: syncPortrait}=await import("./portrait");
   const {telegramSharing}=await import("./TableIdentity");
   const proof=(id:number)=>new URLSearchParams({user:JSON.stringify({id,first_name:"Ира",last_name:"Иванова",username:"ira_test"})}).toString();
   for(const id of [42,43]){
@@ -49,7 +49,7 @@ it("показывает имя и фото по умолчанию и сохр�
 });
 
 it("заменяет фото на персонажа только для выбранного аккаунта",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","telegram");
+  vi.stubEnv("VITE_GAME_PLATFORM","telegram");
   vi.stubGlobal("window",new EventTarget());
   const data=new Map<string,string>();
   vi.stubGlobal("localStorage",{getItem:(key:string)=>data.get(key)??null,setItem:(key:string,value:string)=>data.set(key,value)});
@@ -66,7 +66,7 @@ it("заменяет фото на персонажа только для выб
 });
 
 it.each(["telegram","vk","yandex"])("uses %s language before the browser preference",async platform=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM",platform);
+  vi.stubEnv("VITE_GAME_PLATFORM",platform);
   vi.stubGlobal("window",Object.assign(new EventTarget(),{location:new URL("https://example.org/")}));
   vi.stubGlobal("navigator",{languages:["en-US"]});
   const {initializeHostAsync}=await import("./host");
@@ -81,7 +81,7 @@ it.each(["telegram","vk","yandex"])("uses %s language before the browser prefere
 });
 
 it("подключает и снимает обработчик Telegram BackButton",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","telegram");
+  vi.stubEnv("VITE_GAME_PLATFORM","telegram");
   const button={onClick:vi.fn(),offClick:vi.fn(),show:vi.fn(),hide:vi.fn()};
   vi.stubGlobal("window",{Telegram:{WebApp:{BackButton:button}}});
   const {bindBack}=await import("./host");
@@ -95,8 +95,8 @@ it("подключает и снимает обработчик Telegram BackBut
 });
 
 it("открывает только корректное приглашение VK",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","vk");
-  vi.stubEnv("NEXT_PUBLIC_VK_APP_ID","123");
+  vi.stubEnv("VITE_GAME_PLATFORM","vk");
+  vi.stubEnv("VITE_VK_APP_ID","123");
   const {invitation,initializeHostAsync}=await import("./host");
   const host={location:new URL(invitation("ABCDE","https://example.org")),vkBridge:{send:vi.fn()}};
   expect(host.location.href).toBe("https://vk.com/app123#room_ABCDE");
@@ -112,7 +112,7 @@ afterEach(() => {
 });
 
 it("выбирает SDK Яндекс Игр и веб-хранилище для гостя",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","yandex");
+  vi.stubEnv("VITE_GAME_PLATFORM","yandex");
   const {SDK_SOURCE}=await import("./host");
   const {archivePlatform}=await import("@/lib/platform");
   expect(SDK_SOURCE).toBe("/sdk.js");
@@ -120,16 +120,16 @@ it("выбирает SDK Яндекс Игр и веб-хранилище для
 });
 
 it("формирует веб-приглашение без SDK", async () => {
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM", "web");
+  vi.stubEnv("VITE_GAME_PLATFORM", "web");
   const { invitation, SDK_SOURCE } = await import("./host");
   expect(invitation("ABCDE", "https://example.org")).toBe("https://example.org/room/ABCDE");
   expect(SDK_SOURCE).toBeNull();
 });
 
 it("открывает только код стола из payload Яндекса и не уводит гостя на сайт",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","yandex");
-  vi.stubEnv("NEXT_PUBLIC_YANDEX_HOSTED","iframe");
-  vi.stubEnv("NEXT_PUBLIC_YANDEX_GAME_ID","");
+  vi.stubEnv("VITE_GAME_PLATFORM","yandex");
+  vi.stubEnv("VITE_YANDEX_HOSTED","iframe");
+  vi.stubEnv("VITE_YANDEX_GAME_ID","");
   const {SDK_SOURCE,invitation,initializeHostAsync}=await import("./host");
   expect(SDK_SOURCE).toBe("https://sdk.games.s3.yandex.net/sdk.js");
   expect(invitation("ABCDE","https://example.org")).toBe("ABCDE");
@@ -143,23 +143,21 @@ it("открывает только код стола из payload Яндекс�
   await expect(initializeHostAsync(host)).resolves.toBeUndefined();
 });
 
-it("не обращается к внешним моделям и Plus в Яндекс Играх",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","yandex");
+it("не обращается к внешним моделям в Яндекс Играх",async()=>{
+  vi.stubEnv("VITE_GAME_PLATFORM","yandex");
   const request=vi.fn();
   vi.stubGlobal("fetch",request);
   const {coachStatus}=await import("@/lib/coach/status");
-  const {plusRequest}=await import("@/components/progress");
-  await expect(coachStatus()).resolves.toEqual({jev:false,review:false});
-  await expect(plusRequest({action:"status"})).rejects.toThrow("unavailable");
+  await expect(coachStatus()).resolves.toEqual({review:false});
   expect(request).not.toHaveBeenCalled();
 });
 
 it("отправляет приглашение через VK Bridge и допускает резервное копирование",async()=>{
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM","vk");
-  vi.stubEnv("NEXT_PUBLIC_VK_APP_ID","123");
+  vi.stubEnv("VITE_GAME_PLATFORM","vk");
+  vi.stubEnv("VITE_VK_APP_ID","123");
   const send=vi.fn();
   vi.stubGlobal("window",{vkBridge:{send},location:{search:""}});
-  const {invitation,shareVKRoom}=await import("./host");
+  const {invitation,shareVKRoomAsync: shareVKRoom}=await import("./host");
   const link=invitation("ABCDE","https://example.org");
   expect(await shareVKRoom(link)).toBe(true);
   expect(send).toHaveBeenCalledWith("VKWebAppShare",{link});
@@ -168,13 +166,18 @@ it("отправляет приглашение через VK Bridge и допу
 });
 
 it("принимает из Telegram только код комнаты", async () => {
-  vi.stubEnv("NEXT_PUBLIC_GAME_PLATFORM", "telegram");
-  vi.stubEnv("NEXT_PUBLIC_TELEGRAM_BOT", "poker_test_bot");
+  vi.stubEnv("VITE_GAME_PLATFORM", "telegram");
+  vi.stubEnv("VITE_TELEGRAM_BOT", "poker_test_bot");
   const { invitation, initializeHostAsync } = await import("./host");
   const start = new URL(invitation("ABCDE", "https://example.org")).searchParams.get("startapp");
   const app = { ready: vi.fn(), expand: vi.fn(), initDataUnsafe: { start_param: start ?? "" } };
   const host = { Telegram: { WebApp: app } };
   await expect(initializeHostAsync(host)).resolves.toBe("ABCDE");
+  const {shareDestination}=await import("./host");
+  for(const path of ["/daily","/league"]){
+    app.initDataUnsafe.start_param=new URL(shareDestination(path,"https://example.org")).searchParams.get("startapp")??"";
+    await expect(initializeHostAsync(host)).resolves.toBe(path);
+  }
   app.initDataUnsafe.start_param = "room_ABCDE/other";
   await expect(initializeHostAsync(host)).resolves.toBeUndefined();
 });

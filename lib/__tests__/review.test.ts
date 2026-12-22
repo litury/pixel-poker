@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from "vitest";
-import {POST} from "@/server/src/api/review";
+import {postAsync} from "@/server/src/api/review";
 
 afterEach(()=>{
   vi.unstubAllEnvs();
@@ -11,7 +11,7 @@ it("only sends bounded decision facts to the optional review provider",async()=>
   vi.stubEnv("POKER_REVIEW_KEY","test");
   const provider=vi.fn().mockResolvedValue(Response.json({choices:[{message:{content:"Попробуйте чек."}}]}));
   vi.stubGlobal("fetch",provider);
-  const send=(data:unknown)=>POST(new Request("http://localhost/api/review",{
+  const send=(data:unknown)=>postAsync(new Request("http://localhost/api/review",{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)
   }));
   expect((await send([{street:"bad"}])).status).toBe(400);

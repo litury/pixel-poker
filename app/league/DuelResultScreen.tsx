@@ -41,7 +41,7 @@ export function DuelResultScreen(_props: Props) {
         return rankProgress(me.rating).floor;
       }
     };
-    const fraction = (rating: number) => rankInfo.next ? Math.max(0, Math.min(1, (rating - rankInfo.floor) / (rankInfo.next - rankInfo.floor))) : 1;
+    const fraction = (_rating: number) => rankInfo.next ? Math.max(0, Math.min(1, (_rating - rankInfo.floor) / (rankInfo.next - rankInfo.floor))) : 1;
     const invitations = () => social.incoming.length > 0 || !!social.outgoing;
     const effect = () => promoted() ? "promotion" : won() ? "victory" : tied() ? "tie" : "loss";
     return <main class="lab league results-page">
@@ -100,7 +100,7 @@ export function DuelResultScreen(_props: Props) {
         <Players view={_props.view} send={_props.send} selected={selected()} select={select} compact />
         <div class="paired-actions">
           <button class="small-link" disabled={!result.review} onClick={() => open(true)}><Icon name="book" />Разбор</button>
-          <ShareCard title={title()} detail={result.friendly ? "Дуэль с тренером" : me.rating + " Elo"} path={result.friendly ? "/" : "/league"} />
+          <ShareCard title={promoted() ? textState.t("Новая лига") + ": " + textState.t(division(me.rating)) : title()} detail={result.friendly ? textState.en ? "Friendly duel" : "Дружеская дуэль" : me.rating + " Elo"} path="/league" />
         </div>
         {!invitations() && opponent?.meeting && <small>Личные встречи: {opponent.meeting.wins} : {opponent.meeting.losses}{opponent.meeting.ties > 0 && " · Ничьих: " + opponent.meeting.ties}</small>}
       </div>

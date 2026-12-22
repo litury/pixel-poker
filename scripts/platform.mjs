@@ -30,15 +30,55 @@ try {
       await _route.fulfill({ contentType: "application/javascript",
         body: 'window.Telegram={WebApp:{ready(){},expand(){},initData:"test-proof"}}' });
     });
-    await page.route("**/api/**", _route => _route.fulfill({ status: 401, body: "{}" }));
+    const tickets = [];
+    let refused = 0;
+    await page.route("**/api/**", _route => {
+      if (route === "league" && _route.request().url().endsWith("/api/ticket")) refused++;
+      if (route === "room/QUICK-PLAY" && _route.request().url().endsWith("/api/ticket")) {
+        tickets.push(_route.request().postDataJSON().proof);
+        return _route.fulfill({ json: { ticket: "test-" + tickets.length } });
+      }
+      return _route.fulfill({ status: 401, body: "{}" });
+    });
+    const sockets = [];
+    await page.routeWebSocket("**/ws/**", _socket => {
+      sockets.push(_socket.url());
+      if (sockets.length === 1) void _socket.close({ code: 1012 });
+    });
     const firstRequest = page.waitForRequest(/\/api\/(ticket|daily)$/);
     await page.goto(server.resolvedUrls.local[0] + route, { waitUntil: "domcontentloaded" });
+    assert.equal(await page.locator('meta[name="platform"]').getAttribute("content"), "telegram");
     assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), "https://poker.example.org/pixel/preview-v1.jpg");
     if (route === "daily") await page.getByText("Повторить вход").click();
     assert.equal((await firstRequest).postDataJSON().proof, "test-proof");
+    if (route === "league") {
+      await page.getByText("Повторить вход").waitFor();
+      await page.waitForTimeout(900);
+      assert.equal(refused, 1);
+    }
+    if (route === "room/QUICK-PLAY") {
+      const deadline = Date.now() + 5000;
+      while (sockets.length < 2 && Date.now() < deadline) await page.waitForTimeout(50);
+      assert.deepEqual(tickets, ["test-proof", "test-proof"]);
+      assert.deepEqual(sockets.map(_url => new URL(_url).searchParams.get("ticket")), ["test-1", "test-2"]);
+    }
     await page.close();
     console.log(route, "OK");
   }
+  const broken = await browser.newPage();
+  await broken.route("**/api/counters", _route => _route.fulfill({ status: 204 }));
+  let failures = 0;
+  await broken.route("https://telegram.org/**", _route => _route.fulfill({
+    contentType: "application/javascript",
+    body: 'window.Telegram={WebApp:{ready(){},expand(){},initData:"test-proof"}}'
+  }));
+  await broken.route("**/assets/league-*.js", _route => {
+    failures++;
+    return _route.fulfill({ status: 404 });
+  });
+  await broken.goto(server.resolvedUrls.local[0] + "league", { waitUntil: "commit" });
+  await broken.getByRole("button", { name: "Обновить" }).waitFor({ timeout: 8000 });
+  assert.equal(failures, 2);
 } finally {
   await browser?.close();
   server?.httpServer.close();
