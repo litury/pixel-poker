@@ -1,0 +1,93 @@
+name: Telegram bots
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/bots.yml
+      - compose.bot-*.yml
+      - deploy/telegram.Dockerfile*
+      - deploy/telegram.mjs
+      - scripts/telegram-dev.mjs
+      - lib/**
+      - package*.json
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/bots.yml
+      - compose.bot-*.yml
+      - deploy/telegram.Dockerfile*
+      - deploy/telegram.mjs
+      - scripts/telegram-dev.mjs
+      - lib/**
+      - package*.json
+  workflow_dispatch:
+    inputs:
+      bot:
+        type: choice
+        required: true
+        options: [dev, live]
+permissions:
+  contents: read
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        bot: [dev, live]
+    concurrency:
+      group: telegram-${{ matrix.bot }}-${{ github.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select affected bot
+        id: select
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+          TARGET: ${{ inputs.bot }}
+          BOT: ${{ matrix.bot }}
+        run: |
+          if [[ -n "$TARGET" ]]; then
+            [[ "$TARGET" == "$BOT" ]] || exit 0
+          else
+            files=(.github/workflows/bots.yml "compose.bot-$BOT.yml" 'deploy/telegram.Dockerfile*')
+            if [[ "$BOT" == dev ]]; then
+              files+=(scripts/telegram-dev.mjs lib 'package*.json')
+            else
+              files+=(deploy/telegram.mjs)
+            fi
+            if git diff --quiet "$BEFORE" HEAD -- "${files[@]}"; then exit 0; fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.select.outputs.run == 'true' && matrix.bot == 'dev'
+        with:
+          node-version: 22
+      - if: steps.select.outputs.run == 'true' && matrix.bot == 'dev'
+        run: npm ci && npm test -- lib/__tests__/telegramPractice.test.ts
+      - name: Build and verify isolated bot
+        if: steps.select.outputs.run == 'true'
+        env:
+          BOT: ${{ matrix.bot }}
+          TELEGRAM_DEV_TOKEN: offline
+          TELEGRAM_LIVE_TOKEN: offline
+        run: |
+          docker compose -p check -f "compose.bot-$BOT.yml" build
+          docker run --rm --network none --read-only "check-$BOT" node --check /bot.mjs
+      - name: Trigger Dokploy on DE
+        if: >-
+          steps.select.outputs.run == 'true' && github.repository == 'litury/pixel-poker' &&
+          github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+          vars[format('BOT_{0}_ENABLED', matrix.bot)] == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets[format('DOKPLOY_BOT_{0}_WEBHOOK', matrix.bot)] }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          [[ "$WEBHOOK" == https://* ]]
+          payload=$(jq -nc --arg sha "$GITHUB_SHA" '{ref:"refs/heads/main",after:$sha,head_commit:{id:$sha,message:"Verified bot"},commits:[]}')
+          status=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' --data "$payload" "$WEBHOOK")
+          [[ "$status" == 2* ]]

@@ -1,0 +1,8 @@
+**
+!package.json
+!package-lock.json
+!deploy/telegram.mjs
+!scripts/telegram-dev.mjs
+!lib/**
+**/__tests__/**
+**/*.test.ts

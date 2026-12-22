@@ -1,0 +1,20 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: deploy/telegram.Dockerfile
+      target: dev
+    environment:
+      TELEGRAM_BOT: PixelPokerDevBot
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_DEV_TOKEN:?Set TELEGRAM_DEV_TOKEN}
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    mem_limit: 96m
+    cpus: 0.25
+    logging:
+      options:
+        max-size: 5m
+        max-file: "3"
