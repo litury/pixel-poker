@@ -1,6 +1,8 @@
 export const metrics=["visit","solo_start","first_action","hand_end","skip","queue","duel","duel_end","coach_detail"] as const;
 export type Metric=typeof metrics[number];
-const sources=["bot","channel","stickers","share","ad_01","ad_02","ad_03","ad_04","ad_05"] as const;
+const telegramSources=["bot","channel","stickers","share","ad_01","ad_02","ad_03","ad_04","ad_05"] as const;
+const webSources=["vk_button","vk_post","vk_clip"] as const;
+const sources=[...telegramSources,...webSources];
 export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy","progress_open","progress_auto",
   "quick_click","first_cards","first_hand_end","second_hand_start","tutorial_skip","tutorial_complete",
   "invite_start","private_open","private_join","share_start","client_error",
@@ -27,11 +29,10 @@ export function count(_event:CounterEvent,_elapsed?:number){
   if(_event==="visit"){
     if(counted) return;
     counted=true;
-    if(platform==="telegram"){
-      const start=new URLSearchParams(window.location.search).get("tgWebAppStartParam");
-      campaign=sources.find(source=>source===start);
-      if(campaign) send("/api/counters",{platform,event:"launch_"+campaign});
-    }
+    const query=new URLSearchParams(window.location?.search);
+    if(platform==="telegram") campaign=telegramSources.find(source=>source===query.get("tgWebAppStartParam"));
+    if(platform==="web" && host==="web") campaign=webSources.find(source=>source===query.get("src"));
+    if(campaign) send("/api/counters",{platform,event:"launch_"+campaign});
   }
   send("/api/counters",{platform,event: _event,elapsed:_elapsed===undefined?undefined:Math.round(_elapsed/1000)*1000});
 }

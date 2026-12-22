@@ -99,14 +99,15 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
   <article>За столами<b>${sum("played")}</b></article>
   <article>Балансы с расхождением<b>${days[0].discrepancies}</b></article>
 </section>
-<h2>Telegram · источники запусков</h2>
+<h2>Источники запусков</h2>
 <main><table><thead><tr><th>Источник</th><th>Запуски</th><th>С ручным ходом</th><th>Доля</th></tr></thead>
-<tbody>${Object.entries(sources).map(([source,label])=>{
-  const launches=total("launch_"+source,["telegram"]);
-  const moves=total("move_"+source,["telegram"]);
+<tbody>${Object.entries({...sources,vk_button:"VK · Кнопка",vk_post:"VK · Посты",vk_clip:"VK · Клипы"}).map(([source,label])=>{
+  const platform=source.startsWith("vk_")?"web":"telegram";
+  const launches=total("launch_"+source,[platform]);
+  const moves=total("move_"+source,[platform]);
   return `<tr><td>${label}</td><td>${launches}</td><td>${moves}</td><td>${launches?Math.round(moves*100/launches)+"%":"Нет данных"}</td></tr>`;
 }).join("")}</tbody></table></main>
-<p>Только ссылки с меткой startapp. Первый ручной ход считается один раз за запуск, включая онлайн. Это не число уникальных игроков.</p>
+<p>Telegram: startapp. Ссылки из VK на сайт: src. Первый ручной ход считается один раз за запуск, включая онлайн. Это не число уникальных игроков.</p>
 <h2>События браузеров</h2>
 <main><table><thead><tr><th>Событие</th><th>Web</th><th>Telegram</th><th>VK</th></tr></thead>
 <tbody>${Object.entries(events).map(([event,label])=>`<tr><td>${label}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>

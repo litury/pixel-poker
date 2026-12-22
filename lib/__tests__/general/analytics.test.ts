@@ -19,6 +19,19 @@ it.each(["stickers","ad_01","room_ABCDE","private_id"])("limits Telegram launch 
   expect(events).toEqual(["stickers","ad_01"].includes(source)?["launch_"+source,"visit","move_"+source]:["visit"]);
 });
 
+it.each(["vk_button","vk_post","vk_clip","channel","vk_user_123"])("counts only tagged web launches and one move: %s",async source=>{
+  const {fetch}=browser();
+  vi.stubEnv("VITE_GAME_PLATFORM","web");
+  vi.stubGlobal("window",{location:{search:"?src="+source}});
+  const {track,campaignMove}=await import("../../analytics");
+  track("visit");
+  track("visit");
+  campaignMove();
+  campaignMove();
+  const events=fetch.mock.calls.map(call=>JSON.parse(call[1].body).event);
+  expect(events).toEqual(["vk_button","vk_post","vk_clip"].includes(source)?["launch_"+source,"visit","move_"+source]:["visit"]);
+});
+
 function browser(dnt=false){
   const fetch=vi.fn().mockResolvedValue({});
   const storage={getItem:vi.fn(),setItem:vi.fn(),removeItem:vi.fn()};
