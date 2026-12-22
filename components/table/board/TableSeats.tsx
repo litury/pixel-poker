@@ -175,35 +175,42 @@ export function TableSeats(_props: SeatProps) {
     const label = () => position.player?.folded ? "Сброс" : position.player?.allIn ? "Олл-ин" : position.last ? verbs[position.last.type] : "";
     return <div class={["seat", "seat" + place, position.active ? "turn" : "", position.mine ? "mine" : "", position.winner ? "winner" : "", position.player?.folded ? "folded" : "", position.player?.allIn && !model.over ? "committed-all" : ""].join(" ")}>
       {vacancy() === position.slot && <Invite seat code={model.room!.code}/>}
-      {position.player && model.game ? <>
-        {position.mine && position.player!.folded ? <Show keyed when={String("fold-" + model.hand)}>{_key => <FoldedPocket cards={position.player!.hole} online={!!model.room} net={_props.net} />}</Show> : <Show keyed when={String("pocket-" + model.hand)}>{_key => <div class="pocket">{<For each={position.player!.hole}>{(card, order) => <Show keyed when={String(model.hand + "-" + order() + "-" + position.visible)}>{_key => <PlayingCard card={position.visible ? card : undefined} delay={!position.mine && position.visible && model.over ? place * 40 + order() * 35 : 0} highlight={position.visible && _props.highlighted.includes(card)} />}</Show>}</For>}
+      {position.player && model.game ? <Show keyed when={position.player?.id}>{_id => {
+        const initial = position.player!;
+        const blinds = model.game!.bb;
+        const occupant = () => position.player?.id === _id ? position.player : initial;
+        return <>
+        {position.mine && occupant().folded ? <Show keyed when={String("fold-" + model.hand)}>{_key => <FoldedPocket cards={occupant().hole} online={!!model.room} net={_props.net} />}</Show> : <Show keyed when={String("pocket-" + model.hand)}>{_key => <div class="pocket">{<For each={occupant().hole}>{(card, order) => <Show keyed when={String(model.hand + "-" + order() + "-" + position.visible)}>{_key => <PlayingCard card={position.visible ? card : undefined} delay={!position.mine && position.visible && model.over ? place * 40 + order() * 35 : 0} highlight={position.visible && _props.highlighted.includes(card)} />}</Show>}</For>}
         </div>}</Show>}
-        <button class="seat-tag" data-player={position.player!.id} data-paid={position.paid} data-net={(position.paid ?? 0) - position.player!.totalCommitted} onClick={() => _props.inspect(position.player!.id)}>
-          {_props.animate && !position.mine && !position.player!.folded && <>
+        <button class="seat-tag" data-player={occupant().id} data-paid={position.paid} data-net={(position.paid ?? 0) - occupant().totalCommitted} onClick={() => _props.inspect(occupant().id)}>
+          {_props.animate && !position.mine && !occupant().folded && <>
             {position.active && (model.event?.added ?? 0) < 20 && <i class="pixel-fx fx-think" aria-hidden />}
             {model.over && !position.winner && <i class="pixel-fx fx-loss" aria-hidden />}
           </>}
-          {model.over && model.room?.reactions?.[position.player!.id] !== undefined ? <Show keyed when={String("reaction" + model.hand)}>{_key => <span class="table-emote" data-face={model.room!.reactions![position.player!.id]}>{["Класс!", "Ого!", "GG"][model.room!.reactions![position.player!.id]]}</span>}</Show> : _props.animate && model.over && position.winner && <Show keyed when={String("smile" + model.hand)}>{_key => <i class="pixel-fx fx-reaction" aria-hidden />}</Show>}
+          {model.over && model.room?.reactions?.[occupant().id] !== undefined ? <Show keyed when={String("reaction" + model.hand)}>{_key => <span class="table-emote" data-face={model.room!.reactions![occupant().id]}>{["Класс!", "Ого!", "GG"][model.room!.reactions![occupant().id]]}</span>}</Show> : _props.animate && model.over && position.winner && <Show keyed when={String("smile" + model.hand)}>{_key => <i class="pixel-fx fx-reaction" aria-hidden />}</Show>}
           {face}
-          <span class="identity"><span class="player-name">{position.seat?.profile?.displayName || (position.mine ? portrait()?.name || position.seat?.name || textState.t("Вы") : textState.playerName(position.player, model.room))}</span>
-          <span class="stack" aria-label={"Фишки: " + position.player!.stack}><span class="chip" />{contextState.blinds ? (position.player!.stack / model.game.bb).toLocaleString("ru-RU", {
+          <span class="identity"><span class="player-name">{position.seat?.profile?.displayName || (position.mine ? portrait()?.name || position.seat?.name || textState.t("Вы") : textState.playerName(occupant(), model.room))}</span>
+          <span class="stack" aria-label={"Фишки: " + occupant().stack}><span class="chip" />{contextState.blinds ? (occupant().stack / blinds).toLocaleString("ru-RU", {
                 maximumFractionDigits: 1
-              }) + " ББ" : <Show keyed when={String(model.hand + ":" + position.paid + ":" + _props.animate)}>{_key => <Counter amount={position.player!.stack} paid={_props.animate ? position.paid ?? 0 : 0} delay={cashAt} />}</Show>}</span></span>
-          {model.game.button === position.index && <small class="dealer" title="Дилер" aria-label="Дилер" />}
+              }) + " ББ" : <Show keyed when={String(model.hand + ":" + position.paid + ":" + _props.animate)}>{_key => <Counter amount={occupant().stack} paid={_props.animate ? position.paid ?? 0 : 0} delay={cashAt} />}</Show>}</span></span>
+          {model.game?.button === position.index && <small class="dealer" title="Дилер" aria-label="Дилер" />}
           {position.mode && !position.seat?.away && position.seat?.connected !== false && <Assistance mode={position.mode} />}
           <span class="role">{position.seat?.away ? "ПАУЗА" : position.seat && !position.seat.connected && !position.seat.isBot ? "ОФЛАЙН" : ""}</span>
         </button>
         {position.expired ? <Show keyed when={String("expired-" + model.hand)}>{_key => <span class="move expired-move" role="status">
           <span aria-hidden>{textState.en ? "Time up" : "Время вышло"}</span><b>{describeMove(position.previous!, textState.en)}</b>
-        </span>}</Show> : <Show keyed when={String("move-" + position.label + ":" + position.player!.committed)}>{_key => <span class="move">
-          {position.winner ? <><Crown /> {split() ? textState.t("Доля") : textState.t("Банк")} {position.paid}</> : position.player!.folded && !position.mine ? textState.en ? "Fold" : "Пас" : model.over ? null : position.active ? position.mine ? textState.t("Ваш ход") : textState.t("Ход") : position.player!.folded ? null : position.last?.type === "sb" || position.last?.type === "bb" ? <span class="blind" title={position.last.type === "sb" ? "Малый блайнд" : "Большой блайнд"}>{textState.t(position.label)}</span> : textState.t(position.label)}
-          {!model.over && !position.player!.folded && position.player!.committed > 0 && <span class="stake" aria-label={"На столе " + position.player!.committed}><ChipStack amount={position.player!.committed} />{position.player!.committed}</span>}
+        </span>}</Show> : <Show keyed when={String("move-" + position.label + ":" + occupant().committed)}>{_key => <span class="move">
+          {position.winner ? <><Crown /> {split() ? textState.t("Доля") : textState.t("Банк")} {position.paid}</> : occupant().folded && !position.mine ? textState.en ? "Fold" : "Пас" : model.over ? null : position.active ? position.mine ? textState.t("Ваш ход") : textState.t("Ход") : occupant().folded ? null : position.last?.type === "sb" || position.last?.type === "bb" ? <span class="blind" title={position.last.type === "sb" ? "Малый блайнд" : "Большой блайнд"}>{textState.t(position.label)}</span> : textState.t(position.label)}
+          {!model.over && !occupant().folded && occupant().committed > 0 && <span class="stake" aria-label={"На столе " + occupant().committed}><ChipStack amount={occupant().committed} />{occupant().committed}</span>}
           {position.active && (model.room?.turnDeadline || !model.room && contextState.timer && position.mine) && <Show keyed when={String(model.actionKey)}>{_key => <TurnMeter hand={model.game!.handNumber} step={model.game!.history.length} mine={position.mine} deadline={model.room?.turnDeadline} paused={!model.room && (manualPause() || suspended())} />}</Show>}
         </span>}</Show>}
-      </> : position.seat ? <div class="seat-tag">{face}<span class="identity"><span class="player-name">{position.seat.profile?.displayName ?? textState.playerName({
-              name: position.seat.name,
-              isHuman: !position.seat.isBot
-            })}</span><small>{position.seat.isBot ? textState.en ? "Bot" : "Бот" : position.seat.away ? textState.t("Пауза") : textState.en ? "Seated" : "За столом"}</small></span></div> : model.room && !model.game && !model.room.mySeatId && <span class="seat-number">№ {position.slot + 1}</span>}
+      </>;
+      }}</Show> : <Show when={position.seat} fallback={model.room && !model.game && !model.room.mySeatId && <span class="seat-number">№ {position.slot + 1}</span>}>{waitingSeat =>
+        <div class="seat-tag">{face}<span class="identity"><span class="player-name">{waitingSeat().profile?.displayName ?? textState.playerName({
+              name: waitingSeat().name,
+              isHuman: !waitingSeat().isBot
+            })}</span><small>{waitingSeat().isBot ? textState.en ? "Bot" : "Бот" : waitingSeat().away ? textState.t("Пауза") : textState.en ? "Seated" : "За столом"}</small></span></div>}
+      </Show>}
     </div>;
   });
 }

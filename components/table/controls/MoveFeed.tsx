@@ -80,7 +80,7 @@ export function MoveFeed(_props: {
   });
   const reactions = () => canReact() && panel() === "emotes";
   watch(() => [movesState.game.handNumber], () => {
-    if (panel() === "emotes") select(null);
+    select(null);
   });
   const warning = () => movesState.room?.missedTurn && !movesState.game.handOver && movesState.game.players[movesState.game.toAct]?.id === movesState.heroId;
   return <div class="move-feed">
