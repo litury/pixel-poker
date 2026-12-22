@@ -61,8 +61,14 @@ try {
   if(process.env.EXPECTED_REVISION) assert.equal(health.revision,process.env.EXPECTED_REVISION);
   assert.match(health.revision??"",/^[a-f0-9]{64}$/,"Missing or invalid API release revision");
   if (process.env.EXPECTED_COMMIT) assert.equal(health.commit,process.env.EXPECTED_COMMIT);
-  const html = await (await get("/")).text();
+  const page=await get("/");
+  const html = await page.text();
   const platform=process.env.EXPECTED_PLATFORM;
+  if(platform==="vk" && site.protocol==="https:"){
+    const policy=page.headers.get("content-security-policy")??"";
+    assert.match(policy,/frame-ancestors [^;]*https:\/\/vk\.com\b/,"VK frame policy missing");
+    assert.equal(page.headers.get("referrer-policy"),"no-referrer");
+  }
   if(platform) assert.ok(html.includes('name="platform" content="'+platform+'"'),"Wrong platform");
   if(health.commit) assert.ok(html.includes('name="commit" content="'+health.commit+'"'),"Wrong frontend SHA");
   assert.ok(html.includes('name="revision" content="'+health.revision+'"'),"Frontend/API revision mismatch");

@@ -1,0 +1,37 @@
+services:
+  publish:
+    extends:
+      file: deploy/edge.yml
+      service: publish
+    image: ghcr.io/litury/pixel-poker-vk:${RELEASE_TAG:-production}
+  proxy:
+    extends:
+      file: deploy/edge.yml
+      service: proxy
+    networks: [game]
+    depends_on:
+      publish:
+        condition: service_completed_successfully
+    labels:
+      traefik.http.services.pixel-vk-live.loadbalancer.server.port: "80"
+      traefik.http.routers.pixel-vk-live.rule: Host(`${VK_HOST:?}`)
+      traefik.http.routers.pixel-vk-live.priority: "160"
+      traefik.http.routers.pixel-vk-live.entrypoints: websecure
+      traefik.http.routers.pixel-vk-live.tls.certresolver: letsencrypt
+      traefik.http.routers.pixel-vk-live.middlewares: pixel-vk-headers
+      traefik.http.middlewares.pixel-vk-headers.headers.referrerpolicy: no-referrer
+      traefik.http.middlewares.pixel-vk-headers.headers.customresponseheaders.X-Robots-Tag: noindex
+      traefik.http.middlewares.pixel-vk-headers.headers.contentsecuritypolicy: "frame-ancestors 'self' https://vk.ru https://*.vk.ru https://vk.com https://*.vk.com https://vk.me https://*.vk.me https://vk-apps.com https://*.vk-apps.com https://vk-apps.ru https://*.vk-apps.ru"
+networks:
+  dokploy-network:
+    external: true
+  game:
+    name: pixel-poker-game
+    external: true
+volumes:
+  site:
+configs:
+  edge:
+    file: ./deploy/edge.conf
+  routes:
+    file: ./deploy/routes.inc

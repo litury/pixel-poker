@@ -4,7 +4,7 @@ registry=ghcr.io/litury/pixel-poker
 sha=${GITHUB_SHA:?}
 [[ $sha =~ ^[0-9a-f]{40}$ ]]
 revision=$(sh scripts/revision.sh)
-images=(api web telegram)
+images=(api web telegram vk)
 push_image() {
   for delay in 2 5 10; do
     docker push --platform linux/amd64 "$1" && return 0
@@ -39,10 +39,11 @@ if [[ ${1:?} == legacy ]]; then
   exit
 fi
 [[ $TELEGRAM_URL =~ ^https://[a-zA-Z0-9.-]+$ && $TELEGRAM_BOT =~ ^[a-zA-Z0-9_]+$ ]]
+[[ $VK_URL =~ ^https://[a-zA-Z0-9.-]+$ && $VK_APP_ID =~ ^[0-9]+$ ]]
 if [[ $1 == build || $1 == test ]]; then
   if [[ $1 == test ]]; then
     registry="pp-registry-test-$$"
-    trap 'docker image rm "$registry-api:$sha" "$registry-web:$sha" "$registry-telegram:$sha" >/dev/null 2>&1 || true' EXIT
+    trap 'for image in "${images[@]}"; do docker image rm "$registry-$image:$sha" >/dev/null 2>&1 || true; done' EXIT
   fi
   for image in "${images[@]}"; do
     target=web
@@ -50,9 +51,11 @@ if [[ $1 == build || $1 == test ]]; then
     site=$web
     if [[ $image == api ]]; then target=api; fi
     if [[ $image == telegram ]]; then platform=telegram; site=$TELEGRAM_URL; fi
+    if [[ $image == vk ]]; then platform=vk; site=$VK_URL; fi
     tag="$registry-$image:$sha"
     docker build --target "$target" --build-arg SOURCE_COMMIT="$sha" \
       --build-arg VITE_GAME_PLATFORM="$platform" --build-arg VITE_SITE_URL="$site" \
+      --build-arg VITE_VK_APP_ID="$VK_APP_ID" \
       --build-arg VITE_PAIRING_ORIGIN="$web" --build-arg VITE_TELEGRAM_BOT="$TELEGRAM_BOT" \
       --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
       --label "org.opencontainers.image.revision=$sha" -t "$tag" .
@@ -72,12 +75,13 @@ if [[ $1 == build || $1 == test ]]; then
   exit
 fi
 [[ $1 == release && $WEBHOOK == https://* && $TELEGRAM_WEBHOOK == https://* && $TELEGRAM_WEBHOOK != "$WEBHOOK" ]]
+[[ $VK_WEBHOOK == https://* && $VK_WEBHOOK != "$WEBHOOK" && $VK_WEBHOOK != "$TELEGRAM_WEBHOOK" ]]
 ensure_head
 previous=$(curl -fsS --max-time 10 "$web/health" | jq -er '.commit // ""')
 rollback=false
 if [[ ${COMPATIBLE_SHA:-} == "$sha" && $previous =~ ^[a-f0-9]{40}$ && $previous != "$sha" ]]; then
   git fetch --depth=1 origin "$previous"
-  if git diff --quiet "$previous" "$sha" -- server/sql deploy compose.registry.yml compose.telegram.yml; then
+  if git diff --quiet "$previous" "$sha" -- server/sql deploy compose.registry.yml compose.telegram.yml compose.vk.yml; then
     for image in "${images[@]}"; do docker pull "$registry-$image:$previous"; done
     rollback=true
   fi
@@ -92,7 +96,9 @@ promote() {
   trigger "$WEBHOOK" || return 1
   verify "$web" web "$version" "$expected_revision" || return 1
   trigger "$TELEGRAM_WEBHOOK" || return 1
-  verify "$TELEGRAM_URL" telegram "$version" "$expected_revision"
+  trigger "$VK_WEBHOOK" || return 1
+  verify "$TELEGRAM_URL" telegram "$version" "$expected_revision" || return 1
+  verify "$VK_URL" vk "$version" "$expected_revision"
 }
 ensure_head
 if ! promote "$sha" "$revision"; then

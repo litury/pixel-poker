@@ -1,5 +1,9 @@
 # Проверка релиза
 
+## VK Live
+
+Третий фронтенд использует тот же Git-репозиторий, ветку main и `./compose.vk.yml` в отдельном проекте Dokploy на игровом сервере. Для API и VK Live укажите VK_HOST=vk.pixelpoker.online. Только API получает VK_APP_SECRET и VK_SERVICE_TOKEN. Публичный VK_APP_ID должен совпадать на API и в GitHub Actions. Укажите переменную VK_APP_URL=https://vk.pixelpoker.online и секрет DOKPLOY_VK_WEBHOOK в GitHub. Для локального теста экспортируйте VK_URL и VK_APP_ID. Проверьте pull пакета pixel-poker-vk и соответствие SHA всех трёх площадок. Задайте VK_URL внешнему монитору и VK_PROJECT локальному датчику. Если версия предшествует добавлению VK, откатывайте вручную: у старого релиза нет четвёртого образа.
+
 ## Первое переключение на GHCR
 
 1. До пуша установите переменную GitHub Actions `REGISTRY_MODE=prepare`, `TELEGRAM_APP_URL` (HTTPS origin без / на конце), `TELEGRAM_BOT` (без @), секреты `DOKPLOY_WEBHOOK` и `DOKPLOY_TELEGRAM_WEBHOOK`. Проверьте отсутствие прямого push-хука в обход CI. Не запускайте старый workflow с новыми настройками. Пустой режим оставляет только старый веб-деплой.

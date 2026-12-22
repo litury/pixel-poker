@@ -7,7 +7,7 @@ issues=()
 systemctl is-active --quiet pixel-poker-backup.timer || issues+=(timer)
 test "$(systemctl show pixel-poker-backup.service -p Result --value)" = success || issues+=(backup)
 test -n "$(find /var/backups/pixel-poker -name 'poker-*.dump.gpg' -type f -size +0c -mmin -1800 -print -quit)" || issues+=(snapshot)
-for service in "${WEB_PROJECT:?}-api" "$WEB_PROJECT-db" "$WEB_PROJECT-proxy" "${TG_PROJECT:?}-proxy"; do
+for service in "${WEB_PROJECT:?}-api" "$WEB_PROJECT-db" "$WEB_PROJECT-proxy" "${TG_PROJECT:?}-proxy" "${VK_PROJECT:?}-proxy"; do
   status=$(docker inspect "$service-1" 2>/dev/null | jq -r '.[] | [.Id,.State.Running,.RestartCount,(.State.Health.Status // "none")] | @tsv' || true)
   read -r container running restarts health <<< "$status"
   if [[ $running != true || $health == unhealthy ]]; then issues+=("$service"); continue; fi

@@ -52,11 +52,13 @@ jobs:
           docker compose -f compose.production.yml config --quiet
           docker compose -f compose.registry.yml config --quiet
           docker compose -f compose.telegram.yml config --quiet
+          docker compose -f compose.vk.yml config --quiet
           bash -n scripts/registry.sh
         env:
           POSTGRES_PASSWORD: ci
           POKER_HOST: poker.example.org
           TELEGRAM_HOST: tg.example.org
+          VK_HOST: vk.example.org
   publish:
     needs: check
     if: github.repository == 'litury/pixel-poker' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.REGISTRY_MODE != ''
@@ -69,6 +71,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TELEGRAM_URL: ${{ vars.TELEGRAM_APP_URL }}
       TELEGRAM_BOT: ${{ vars.TELEGRAM_BOT }}
+      VK_URL: ${{ vars.VK_APP_URL }}
+      VK_APP_ID: ${{ vars.VK_APP_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,11 +80,12 @@ jobs:
       - run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           bash scripts/registry.sh build
-      - name: Promote and verify both sites
+      - name: Promote and verify Web, Telegram and VK
         if: vars.REGISTRY_MODE == 'live'
         env:
           WEBHOOK: ${{ secrets.DOKPLOY_WEBHOOK }}
           TELEGRAM_WEBHOOK: ${{ secrets.DOKPLOY_TELEGRAM_WEBHOOK }}
+          VK_WEBHOOK: ${{ secrets.DOKPLOY_VK_WEBHOOK }}
           COMPATIBLE_SHA: ${{ vars.ROLLBACK_COMPATIBLE_SHA }}
         run: bash scripts/registry.sh release
   deploy:

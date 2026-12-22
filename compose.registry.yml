@@ -19,7 +19,7 @@ services:
         aliases: [poker-api]
     environment:
       DATABASE_URL: postgres://poker:${POSTGRES_PASSWORD:?}@db:5432/poker
-      APP_ORIGINS: https://${POKER_HOST:?},https://${TELEGRAM_HOST:?}
+      APP_ORIGINS: https://${POKER_HOST:?},https://${TELEGRAM_HOST:?},https://${VK_HOST:?},https://tg.pixelpoker.online
       TRUST_PROXY: "true"
       ALLOW_GUESTS: ${ALLOW_GUESTS:-true}
       QUICK_PROGRESS: ${QUICK_PROGRESS:-true}
