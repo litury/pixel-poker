@@ -6,7 +6,7 @@ export const autoDelay = {
   decision: 1800
 };
 const BOT_MS = 700;
-export function useAutoPlay(_connected: () => boolean, _blocked: () => boolean) {
+export function useAutoPlay(_connected: () => boolean, _blocked: () => boolean, _fast: () => boolean) {
   const model = {
     get game() {
       return game();
@@ -39,33 +39,56 @@ export function useAutoPlay(_connected: () => boolean, _blocked: () => boolean) 
     manualPause = createMemo(() => useGame(state => state.manualPause)),
     botDelayMs = createMemo(() => useGame(state => state.botDelayMs));
   const [requested, changeAuto] = createSignal(false);
+  const [interrupted, setInterrupted] = createSignal(false);
+  watch(() => [interrupted(), _connected()], () => {
+    if (!interrupted() || !_connected()) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function dismiss() {
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(() => setInterrupted(false), 3500);
+    }
+    document.addEventListener("visibilitychange", dismiss);
+    dismiss();
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", dismiss);
+    };
+  });
+  function interrupt() {
+    if (!requested()) return;
+    changeAuto(false);
+    setInterrupted(true);
+    if (_connected()) setAutoPlay()(false);
+  }
   function setAuto(_on: boolean) {
+    setInterrupted(false);
     if (model.room) setAutoPlay()(_on);
     changeAuto(_on);
   }
-  watch(() => [_connected()], () => {
-    if (!_connected()) changeAuto(false);
+  const seat = () => model.room?.seats.find(entry => entry?.seatId === heroId());
+  watch(() => [_connected(), seat()?.away], () => {
+    if (!_connected() || seat()?.away) interrupt();
   });
-  const confirmed = () => model.room?.seats.find(seat => seat?.seatId === heroId())?.auto;
+  const confirmed = () => seat()?.auto && !seat()?.away;
   const enabled = () => requested() && _connected() && (model.room ? coachOn() && !!confirmed() : mode() === "coach");
   const online = () => kind() === "room";
   watch(() => [requested(), online(), setAutoPlay()], () => {
     if (!requested() || !online()) return;
-    const stop = () => {
-      if (document.hidden) {
-        changeAuto(false);
-        setAutoPlay()(false);
-      }
-    };
+    const stop = () => { if (document.hidden) interrupt(); };
+    window.addEventListener("pixel-pause", interrupt);
     document.addEventListener("visibilitychange", stop);
-    return () => document.removeEventListener("visibilitychange", stop);
+    stop();
+    return () => {
+      window.removeEventListener("pixel-pause", interrupt);
+      document.removeEventListener("visibilitychange", stop);
+    };
   });
   const hand = () => model.game?.handNumber;
   const step = () => model.game?.history.length;
   const over = () => model.game?.handOver;
   const mine = () => model.game?.players[model.game.toAct]?.id === heroId();
   const canDeal=()=>!!model.room?.canDeal && !model.room.readyIds?.includes(heroId());
-  watch(() => [enabled(), suspended(), manualPause(), _blocked(), model.hand, model.step, model.over, kind(), mine(), model.advice, botDelayMs(), heroId(), setAutoPlay(),canDeal()], () => {
+  watch(() => [enabled(), suspended(), manualPause(), _blocked(), _fast(), model.hand, model.step, model.over, kind(), mine(), model.advice, botDelayMs(), heroId(), setAutoPlay(),canDeal()], () => {
     if (!enabled() || suspended() || manualPause() || _blocked() || !model.hand) return;
     const solo = kind() === "solo";
     if (model.over ? !solo && !canDeal() : mine() ? !model.advice || model.advice.step !== model.step : !solo || botDelayMs() !== 0) return;
@@ -89,10 +112,13 @@ export function useAutoPlay(_connected: () => boolean, _blocked: () => boolean) 
           if (!solo) setAutoPlay()(false);
         }
       }
-    }, model.over ? autoDelay.next : mine() ? autoDelay.decision : BOT_MS);
+    }, (model.over ? autoDelay.next : mine() ? autoDelay.decision : BOT_MS) / (_fast() ? 2 : 1));
     return () => clearTimeout(timer);
   });
   return {
+    get interrupted() {
+      return interrupted();
+    },
     get enabled() {
       return enabled();
     },

@@ -351,6 +351,10 @@ export const useGame = createSnapshot<Store>((set, get) => {
           const move=g.history[step];
           const sameType=move.type===action.type || (move.type==="allin" && ["call","raise","bet"].includes(action.type));
           if(move.playerId===hero && !move.timedOut && sameType && (action.amount===undefined || move.to===action.amount)){
+            if (_view.quick) {
+              count(automatic ? "auto_action" : "manual_action");
+              if (move.type === "fold") count("table_fold");
+            }
             if(record) set({decisions:[...get().decisions,record]});
             if(!automatic){
               campaignMove();
@@ -373,6 +377,7 @@ export const useGame = createSnapshot<Store>((set, get) => {
 
       if (g.handOver) {
         if (finishedHand !== g.handNumber) {
+          if (_view.quick && g.players.some(player => player.id === heroId)) count("table_hand");
           finishedHand = g.handNumber;
           finishHand();
         }

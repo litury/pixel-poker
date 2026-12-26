@@ -1,3 +1,4 @@
+import {mobilePlatform} from "../../../lib/platform";
 import type {Pool,PoolClient} from "pg";
 import {createHash} from "node:crypto";
 import {avatarCosts,badges,SERIES_LENGTH,type Profile,type Practice,type TrainingHand,scoreHand,newProfile,emptyPractice} from "../../../lib/training";
@@ -56,9 +57,14 @@ export function trainingHandler(_pool:Pool){
         ((profile!==undefined || series!==undefined) && !valid(profile,series))) return new Response(null,{status:400});
     }else if(action!=="read" && action!=="status") return new Response(null,{status:400});
     const {rows:[account]}=await _pool.query("SELECT player,pixel_id FROM poker_logins JOIN poker_players a ON a.id=player WHERE poker_logins.provider=$1 AND poker_logins.subject=$2",[body.provider,subject]);
-    if(action==="status") return Response.json({pixelId:account?.pixel_id,
+    if(action==="status"){
+      const mobile=body.provider==="web" && mobilePlatform(request.headers.get("origin")??"");
+      const portrait=mobile && account ? (await _pool.query(`SELECT display_name AS name,
+        '/api/portrait/' || photo_id AS photo FROM poker_platform_profiles WHERE player=$1`,[account.player])).rows[0] : undefined;
+      return Response.json({pixelId:account?.pixel_id,portrait,
       localOwner:createHash("sha256").update("practice:"+body.provider+":"+subject).digest("hex"),
       archiveOwner:account && createHash("sha256").update("archive:"+account.player).digest("hex")});
+    }
     if(!account) return new Response(null,{status:403});
     const player=account.player;
     if(action==="read"){

@@ -6,9 +6,10 @@ const sources=[...telegramSources,...webSources];
 export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy","progress_open","progress_auto",
   "quick_click","first_cards","first_hand_end","second_hand_start","tutorial_skip","tutorial_complete",
   "invite_start","private_open","private_join","share_start","client_error",
+  "link_lost","link_restored","table_session","table_hand","manual_action","auto_action","fold_exit","table_fold","table_wait",
   ...sources.flatMap(source=>[`launch_${source}`,`move_${source}`] as const)] as const;
 type CounterEvent=typeof counterEvents[number];
-import {gamePlatform} from "./platform";
+import {gamePlatform,apiUrl} from "./platform";
 const host=gamePlatform();
 const platform=host==="yandex"?"web":host;
 
@@ -18,7 +19,7 @@ let campaign:typeof sources[number]|undefined;
 let started:number|undefined;
 
 function send(_path:string,_body:object){
-  void fetch(_path,{
+  void fetch(apiUrl(_path),{
     method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
     credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(_body),
   }).catch(()=>{});

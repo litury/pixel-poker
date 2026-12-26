@@ -43,6 +43,12 @@ export default function Platform(_props: { children: JSX.Element }) {
   };
   onMount(() => {
     onCleanup(startTrainingSync());
+    if(import.meta.env.VITE_GAME_PLATFORM==="mobile"){
+      const state=import("@capacitor/app").then(({App})=>App.addListener("appStateChange",({isActive})=>{
+        window.dispatchEvent(new Event(isActive?"pixel-resume":"pixel-pause"));
+      }));
+      onCleanup(()=>void state.then(listener=>listener.remove()));
+    }
     function resume() {
       if (document.hidden) return;
       if (failed() && !ready()) {
@@ -102,6 +108,14 @@ export default function Platform(_props: { children: JSX.Element }) {
         release = undefined;
       }
     };
+    if(gamePlatform()==="android"){
+      const handler=import("@capacitor/app").then(({App})=>App.addListener("backButton",()=>{
+        if(activeDialog() || document.querySelector(".menu-dock,.game-shell")) back();
+        else if(location.pathname!=="/") router.replace("/");
+        else void App.minimizeApp();
+      }));
+      onCleanup(()=>void handler.then(listener=>listener.remove()));
+    }
     window.addEventListener("pixel-navigation", sync);
     sync();
     document.addEventListener("touchstart", begin, {

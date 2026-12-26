@@ -10,12 +10,14 @@ import { cue, foley } from "@/components/arcade/audio";
 import { useText } from "@/components/locale";
 import { impact } from "@/components/platform/host";
 type Settings = {
+  fastAuto: boolean;
   blinds: boolean;
   timer: boolean;
   foldLeft: boolean;
   fastFold: boolean;
 };
 const defaults: Settings = {
+  fastAuto: false,
   blinds: false,
   timer: true,
   foldLeft: false,
@@ -27,6 +29,7 @@ export function useTableOptions() {
     try {
       const data = JSON.parse(localStorage.getItem("pixel-table") ?? "null");
       if (data) return {
+        fastAuto: data.fastAuto === true,
         blinds: data.blinds === true,
         timer: data.timer !== false,
         foldLeft: data.foldLeft === true,
@@ -62,6 +65,9 @@ export function TableSettings(_props: {
   const settings = useContext(TableOptions);
   const delays = () => [1550, 900, 440, 0];
   return <Disclosure label={textState.t("За столом")} icon="cards" initial>
+    <button class="setting" aria-pressed={settings.fastAuto} onClick={() => _props.toggle("fastAuto")}>
+      <span>{textState.en ? "Autoplay speed" : "Скорость автохода"} · {settings.fastAuto ? "×2" : "×1"}</span><span class="lever" />
+    </button>
     <button class="setting" aria-pressed={settings.foldLeft} onClick={() => _props.toggle("foldLeft")}>
       <span>{textState.t("Сброс слева")}<small>{settings.foldLeft ? [textState.t("Сброс"), textState.t("Колл"), textState.t("Рейз")].join(" · ") : [textState.t("Рейз"), textState.t("Колл"), textState.t("Сброс")].join(" · ")}</small></span>
       <span class="lever" aria-hidden />

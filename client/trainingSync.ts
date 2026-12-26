@@ -1,6 +1,7 @@
 import { loginProof } from "@/components/platform/host";
 import { playerToken } from "@/lib/room/identity";
-import { gamePlatform } from "@/lib/platform";
+import { apiUrl,gamePlatform } from "@/lib/platform";
+import { publishPortrait } from "@/components/platform/sdkPortrait";
 import { telegramPreview } from "@/lib/room/telegram";
 import { selectArchiveOwner } from "@/lib/training/archive";
 import { postAsync } from "./api";
@@ -59,8 +60,13 @@ export function syncTrainingAsync(_manual=false) {
     const sendAsync=(_body:object)=>postAsync("/api/training",{...login,..._body},AbortSignal.timeout(10000));
     const status=await sendAsync({action:"status"});
     if(!status.ok) throw new Error("Training login failed");
-    const {pixelId,localOwner,archiveOwner}=await status.json();
+    const {pixelId,localOwner,archiveOwner,portrait}=await status.json();
     if(scope!==trainingScope() || loginProof(playerToken()).proof!==login.proof) return "local";
+    const platform=gamePlatform();
+    if(platform==="android" || platform==="ios"){
+      publishPortrait(portrait ? pixelId : undefined,platform==="ios"?"iOS":"Android",
+        portrait?.name??"",portrait?.photo ? apiUrl(portrait.photo) : undefined);
+    }
     let queue=readQueue();
     const previous=queue.pixelId??queue.localOwner;
     if(previous && (queue.pixelId ? queue.pixelId!==pixelId : queue.localOwner!==localOwner)){

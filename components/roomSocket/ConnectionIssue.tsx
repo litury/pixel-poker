@@ -5,7 +5,7 @@ export function ConnectionIssue(_props: {
 }) {
   const [delayed, setDelayed] = createSignal(false);
   onMount(() => {
-    const timer = setTimeout(() => setDelayed(true), 3500);
+    const timer = setTimeout(() => setDelayed(true), _props.playing ? 8000 : 3500);
     onCleanup(() => clearTimeout(timer));
   });
   const contentView = () => {

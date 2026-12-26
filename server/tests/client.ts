@@ -5,16 +5,16 @@ import type { ServerMessage } from "../../lib/room/protocol";
 
 type Packet = ServerMessage | LeagueView;
 
-export async function connectAsync(_port: number, _room: string, _proof:string = randomUUID(), provider:"web"|"vk"|"telegram"="web", _cookie="") {
+export async function connectAsync(_port: number, _room: string, _proof:string = randomUUID(), provider:"web"|"vk"|"telegram"="web", _cookie="", _clientOrigin?:string) {
   const origin = "http://127.0.0.1:" + _port;
   const response = await fetch(origin + "/api/ticket", {
     method: "POST",
-    headers: {origin, "content-type":"application/json",cookie:_cookie},
+    headers: {origin:_clientOrigin??origin, "content-type":"application/json",cookie:_cookie},
     body: JSON.stringify({room:_room, proof:_proof, provider}),
   });
   if (!response.ok) throw new Error("Ticket: " + response.status);
   const {ticket} = await response.json();
-  const socket = new WebSocket(origin.replace("http:", "ws:") + "/ws/" + _room + "?ticket=" + ticket, {origin});
+  const socket = new WebSocket(origin.replace("http:", "ws:") + "/ws/" + _room + "?ticket=" + ticket, {origin:_clientOrigin??origin});
   const messages: Packet[] = [];
   socket.on("message", data => messages.push(JSON.parse(data.toString())));
   socket.on("error", () => socket.terminate());

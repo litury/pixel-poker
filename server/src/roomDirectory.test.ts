@@ -2,6 +2,20 @@ import { expect, it, vi } from "vitest";
 import { roomDirectory } from "./roomDirectory";
 import type { Database } from "./database";
 
+it("при приглашении не подменяет стол и не выдаёт второе место", async () => {
+  const database = { loadAsync: async () => undefined, clearWaitingAsync: async () => {} } as unknown as Database;
+  const directory = roomDirectory(new Map(), database, () => {});
+  const first = directory.quickTable("first", false)!;
+  const second = directory.quickTable("second", false, undefined, first.tableKey)!;
+  expect(second).not.toBe(first);
+  expect(directory.quickTable("friend", false, second.tableKey)).toBe(second);
+  expect(directory.quickTable("friend", false, first.tableKey)).toBe(second);
+  expect(directory.quickTable("other", true, second.tableKey)).toBeUndefined();
+  expect(directory.quickTable("other", false, "expired")).toBeUndefined();
+  await Promise.all([first.ready(), second.ready()]);
+  directory.stopRecovery();
+});
+
 it("изолирует сбой одной комнаты и загружает её заново", async () => {
   vi.useFakeTimers();
   const loadAsync = vi.fn(async () => undefined);

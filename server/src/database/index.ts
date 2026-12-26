@@ -79,6 +79,19 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     loadLeagueAsync:()=>leagueRepositoryAsync(pool),
     progress:progressHandler(pool,playerAsync),
     get visibilityRevision(){return visibilityRevision;},
+    async linkedProfileAsync(_player:string):Promise<Partial<TableProfile>>{
+      const {rows}=await pool.query(`SELECT jsonb_strip_nulls(jsonb_build_object(
+        'displayName',display_name,'photo','/api/portrait/' || photo_id)) AS profile
+        FROM poker_platform_profiles WHERE player=$1`,[_player]);
+      return rows[0]?.profile??{};
+    },
+    async saveGuestPlatformAsync(_player:string,_subject:string,_platform:string){
+      const result=await pool.query(`UPDATE poker_players SET guest_platform=$3
+        WHERE id=$1 AND guest_platform IS DISTINCT FROM $3
+        AND EXISTS(SELECT FROM poker_logins WHERE player=$1 AND provider='web' AND subject=$2)`,
+        [_player,_subject,_platform]);
+      if(result.rowCount) visibilityChanged();
+    },
     async saveIdentityAsync(_player:string,_provider:string,_subject:string,_name?:string,_photo?:Buffer){
       const saved=await pool.query(`INSERT INTO poker_platform_profiles AS previous(player,login,display_name,photo_id,photo)
         SELECT player,id,$4,$5::uuid,$6::bytea FROM poker_logins WHERE player=$1 AND provider=$2 AND subject=$3
@@ -87,7 +100,10 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
         WHERE (previous.login,previous.display_name,previous.photo) IS DISTINCT FROM
           (excluded.login,excluded.display_name,excluded.photo)`,
         [_player,_provider,_subject,_name,_photo ? randomUUID() : null,_photo]);
-      if(saved.rowCount) visibilityChanged();
+      const reset=await pool.query(`UPDATE poker_players SET guest_platform=NULL WHERE id=$1
+        AND guest_platform IS NOT NULL AND EXISTS(
+          SELECT FROM poker_logins WHERE player=$1 AND provider=$2 AND subject=$3)`,[_player,_provider,_subject]);
+      if(saved.rowCount || reset.rowCount) visibilityChanged();
     },
     async photoAsync(_id:string):Promise<Buffer|undefined>{
       if(!isUuid(_id)) return;

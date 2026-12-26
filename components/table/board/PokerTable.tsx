@@ -8,7 +8,8 @@ import { rivals } from "@/lib/game/crew";
 import { useGame } from "@/store";
 import type { Replay } from "@/lib/training/archive";
 import { PlayingCard } from "@/components/cards";
-import { TableSeats, Assistance, assistance } from "./TableSeats";
+import { TableSeats, Assistance, SeatStatus } from "./TableSeats";
+import { SeatAvatar } from "./SeatAvatar";
 import { useTableMotion } from "./useTableMotion";
 import { Disclosure, Popup, useArcade } from "@/components/arcade";
 import { cue, foley, playVoiceAsync, stopVoice, setTension, accent } from "@/components/arcade/audio";
@@ -64,6 +65,8 @@ function listenMotion(_change: () => void) {
   return () => media.removeEventListener("change", _change);
 }
 export function PokerTable(_props: {
+  follow?: (_id: string, _enabled: boolean) => void;
+  resume?: () => void;
   automatic?: boolean;
 }) {
   const model = {
@@ -270,15 +273,22 @@ export function PokerTable(_props: {
   });
   const highlighted = () => model.game && model.stage === "showdown" && model.mainWinner && model.mainWinner.hole.every(card => card >= 0) ? bestFive([...model.mainWinner.hole, ...model.game.board]) : [];
   const opponent = () => model.game?.players.find(player => player.id === model.detail);
-  function control(_id: string, _human: boolean) {
+  function control(_id: string, _human: boolean): "auto" | "coach" | "bot" | null {
     if (!_human) return "bot";
     const seat = model.room?.seats.find(entry => entry?.seatId === _id);
     if (seat?.auto || !model.room && _id === heroId() && (_props.automatic ?? false)) return "auto";
     if (seat?.coached || !model.room && _id === heroId() && teaching()) return "coach";
     return null;
   }
-  const detailMode = () => opponent() && control(opponent()!.id, opponent()!.isHuman);
   const detailSeat = () => model.room?.seats.find(seat => seat?.seatId === model.detail);
+  const detailMode = () => control(model.detail, !(detailSeat()?.isBot ?? !opponent()?.isHuman));
+  const detailName = () => detailSeat()?.profile?.displayName ?? detailSeat()?.name ?? opponent()?.name ?? "";
+  const detailStats = () => stats()[model.detail];
+  const slot = () => seats().findIndex(seat => seat.id === model.detail);
+  const moves = () => model.game?.history.filter(event => event.playerId === model.detail) ?? [];
+  watch(() => [model.detail, !!detailSeat(), !!opponent()], () => {
+    if (model.detail && !detailSeat() && !opponent()) inspect("");
+  });
   const style = () => model.room ? detailSeat()?.personality : seats().find(seat => seat.id === model.detail)?.personality;
   const winningHand = () => highlighted().length ? combinationOf(highlighted()).name : model.stage === "showdown" ? "Вскрытие" : "Без вскрытия";
   return <section ref={_element => {
@@ -309,19 +319,45 @@ export function PokerTable(_props: {
     </div>
     <TableSeats animate={animate()} highlighted={highlighted()} net={model.net} inspect={inspect} control={control} />
     {animate() && model.over && model.victory && <Show keyed when={String("prize" + model.hand)}>{_key => <i class={"pixel-fx " + (rare() || model.tier === 3 ? "fx-royal" : model.tier === 2 ? "fx-payout major-payout" : "fx-payout")} aria-hidden />}</Show>}
-    {opponent() && <Popup menu title={textState.playerName(opponent()!, model.room)} close={() => inspect("")}>
-      <strong class="control-info">{detailMode() ? <><Assistance mode={detailMode()!} />{assistance[detailMode()!]}</> : "Играет самостоятельно"}</strong>
-      <p class="note">{style() ? "Pixel Poker Crew" : opponent()!.isHuman ? "Игрок" : "Бот"} · {model.game && positionName(model.game, model.game.players.indexOf(opponent()!))}</p>
-      {style() && <p class="note">{textState.en ? rivals[style()!].hintEn : rivals[style()!].hint}</p>}
-      <div class="rank-strip">
-        <div>Стек<strong>{opponent()!.stack}</strong></div>
-        <div>В банке<strong>{opponent()!.totalCommitted}</strong></div>
-        <div>Раздачи<strong>{stats()[model.detail]?.hands ?? 0}</strong></div>
-      </div>
-      <Disclosure label="Ходы" icon="history" initial>
-        {!model.game?.history.some(event => event.playerId === model.detail) && <p>Ходов пока нет</p>}
-        {<For each={model.game?.history.filter(event => event.playerId === model.detail)}>{event => <div class="decision-grade"><small>{streets[event.street]}</small><span>{describeMove(event)}</span></div>}</For>}
-      </Disclosure>
-    </Popup>}
+    <Show when={model.detail && (detailSeat() || opponent())}>
+      <Popup menu title={detailName()} close={() => inspect("")}>
+        <div class="player-summary">
+          <SeatAvatar mine={model.detail === heroId()} profile={detailSeat()?.profile} personality={style()} slot={Math.max(0, slot())} />
+          <div>
+            <strong class="control-info">
+              <Show when={detailSeat()} fallback={textState.en ? "Practice" : "Тренировка"}>{entry => <SeatStatus seat={entry()} />}</Show>
+              <Show when={detailSeat()?.profile?.platform}>{platform => <small>{platform().toUpperCase()}</small>}</Show>
+            </strong>
+            <Show when={!detailSeat()?.away && detailSeat()?.connected !== false && !style()}>
+              <span class="control-info"><Show when={detailMode()} fallback={textState.en ? "Manual" : "Вручную"}>{mode =>
+                <><Assistance mode={mode()} />{mode() === "auto" ? textState.t("Авто") : textState.en ? "Coach" : "С тренером"}</>
+              }</Show></span>
+            </Show>
+            <Show when={opponent()}>{player => <small>{model.game && positionName(model.game, model.game.players.indexOf(player()))}</small>}</Show>
+          </div>
+        </div>
+        <Show when={style()}>{personality => <p class="note">{textState.en ? rivals[personality()].hintEn : rivals[personality()].hint}</p>}</Show>
+        <Show when={detailSeat()?.leagueStats}>{rank => <div class="paired-actions">
+          <span>{rank().rating} Elo · {textState.en ? "Wins" : "Побед"} {rank().wins}/{rank().games}</span>
+          <button class="small-link" aria-pressed={rank().saved} disabled={!_props.follow}
+            onClick={() => _props.follow?.(model.detail, !rank().saved)}>
+            {rank().saved ? textState.en ? "★ Saved" : "★ В избранном" : textState.en ? "☆ Save" : "☆ В избранное"}
+          </button>
+        </div>}</Show>
+        <Show when={opponent()}>{player => <div class="rank-strip">
+          <div>{textState.en ? "Stack" : "Стек"}<strong>{player().stack}</strong></div>
+          <div>{textState.en ? "In pot" : "Вложено"}<strong>{player().totalCommitted}</strong></div>
+          <div>{textState.en ? "Moves" : "Ходы"}<strong>{moves().length}</strong></div>
+        </div>}</Show>
+        <Show when={detailStats()}>{sample => <p class="note">
+          {textState.en ? "Hands seen: " : "Раздач за столом: "}{sample().hands}
+          {sample().hands >= 10 && (textState.en ? " · VPIP " : " · Вход в банк ") + Math.round(100 * sample().vpipHands / sample().hands) + "%"}
+        </p>}</Show>
+        <Show when={moves().length > 0}><Disclosure label={textState.en ? "This hand" : "Ходы раздачи"} icon="history">
+          <For each={moves()}>{event => <div class="decision-grade"><small>{textState.t(streets[event.street])}</small><span>{describeMove(event)}</span></div>}</For>
+        </Disclosure></Show>
+        {model.detail === heroId() && detailSeat()?.away && _props.resume && <button class="key mint" onClick={() => { inspect(""); _props.resume?.(); }}>{textState.en ? "Return to play" : "Вернуться к игре"}</button>}
+      </Popup>
+    </Show>
   </section>;
 }

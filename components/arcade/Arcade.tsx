@@ -374,7 +374,7 @@ export function Controls(_props: {
     {open() && <Popup menu title={textState.t("Настройки")} close={() => setOpen(false)}>
       <Segments label={textState.t("Язык")} labels={[textState.t("Авто"), "Русский", "English"]} index={choices.indexOf(language())} select={index => changeLanguage(choices[index])} />
       {_props.children}
-      <div>{<For each={(Object.keys(labels) as (keyof typeof labels)[]).filter(key => key !== "haptics" || "vibrate" in navigator || gamePlatform() === "telegram")}>{key => <button class="setting" aria-pressed={arcadeState.options[key]} onClick={() => arcadeState.toggle(key)}>
+      <div>{<For each={(Object.keys(labels) as (keyof typeof labels)[]).filter(key => key !== "haptics" || "vibrate" in navigator || ["telegram","android","ios"].includes(gamePlatform()))}>{key => <button class="setting" aria-pressed={arcadeState.options[key]} onClick={() => arcadeState.toggle(key)}>
         <Icon name={symbols[key]} />{textState.t(labels[key])}<span class="lever" aria-hidden />
       </button>}</For>}</div>
       <Disclosure label={textState.t("Звук и голос")} icon="voice">

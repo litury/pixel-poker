@@ -32,16 +32,16 @@ function League(_props: {
 }) {
   const model = {
     get name() {
-      return hosted ? portrait()?.name || fallback : name();
+      return hosted() ? portrait()?.name || fallback : name();
     }
   };
   const textState = useText();
   const leagueState = useLeague(untrack(() => _props.token));
   const hash = useLocationHash();
   const friends = () => hash() === "friends";
-  const hosted = gamePlatform() !== "web";
+  const hosted = () => ["vk","telegram"].includes(gamePlatform()) || !!portrait()?.name;
   const portrait = usePortrait();
-  const fallback = gamePlatform() === "vk" ? "VK" : "Telegram";
+  const fallback = gamePlatform() === "vk" ? "VK" : gamePlatform() === "telegram" ? "Telegram" : "Player";
   const [name, rename] = createSignal(savedName());
   const [rules, setRules] = createSignal(false);
   const ready = createMemo(() => !!leagueState.view);
@@ -58,6 +58,7 @@ function League(_props: {
     };
     if (leagueState.inMatch) return <>
     <TableScreen league={{
+        follow: (id, enabled) => leagueState.send({type:"follow", id, enabled}),
         friendly: leagueState.view?.friendly,
         rating: leagueState.view!.me!.rating,
         rounds: ROUNDS,
@@ -121,13 +122,13 @@ function League(_props: {
       </> : <form class="join" onSubmit={event => {
           event.preventDefault();
           if (!model.name.trim() || !leagueState.online || !leagueState.view) return;
-          if (!hosted) saveName(model.name.trim());
+          if (!hosted()) saveName(model.name.trim());
           leagueState.send({
             type: "queue",
-            name: hosted ? fallback : model.name.trim()
+            name: hosted() ? fallback : model.name.trim()
           });
         }}>
-        {hosted ? <strong>{model.name}</strong> : <input aria-label={textState.t("Имя в рейтинге")} placeholder={textState.t("Имя в рейтинге")} value={model.name} onInput={event => rename(event.target.value)} maxlength={16} />}
+        {hosted() ? <strong>{model.name}</strong> : <input aria-label={textState.t("Имя в рейтинге")} placeholder={textState.t("Имя в рейтинге")} value={model.name} onInput={event => rename(event.target.value)} maxlength={16} />}
         <button class="key gold" disabled={!leagueState.online || !leagueState.view || !model.name.trim()}><Icon name="duel" />{textState.t("Найти соперника")}</button>
       </form>}
       {leagueState.error && <p role="alert">{leagueState.error}</p>}

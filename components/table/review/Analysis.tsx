@@ -1,3 +1,4 @@
+import {apiUrl} from "@/lib/platform";
 import { untrack, For, createSignal, createMemo, Show, onCleanup } from "solid-js";
 import { watch, reference } from "@/client/reactivity";
 import { useGame } from "@/store";
@@ -69,7 +70,7 @@ function TrainingReview(_props: {
         potOdds
       }));
       const language = textState.en ? "en" : "ru";
-      const response = await fetch("/api/review", {
+      const response = await fetch(apiUrl("/api/review"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json"

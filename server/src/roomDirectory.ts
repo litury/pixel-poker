@@ -31,16 +31,20 @@ export function roomDirectory(_rooms: Map<string, PokerRoom>, _database: Databas
     if (stopping || recovering.has(_code)) return;
     return _rooms.get(_code) ?? restore(_code);
   }
-  function quickTable(_token: string, _deep: boolean) {
+  function quickTable(_token: string, _deep: boolean, _join?: string, _skip?: string) {
     if (stopping) return;
     for (const room of unavailable.values()) if (room.hasPlace(_token)) return;
     const tables = [..._rooms.entries()]
       .filter(([code, room]) => room.quick && !unavailable.has(code))
       .map(([, room]) => room);
     let target = tables.find(room => room.hasPlace(_token));
+    if (!target && _join) {
+      target = tables.find(room => room.tableKey === _join && room.deep === _deep && room.hasSpace());
+      if (!target) return;
+    }
     if (!target) {
       for (const table of tables) {
-        if (table.deep !== _deep || !table.hasSpace()) continue;
+        if (table.tableKey === _skip || table.deep !== _deep || !table.hasSpace()) continue;
         if (!target || table.activePeople() > target.activePeople()) target = table;
       }
     }

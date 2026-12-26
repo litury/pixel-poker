@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pixel Poker</string>
+    <string name="title_activity_main">Pixel Poker</string>
+    <string name="package_name">online.pixelpoker.game</string>
+    <string name="custom_url_scheme">online.pixelpoker.game</string>
+</resources>

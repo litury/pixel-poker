@@ -1,3 +1,4 @@
+import {publicOrigin} from "@/lib/platform";
 import { createSignal } from "solid-js";
 import { Icon } from "@/components/arcade";
 import { useText } from "@/components/locale";
@@ -11,9 +12,9 @@ export function Invite(_props:{code:string;seat?:boolean}) {
   async function inviteAsync(){
     count("invite_start");
     const code=_props.code;
-    const url=invitation(code,location.origin);
+    const url=invitation(code,publicOrigin());
     if(await shareVKRoomAsync(url)) return;
-    if(url.startsWith("https://") && await shareLinkAsync(url,"Pixel Poker · "+code)) return;
+    if(url.startsWith("https://") && await shareLinkAsync(url,code.startsWith("quick_") ? "Pixel Poker" : "Pixel Poker · "+code)) return;
     try {
       await copyLinkAsync(url);
       notify(text.en?"Copied":_props.seat?"Скопировано":url===code?"Код скопирован":"Ссылка скопирована");

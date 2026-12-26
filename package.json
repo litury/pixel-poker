@@ -9,6 +9,9 @@
     "dev": "bash scripts/preview.sh",
     "dev:local": "bash scripts/preview.sh local",
     "build": "vite build",
+    "mobile:sync": "vite build --mode mobile --outDir build/mobile && cap sync",
+    "mobile:android": "npm run mobile:sync && cd android && ./gradlew assembleDebug",
+    "mobile:ios": "npm run mobile:sync && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios build",
     "start": "bun server/src/index.ts",
     "lint": "eslint",
     "audit:code": "knip",
@@ -21,6 +24,12 @@
     "test:server": "node --import tsx --test server/tests/*.test.ts"
   },
   "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/haptics": "8.0.3",
+    "@capacitor/share": "8.0.4",
     "@fontsource/exo-2": "^5.3.1",
     "@fontsource/press-start-2p": "^5.3.1",
     "@fontsource/russo-one": "^5.3.1",
@@ -32,6 +41,7 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "@tailwindcss/postcss": "^4",
     "@types/bun": "1.5.0",
     "@types/node": "^20",

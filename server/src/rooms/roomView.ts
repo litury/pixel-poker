@@ -43,6 +43,7 @@ export function roomView(_room:RoomData, _name:string, _quick:boolean, _seatId: 
             isBot: s.isBot,
             personality: s.personality,
             connected: s.connected,
+            reconnectUntil: s.connected ? undefined : s.expires,
             away: s.away,
             leaving: s.leaving,
             coached: s.coached,

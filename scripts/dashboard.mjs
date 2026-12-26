@@ -25,13 +25,17 @@ WITH calendar AS (
 SELECT json_agg(summary ORDER BY age) AS report FROM (
   SELECT totals.*, COALESCE(counters,'{}'::jsonb) AS counters, browsers, CASE WHEN age>1 THEN d1 END AS returned1,
     CASE WHEN age>7 THEN d7 END AS returned7,
-    chips.credits,chips.played,
+    chips.credits,chips.played, waits.wait_ms, waits.samples,
     CASE WHEN age=0 THEN (SELECT count(*) FROM poker_wallet_discrepancies) END AS discrepancies
   FROM totals LEFT JOIN poker_retention ON cohort=day
   LEFT JOIN (
     SELECT day,jsonb_object_agg(platform||':'||event,hits) AS counters
     FROM poker_daily WHERE day>=(SELECT today-29 FROM calendar) GROUP BY day
   ) daily USING(day)
+  LEFT JOIN (
+    SELECT day,sum(total_ms) AS wait_ms,sum(timed) AS samples
+    FROM poker_counters WHERE event='table_wait' AND day>=(SELECT today-29 FROM calendar) GROUP BY day
+  ) waits USING(day)
   LEFT JOIN (
     SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
       sum(amount) FILTER(WHERE kind NOT IN ('auto','manual')) credits,
@@ -52,17 +56,25 @@ async function loadReport(){
 
 const days=await loadReport();
 const sum=key=>days.reduce((total,row)=>total+Number(row[key]??0),0);
-const platforms=["web","telegram","vk"];
+const platforms=["web","telegram","vk","android","ios"];
 const count=(row,event,hosts=platforms)=>hosts.reduce((total,host)=>total+(row.counters[host+":"+event]??0),0);
 const total=(event,hosts)=>days.reduce((value,row)=>value+count(row,event,hosts),0);
+const ratio=(part,base)=>base?Math.round(part*100/base)+"%":"Нет данных";
 const sources={bot:"Бот",channel:"Канал",stickers:"Пост со стикерами",share:"Пересылки",ad_01:"Реклама 01",ad_02:"Реклама 02",ad_03:"Реклама 03",ad_04:"Реклама 04",ad_05:"Реклама 05"};
 const general=[
+  ["Восстановления / обрывы",ratio(total("link_restored"),total("link_lost"))],
+  ["Ожидание первой раздачи",sum("samples")?(sum("wait_ms")/1000/sum("samples")).toFixed(1)+" с":"Нет данных"],
+  ["Раздач на посадку",total("table_session")?(total("table_hand")/total("table_session")).toFixed(1):"Нет данных"],
+  ["Доля ручных ходов",ratio(total("manual_action"),total("manual_action")+total("auto_action"))],
+  ["Выходы после паса / пасы",ratio(total("fold_exit"),total("table_fold"))],
   ["Запуски",total("visit")],["Раздачи с ботами",total("hand_end")],
   ["Раздачи в комнатах",total("room_hand",["server"])],["Раздачи Лиги",total("league_hand",["server"])],
   ["Дуэли начаты",total("match_start",["server"])],["Дуэли завершены",total("match_end",["server"])],
   ["Тайм-ауты Лиги",total("match_timeout",["server"])],["Тайм-ауты комнат",total("room_timeout",["server"])],
 ];
 const events={visit:"Запуски",solo_start:"Тренировки",quick_click:"Быстрый стол",first_cards:"Первые карты",
+  link_lost:"Обрывы связи",link_restored:"Восстановления связи",table_session:"Посадки",table_hand:"Раздачи быстрого стола",
+  manual_action:"Ручные ходы",auto_action:"Автоходы",table_fold:"Пасы",fold_exit:"Выходы после паса",
   first_action:"Первые ручные ходы",first_hand_end:"Завершили первую раздачу",second_hand_start:"Начали вторую раздачу",
   tutorial_skip:"Пропустили урок",tutorial_complete:"Завершили урок",hand_end:"Раздачи с ботами",solo_win:"В плюсе",
   skip:"Пропуски",coach_detail:"Разборы",voice_on:"Включения голоса",queue:"Поиски",invite_start:"Нажатия «Пригласить»",
@@ -109,7 +121,7 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
 }).join("")}</tbody></table></main>
 <p>Telegram: startapp. Ссылки из VK на сайт: src. Первый ручной ход считается один раз за запуск, включая онлайн. Это не число уникальных игроков.</p>
 <h2>События браузеров</h2>
-<main><table><thead><tr><th>Событие</th><th>Web</th><th>Telegram</th><th>VK</th></tr></thead>
+<main><table><thead><tr><th>Событие</th><th>Web</th><th>Telegram</th><th>VK</th><th>Android</th><th>iOS</th></tr></thead>
 <tbody>${Object.entries(events).map(([event,label])=>`<tr><td>${label}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>
 <p>Браузеры с Do Not Track не отправляют события. Итоги комнат и Лиги считает сервер.</p>
 <h2>Добровольная выборка по ID браузера</h2>

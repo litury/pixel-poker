@@ -3,7 +3,7 @@ import ts from "typescript-eslint";
 import solid from "eslint-plugin-solid/configs/typescript";
 
 export default defineConfig([
-  globalIgnores(["dist/**", "lab/**", ".visual/**", "build/**"]),
+  globalIgnores(["dist/**", "lab/**", ".visual/**", "build/**", "android/**", "ios/**"]),
   {
     files: ["{app,client,components,lib,store,server/src}/**/*.{ts,tsx}"],
     ignores: ["**/*.test.ts", "**/__tests__/**"],

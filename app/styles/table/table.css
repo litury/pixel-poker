@@ -83,6 +83,14 @@ html[data-colors=on] .suit-c {color:#0a815b}
 .seat-tag>.dealer {position:absolute;top:0;right:0;transform:translate(40%,-66%);width:clamp(21px,3dvh,28px);aspect-ratio:1;background:url(/pixel/dealer.webp) center/contain;filter:drop-shadow(0 2px #16142d);image-rendering:pixelated;pointer-events:none;z-index:4}
 .role {position:absolute;left:4px;bottom:-6px;background:#16132e;color:#bfb5ec;line-height:1;padding:2px 4px;border-radius:3px;font-size:9px}
 .role:empty {display:none}
+.seat-offline {display:inline-flex;align-items:center;gap:4px;color:var(--gold);font-variant-numeric:tabular-nums}
+.seat-offline i {width:11px;height:10px;background:currentColor;clip-path:polygon(0 100%,0 70%,27% 70%,27% 100%,36% 100%,36% 40%,63% 40%,63% 100%,73% 100%,73% 0,100% 0,100% 100%)}
+@media (prefers-reduced-motion:no-preference) {
+  .seat-offline i {animation:signal-wait 1.4s steps(3) infinite alternate}
+  .seat .seat-portrait {animation:seat-arrive .24s steps(5)}
+}
+@keyframes signal-wait {to {opacity:.4}}
+@keyframes seat-arrive {from {transform:translateY(-4px);opacity:.45}}
 .move {min-height:19px;line-height:18px;font-size:12px;text-align:center;padding:0 7px;border-radius:4px;background:#0e102ae0;animation:pop .16s}
 .move:empty {visibility:hidden}
 .move .stake {display:inline-flex;align-items:center;gap:2px;color:var(--gold);margin-left:5px}

@@ -43,9 +43,13 @@ export default defineConfig(() => {
       name: "public-settings",
       config(_config, { mode }) {
         const env = loadEnv(mode, _config.envDir || process.cwd(), "VITE_");
+        if(mode==="mobile"){
+          env.VITE_GAME_PLATFORM="mobile";
+          env.VITE_SITE_URL=env.VITE_PAIRING_ORIGIN="https://pixelpoker.online";
+        }
         const setting = (_key: string) => env["VITE_" + _key] ?? "";
         platform = setting("GAME_PLATFORM") || "web";
-        if (!["web", "telegram", "vk", "yandex"].includes(platform)) throw new Error("Invalid platform");
+        if (!["web", "telegram", "vk", "yandex","mobile"].includes(platform)) throw new Error("Invalid platform");
         const pairing=setting("PAIRING_ORIGIN");
         if(pairing && (!pairing.startsWith("https://") || new URL(pairing).origin!==pairing)) throw new Error("Invalid pairing origin");
         const site = new URL(setting("SITE_URL") || "http://127.0.0.1:5191");
@@ -66,6 +70,7 @@ export default defineConfig(() => {
     {
       name: "compress-assets",
       async writeBundle(_options, _bundle) {
+        if (platform === "mobile") return;
         const directory = _options.dir ?? "dist";
         const html = await readFile(resolve(directory,"index.html"),"utf8");
         const previews = {

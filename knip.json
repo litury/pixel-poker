@@ -5,7 +5,7 @@
     "lib/coach/coach.worker.ts"
   ],
   "ignoreDependencies": [
-    "tailwindcss"
+    "tailwindcss", "@capacitor/ios"
   ],
   "project": [
     "{app,client,components,lib,store,server,scripts}/**/*.{ts,tsx,mjs}"

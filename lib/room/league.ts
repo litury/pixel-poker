@@ -227,7 +227,8 @@ export function leagueMessage(_state:LeagueState,_token:string,_message:LeagueMe
     if(rival) startMatch(_state,[rival,_token],_now,true);
     return;
   }
-  if(_message.type==="follow" && !duel){
+  if(_message.type==="follow"){
+    if (duel && !duel.game.players.some(player => player.id === _message.id)) throw new Error("Нет игрока");
     const user=_state.users.get(_token);
     if(!user || user.id===_message.id || blocked(_state,user.id,_message.id) || typeof _message.enabled!=="boolean" ||
       ![..._state.users.values()].some(entry=>entry.id===_message.id && entry.games)) throw new Error("Нет игрока");
@@ -400,7 +401,12 @@ export function leagueView(_state:LeagueState,_token:string,_online:number,_rank
     const seats:RoomView["seats"]=Array(MAX_SEATS).fill(null);
     game.players.forEach((player,index)=>{
       const coached=duel.coaching?.[player.id]??true;
-      seats[index*3]={name:player.name,seatId:player.id,isBot:false,connected:!duel.offline[player.id],away:false,leaving:false,coached,auto:coached && !!duel.auto?.[player.id]};
+      seats[index*3]={name:player.name,seatId:player.id,isBot:false,connected:!duel.offline[player.id],reconnectUntil:duel.offline[player.id],away:false,leaving:false,coached,auto:coached && !!duel.auto?.[player.id]};
+      const ranked = _ranking.byId.get(player.id);
+      if (ranked?.games && player.id !== user.id && !blocked(_state, user.id, player.id)) {
+        const {rating, games, wins} = ranked;
+        seats[index*3]!.leagueStats = {rating, games, wins, saved: !!_state.follows?.get(user.id)?.includes(player.id)};
+      }
     });
     view.table={reactions:duel.reactions,code:"Лига",seats,mySeatId:user.id,hostSeatId:null,started:true,game:redactGame(game,user.id),
       canDeal:game.handOver && !duel.offline[user.id],readyIds:duel.readyIds,

@@ -75,6 +75,8 @@ export async function shareVKRoomAsync(_url:string){
 }
 
 export function invitation(_code: string, _origin: string) {
+  const quick = _code.match(/^quick_(PLAY|DEEP)_([a-f0-9]{16})$/);
+  if (quick) return platformLink(_code) ?? _origin + "/room/QUICK-" + quick[1] + "?join=" + quick[2];
   return platformLink("room_" + _code) ?? (PLATFORM === "yandex" ? _code : _origin + "/room/" + _code);
 }
 
@@ -94,11 +96,18 @@ function platformLink(_payload:string) {
 }
 
 function destination(_payload?:string) {
+  const quick = _payload?.match(/^quick_(PLAY|DEEP)_([a-f0-9]{16})$/);
+  if (quick) return "/room/QUICK-" + quick[1] + "?join=" + quick[2];
   if (_payload === "league" || _payload === "daily") return "/" + _payload;
   return _payload?.match(/^room_([A-Z0-9]{5})$/)?.[1];
 }
 
 export function impact(_strong: boolean) {
+  if(import.meta.env.VITE_GAME_PLATFORM==="mobile"){
+    void import("@capacitor/haptics").then(({Haptics,ImpactStyle})=>
+      Haptics.impact({style:_strong?ImpactStyle.Medium:ImpactStyle.Light})).catch(()=>{});
+    return;
+  }
   const feedback = (window as HostWindow).Telegram?.WebApp.HapticFeedback;
   if (PLATFORM === "telegram" && feedback) feedback.impactOccurred(_strong ? "medium" : "light");
   else navigator.vibrate?.(_strong ? 16 : 7);

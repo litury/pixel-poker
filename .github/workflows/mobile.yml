@@ -1,0 +1,39 @@
+name: Mobile preview
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+            artifact: android/app/build/outputs/apk/debug/app-debug.apk
+          - platform: ios
+            os: macos-26
+            artifact: build/simulator.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run mobile:${{ matrix.platform }}
+      - if: matrix.platform == 'ios'
+        run: ditto -c -k --keepParent build/ios/Build/Products/Debug-iphonesimulator/App.app build/simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-poker-${{ matrix.platform }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 7

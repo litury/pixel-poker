@@ -1,4 +1,4 @@
-import {NEXT_HAND_MS,PRIVATE_SECONDS,TURN_SECONDS} from "../../../lib/room/protocol";
+import {NEXT_HAND_MS,PRIVATE_SECONDS,QUICK_HAND_MS,TURN_SECONDS} from "../../../lib/room/protocol";
 import type {RoomData} from "./roomView";
 
 const BOT_DELAY_MS = 600;
@@ -29,7 +29,7 @@ export class TurnTimer {
     if (!_room.started) return null;
     if (_room.nextHandAt === null) {
       const ready = _room.seats.filter((s) => s && !s.away && (s.isBot || s.connected)).length >= 2;
-      if (ready && _room.seats.some(seat => seat && !seat.isBot && seat.connected && !seat.away)) _room.nextHandAt = _now + (g ? NEXT_HAND_MS : 1000);
+      if (ready && _room.seats.some(seat => seat && !seat.isBot && seat.connected && !seat.away)) _room.nextHandAt = _now + (g ? _isQuick ? QUICK_HAND_MS : NEXT_HAND_MS : 1000);
     }
     return _room.nextHandAt;
   }

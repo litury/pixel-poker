@@ -70,7 +70,18 @@ window.addEventListener("vite:preloadError", () => {
   }
 });
 
-function Recovery() {
+function recover(_error: unknown) {
+  const { room, game } = useGame.getState();
+  console.error("Pixel Poker: screen error", JSON.stringify({
+    type: _error instanceof Error ? _error.constructor.name : typeof _error,
+    frames: _error instanceof Error ? _error.stack?.match(/[\w.-]+\.[jt]sx?(?:\?[^\s:)]*)?:\d+:\d+/g)
+      ?.slice(0, 6).map(frame => frame.replace(/\?[^:]+/, "")) : undefined,
+    waiting: room?.waitingForSeat,
+    joining: room?.joining,
+    seated: !!room?.mySeatId,
+    handOver: game?.handOver,
+    street: game?.street
+  }));
   count("client_error");
   return <main class="lab"><section class="frame" role="alert">
     <h1>Не удалось открыть экран</h1>
@@ -80,6 +91,6 @@ function Recovery() {
   </section></main>;
 }
 
-render(() => <ErrorBoundary fallback={() => <Recovery/>}>
+render(() => <ErrorBoundary fallback={recover}>
   <Arcade><Platform><App/></Platform></Arcade>
 </ErrorBoundary>, document.getElementById("shell")!);

@@ -10,6 +10,7 @@ import { connectAsync } from "./database";
 import { PokerRoom } from "./rooms";
 import { messageLimit } from "../../lib/room";
 import {LEAGUE} from "../../lib/room/league";
+import {mobilePlatform} from "../../lib/platform";
 
 
 const port = Number(process.env.API_PORT ?? 5191);
@@ -90,10 +91,21 @@ const app = new Elysia({
   serve: { maxRequestBodySize: 65536 },
   websocket: { maxPayloadLength: 4096, backpressureLimit: 524288, closeOnBackpressureLimit: true, idleTimeout: 120 }
 })
-  .onRequest(({ request, status, server }) => {
+  .onRequest(({ request, status, server, set }) => {
     const origin = request.headers.get("origin");
-    if (origin && !origins.has(origin)) return status(403);
+    const mobile=origin && mobilePlatform(origin);
+    if (origin && !mobile && !origins.has(origin)) return status(403);
     const path = new URL(request.url).pathname;
+    if(mobile && path.startsWith("/api/")){
+      set.headers["Access-Control-Allow-Origin"]=origin;
+      set.headers["Vary"]="Origin";
+      set.headers["Access-Control-Expose-Headers"]="Retry-After";
+      if(request.method==="OPTIONS"){
+        set.headers["Access-Control-Allow-Methods"]="GET, POST";
+        set.headers["Access-Control-Allow-Headers"]="Content-Type";
+        return new Response(null,{status:204});
+      }
+    }
     if (!path.startsWith("/api/") && !path.startsWith("/ws/")) return;
     const address = process.env.TRUST_PROXY === "true" ? request.headers.get("x-real-ip") : server?.requestIP(request)?.address;
     const key = String(address) + (path === "/api/unlock" ? ":unlock" : path==="/api/account/link"?":pair":":api");
@@ -120,9 +132,10 @@ const app = new Elysia({
   .all("/api/*", ({ request }) => handleAsync(request), { parse: "none" })
   .ws("/ws/:code", {
     params: t.Object({ code: t.String({ pattern: "^([A-Z0-9]{5}|ranked-v1|QUICK-PLAY|QUICK-DEEP)$" }) }),
-    query: t.Object({ ticket: t.String() }),
+    query: t.Object({ ticket: t.String(), join: t.Optional(t.String({pattern:"^[a-f0-9]{16}$"})), skip: t.Optional(t.String({pattern:"^[a-f0-9]{16}$"})) }),
     beforeHandle({ request, params, query, status }) {
-      if (!origins.has(request.headers.get("origin") ?? "")) return status(403);
+      const origin=request.headers.get("origin") ?? "";
+      if (!origins.has(origin) && !mobilePlatform(origin)) return status(403);
       const entry = tickets.consume(query.ticket, params.code);
       if (!entry) return status(401);
       if (stopping && !rejoin(entry)) return status(503);
@@ -133,8 +146,8 @@ const app = new Elysia({
       if (!entry) return _socket.close(1008);
       entries.delete(_socket.data.request);
       const room = stopping ? rejoin(entry) : entry.room.startsWith("QUICK-")
-        ? quickTable(entry.player, entry.room === "QUICK-DEEP") : getRoom(entry.room);
-      if (!room) return _socket.close(1013);
+        ? quickTable(entry.player, entry.room === "QUICK-DEEP", _socket.data.query.join, _socket.data.query.skip) : getRoom(entry.room);
+      if (!room) return _socket.close(_socket.data.query.join && !stopping ? 4004 : 1013);
       const raw = _socket.raw;
       const connection = {
         token: entry.player, profile: entry.identity.profile,
@@ -151,6 +164,10 @@ const app = new Elysia({
       };
       latestLogin.set(entry.player,entry);
       const persistAsync = async () => {
+        if(entry.provider==="web"){
+          await database.saveGuestPlatformAsync(entry.player,entry.subject,connection.profile.platform);
+          return;
+        }
         const {photo,displayName}=connection.profile;
         const image=photo ? await photos.readAsync(photo) : undefined;
         if(latestLogin.get(entry.player)!==entry) return;
@@ -168,6 +185,10 @@ const app = new Elysia({
     message(_socket, _message) {
       const client = clients.get(_socket.id);
       if (!client || client.queued >= 16 || limited(client.connection.token, Date.now())) return _socket.close(1008);
+      if (_message === "resume-probe") {
+        _socket.raw.send("resume-ok");
+        return;
+      }
       if (!validInput(_message)) return _socket.send({ type: "error", message: "Неверное действие" });
       const { connection, room } = client;
       client.queued++;

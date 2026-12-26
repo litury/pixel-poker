@@ -1,7 +1,8 @@
 import { onCleanup } from "solid-js";
 import { setConnectionError } from "./ConnectionIssue";
+import { count } from "@/lib/analytics";
 import { loginProof } from "../platform/host";
-import {archivePlatform} from "@/lib/platform";
+import {archivePlatform,apiUrl,publicOrigin} from "@/lib/platform";
 export {ConnectionIssue} from "./ConnectionIssue";
 
 const CONNECT_TIMEOUT_MS=8000;
@@ -9,6 +10,7 @@ const INITIAL_RETRY_MS=500;
 const MAX_RETRY_MS=10000;
 
 interface SocketOptions {
+  skip?: string;
   room: string;
   token: string;
   onOpen(): void;
@@ -19,17 +21,54 @@ interface SocketOptions {
 export function openRoomSocket(_options: SocketOptions) {
   setConnectionError("");
   const { room, token } = _options;
+  const params = new URLSearchParams(location.search);
   let socketRef: WebSocket | null = null;
    let active = true;
    let retry: ReturnType<typeof setTimeout>;
    let delay = INITIAL_RETRY_MS;
    let controller:AbortController|undefined;
+   let blockedUntil = 0;
+   let probe: ReturnType<typeof setTimeout> | undefined;
+   let received = false;
+   let lostAt = 0;
+   let background = document.hidden;
+   function pause() {
+     background = true;
+     clearTimeout(probe);
+     probe = undefined;
+   }
+   function visibility() {
+     if (document.hidden) return pause();
+     if (!background) return;
+     background = false;
+     if (!active || !navigator.onLine || Date.now() < blockedUntil || controller) return;
+     if (!socketRef) return resume();
+     if (socketRef.readyState !== WebSocket.OPEN || probe) return;
+     const current = socketRef;
+     current.send("resume-probe");
+     probe = setTimeout(() => {
+       if (socketRef !== current || !active) return;
+       socketRef = null;
+       current.close();
+       reconnect();
+     }, 2500);
+   }
+   document.addEventListener("visibilitychange", visibility);
+   window.addEventListener("pixel-pause", pause);
+   window.addEventListener("pixel-resume", visibility);
    function resume() {
+     clearTimeout(retry);
      window.removeEventListener("online", resume);
-     if (active) void connectAsync();
+     if (active && !socketRef && !controller && Date.now() >= blockedUntil) void connectAsync();
    }
    function reconnect(_minimum = 0) {
      if (!active) return;
+     if (received && !lostAt) {
+       lostAt = Date.now();
+       console.info("Pixel Poker: link lost", navigator.onLine, document.hidden);
+       count("link_lost");
+     }
+     blockedUntil = Date.now() + _minimum;
      _options.onClose();
      if (!navigator.onLine) {
        window.addEventListener("online", resume, { once: true });
@@ -45,13 +84,14 @@ export function openRoomSocket(_options: SocketOptions) {
      const requestTimeout=setTimeout(()=>controller?.abort(),CONNECT_TIMEOUT_MS);
      try {
        const login=loginProof(token);
-       const response = await fetch("/api/ticket", {
+       const response = await fetch(apiUrl("/api/ticket"), {
          method:"POST", headers:{"Content-Type":"application/json"},
          body:JSON.stringify({room,...login}), signal:controller.signal,
        });
        if (!response.ok) {
          if (!active) return;
          if ([400, 401, 403].includes(response.status)) {
+           active = false;
            _options.onClose();
            setConnectionError(response.status === 400 ? "Неверный код стола" :
              response.status === 401 ? "Не удалось подтвердить вход" : "Доступ к столу ограничен");
@@ -70,9 +110,14 @@ export function openRoomSocket(_options: SocketOptions) {
          const storage=archivePlatform()==="web"?localStorage:sessionStorage;
          if(archiveOwner) storage.setItem("pixel-archive-owner",archiveOwner);
        }catch{}
-       const url = new URL("/ws/" + room, location.origin);
-       url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+       const url = new URL("/ws/" + room, publicOrigin());
+       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
        url.searchParams.set("ticket", ticket);
+       if (room.startsWith("QUICK-")) {
+         const join = params.get("join");
+         if (_options.skip) url.searchParams.set("skip", _options.skip);
+         else if (join && /^[a-f0-9]{16}$/.test(join)) url.searchParams.set("join", join);
+       }
        const socket = new WebSocket(url);
        const timeout=setTimeout(()=>socket.close(),CONNECT_TIMEOUT_MS);
        socketRef = socket;
@@ -82,12 +127,33 @@ export function openRoomSocket(_options: SocketOptions) {
          delay = INITIAL_RETRY_MS;
          _options.onOpen();
        };
-       socket.onmessage = event => { if (active) _options.onMessage(event); };
+       socket.onmessage = event => {
+         if (!active || socketRef !== socket) return;
+         clearTimeout(probe);
+         probe = undefined;
+         if (event.data === "resume-ok") return;
+         _options.onMessage(event);
+         if (!active || (received && !lostAt)) return;
+         const {type} = JSON.parse(event.data);
+         if (type !== "state" && type !== "league") return;
+         if (lostAt) {
+           console.info("Pixel Poker: link restored (ms)", Date.now() - lostAt);
+           count("link_restored");
+           lostAt = 0;
+         }
+         received = true;
+       };
        socket.onclose = event => {
          clearTimeout(timeout);
-         if(active && event.code===4001){
+         if (socketRef !== socket) return;
+         socketRef = null;
+         clearTimeout(probe);
+         probe = undefined;
+         if (active) console.info("Pixel Poker: socket closed", event.code);
+         if(active && (event.code===4001 || event.code===4004)){
+           active = false;
            _options.onClose();
-           setConnectionError("Сессия завершена. Откройте игру заново.");
+           setConnectionError(event.code === 4004 ? "Стол закрыт или нет свободных мест" : "Сессия завершена. Откройте игру заново.");
            return;
          }
          reconnect();
@@ -96,10 +162,15 @@ export function openRoomSocket(_options: SocketOptions) {
        reconnect();
      } finally {
        clearTimeout(requestTimeout);
+       controller = undefined;
      }
    }
    void connectAsync();
    function close() {
+     document.removeEventListener("visibilitychange", visibility);
+     window.removeEventListener("pixel-pause", pause);
+     window.removeEventListener("pixel-resume", visibility);
+     clearTimeout(probe);
      window.removeEventListener("online", resume);
      setConnectionError("");
      active = false;

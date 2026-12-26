@@ -1,5 +1,6 @@
 import { usePortrait } from "@/components/platform/portrait";
-import { untrack, For, useContext, createSignal, createMemo, Show } from "solid-js";
+import { untrack, For, useContext, createSignal, createMemo, Show, onCleanup } from "solid-js";
+import type { RoomSeat } from "@/lib/room/protocol";
 import { useGame } from "@/store";
 import { useText } from "@/components/locale";
 import { Crown, PlayingCard } from "@/components/cards";
@@ -38,6 +39,20 @@ function FoldedPocket(_props: {
     </span>}</For>}
     <span class="pass-stamp">Пас{_props.net < 0 ? " −" + Math.abs(_props.net) : ""}</span>
   </button>;
+}
+function Offline(_props: { deadline?: number }) {
+  const text = useText();
+  const [now, update] = createSignal(Date.now());
+  const timer = setInterval(() => update(Date.now()), 500);
+  onCleanup(() => clearInterval(timer));
+  const left = () => Math.ceil(((_props.deadline ?? 0) - now() - useGame(state => state.clockSkew)) / 1000);
+  return <span class="seat-offline"><i aria-hidden />{left() > 0 ? left() + (text.en ? "s" : "с") : text.en ? "Offline" : "Офлайн"}</span>;
+}
+export function SeatStatus(_props: { seat: RoomSeat }) {
+  const text = useText();
+  return <>{_props.seat.isBot ? text.en ? "Bot" : "Бот" : _props.seat.leaving ? text.en ? "Leaving" : "Выходит" :
+    !_props.seat.connected ? <Offline deadline={_props.seat.reconnectUntil} /> :
+    _props.seat.away ? text.t("Пауза") : text.en ? "Seated" : "За столом"}</>;
 }
 export const assistance = {
   bot: "Компьютерный соперник",
@@ -195,7 +210,9 @@ export function TableSeats(_props: SeatProps) {
               }) + " ББ" : <Show keyed when={String(model.hand + ":" + position.paid + ":" + _props.animate)}>{_key => <Counter amount={occupant().stack} paid={_props.animate ? position.paid ?? 0 : 0} delay={cashAt} />}</Show>}</span></span>
           {model.game?.button === position.index && <small class="dealer" title="Дилер" aria-label="Дилер" />}
           {position.mode && !position.seat?.away && position.seat?.connected !== false && <Assistance mode={position.mode} />}
-          <span class="role">{position.seat?.away ? "ПАУЗА" : position.seat && !position.seat.connected && !position.seat.isBot ? "ОФЛАЙН" : ""}</span>
+          <Show when={position.seat && !position.seat.isBot && (position.seat.away || !position.seat.connected || position.seat.leaving) && position.seat}>{entry =>
+            <span class="role"><SeatStatus seat={entry()} /></span>}
+          </Show>
         </button>
         {position.expired ? <Show keyed when={String("expired-" + model.hand)}>{_key => <span class="move expired-move" role="status">
           <span aria-hidden>{textState.en ? "Time up" : "Время вышло"}</span><b>{describeMove(position.previous!, textState.en)}</b>
@@ -206,10 +223,10 @@ export function TableSeats(_props: SeatProps) {
         </span>}</Show>}
       </>;
       }}</Show> : <Show when={position.seat} fallback={model.room && !model.game && !model.room.mySeatId && <span class="seat-number">№ {position.slot + 1}</span>}>{waitingSeat =>
-        <div class="seat-tag">{face}<span class="identity"><span class="player-name">{waitingSeat().profile?.displayName ?? textState.playerName({
+        <button type="button" class="seat-tag" onClick={() => _props.inspect(waitingSeat().seatId)}>{face}<span class="identity"><span class="player-name">{waitingSeat().profile?.displayName ?? textState.playerName({
               name: waitingSeat().name,
               isHuman: !waitingSeat().isBot
-            })}</span><small>{waitingSeat().isBot ? textState.en ? "Bot" : "Бот" : waitingSeat().away ? textState.t("Пауза") : textState.en ? "Seated" : "За столом"}</small></span></div>}
+            })}</span><small><SeatStatus seat={waitingSeat()} /></small></span></button>}
       </Show>}
     </div>;
   });

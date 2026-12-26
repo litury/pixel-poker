@@ -1,0 +1,6 @@
+services:
+  dev:
+    entrypoint: ["node"]
+    command: ["/opt/telegram-dev.mjs"]
+    volumes:
+      - ./telegram-dev.mjs:/opt/telegram-dev.mjs:ro

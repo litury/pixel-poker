@@ -31,8 +31,9 @@ function TakeOver(_props: {
   stop: () => void;
   delay?: keyof typeof autoDelay;
 }) {
+  const settings = useContext(TableOptions);
   return <button class="key mint next-hand take-control" data-delay={_props.delay} style={{
-    "animation-duration": _props.delay ? autoDelay[_props.delay] + "ms" : undefined
+    "animation-duration": _props.delay ? autoDelay[_props.delay] / (settings.fastAuto ? 2 : 1) + "ms" : undefined
   }} onClick={() => _props.stop()}>
     <span>{_props.action}</span>Взять управление
   </button>;

@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Database } from "../database";
 import {tableIdentity} from "./portrait";
+import {mobilePlatform} from "../../../lib/platform";
 
 type Provider = "web" | "telegram" | "vk";
 
@@ -59,7 +60,7 @@ export function verifyLogin(_login: Login, _now = Date.now()) {
   }
 }
 
-export function createTickets(_database: Pick<Database, "playerAsync">) {
+export function createTickets(_database: Pick<Database, "playerAsync"|"linkedProfileAsync">) {
   const pending = new Map<string, {player:string; provider:string; subject:string; session:string; room: string; expires: number; identity:ReturnType<typeof tableIdentity>}>();
   const sweep = setInterval(() => {
     for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key);
@@ -77,7 +78,12 @@ export function createTickets(_database: Pick<Database, "playerAsync">) {
       const player = await _database.playerAsync(data.provider, subject);
       const ticket = randomBytes(32).toString("base64url");
       const {provider,proof}=data;
-      pending.set(ticket, {player,provider,subject,session:currentSession(_request),room:data.room, expires:Date.now()+30000, identity:tableIdentity({provider,proof},subject)});
+      const identity=tableIdentity({provider,proof},subject);
+      const platform=mobilePlatform(_request.headers.get("origin")??"");
+      if(provider==="web" && platform){
+        identity.profile={...await _database.linkedProfileAsync(player),platform};
+      }
+      pending.set(ticket, {player,provider,subject,session:currentSession(_request),room:data.room, expires:Date.now()+30000, identity});
       return Response.json({ticket,archiveOwner:createHash("sha256").update("archive:"+player).digest("hex")});
     },
     consume(_ticket: string, _room: string) {

@@ -10,6 +10,18 @@ function pair(){
 }
 
 describe("league",()=>{
+  it("показывает в дуэли только публичную статистику и личную отметку", () => {
+    const state = pair();
+    const ben = state.users.get("Ben")!;
+    ben.games = 3;
+    const rival = () => leagueView(state, "Ada", 2).table?.seats.find(seat => seat?.seatId === ben.id);
+    expect(rival()?.leagueStats).toMatchObject({ games: 3, saved: false });
+    leagueMessage(state, "Ada", {type:"follow", id:ben.id, enabled:true}, 1);
+    expect(rival()?.leagueStats?.saved).toBe(true);
+    expect(leagueView(state, "Ben", 2).table?.seats.some(seat => seat?.leagueStats?.saved)).toBe(false);
+    const hidden = boards(state, "2026-12", new Set(["Ben"]));
+    expect(leagueView(state, "Ada", 2, hidden).table?.seats.some(seat => seat?.leagueStats)).toBe(false);
+  });
   it("возвращает конечный стек без повторной выплаты банка",()=>{
     const state=pair();
     const duel=findDuel(state,"Ada")!;

@@ -17,6 +17,7 @@ import {
   TableProfile,
   MAX_SEATS,
   NEXT_HAND_MS,
+  QUICK_HAND_MS,
   react,
   ServerMessage,
   START_STACK,
@@ -45,6 +46,7 @@ export const emptyRoom = (): RoomData => ({
 });
 
 export class PokerRoom {
+  readonly tableKey = crypto.randomUUID().replaceAll("-", "").slice(0, 16);
   private p_room = emptyRoom();
   private p_results:QuickResult[]=[];
   private readonly p_wallets:TableWallets;
@@ -407,7 +409,7 @@ export class PokerRoom {
     }
     for (const s of this.p_room.seats) if (s?.leaving) this.removeSeat(s.seatId);
     this.p_room.turnDeadline = null;
-    this.p_room.nextHandAt = Date.now() + NEXT_HAND_MS;
+    this.p_room.nextHandAt = Date.now() + (this.quick ? QUICK_HAND_MS : NEXT_HAND_MS);
   }
 
   private async dealHandAsync() {
@@ -475,7 +477,10 @@ export class PokerRoom {
         if (!seat.away && !seat.leaving) {
           this.increment("room_timeout");
           seat.timeouts++;
-          if (seat.timeouts >= 2) seat.away = true;
+          if (seat.timeouts >= 2) {
+            seat.away = true;
+            seat.auto = false;
+          }
         }
         r.game=applyTimeout(g);
         if(r.game.handOver) this.endHand();
@@ -557,6 +562,7 @@ export class PokerRoom {
     if (_conn.socket.bufferedAmount > 512 * 1024) return _conn.socket.terminate();
     const view=_msg.type==="state"?_msg.view:undefined;
     if(view){
+      if (this.quick && view.mySeatId) view.tableKey = this.tableKey;
       for(const client of this.p_clients){
         const id=this.p_room.tokens[client.token];
         const seat=id && view.seats.find(item=>item?.seatId===id);

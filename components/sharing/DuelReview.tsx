@@ -1,3 +1,4 @@
+import {publicOrigin} from "@/lib/platform";
 import { untrack, For, createSignal } from "solid-js";
 import { watch } from "@/client/reactivity";
 import { PlayingCard } from "@/components/cards";
@@ -24,7 +25,7 @@ export function DuelReview(_props: {
   const end = () => step() === _props.review.moves.length - 1;
   watch(() => [step()], () => () => stopVoice());
   async function shareAsync() {
-    const url = location.origin + "/review#" + encodeURIComponent(JSON.stringify(_props.review));
+    const url = publicOrigin() + "/review#" + encodeURIComponent(JSON.stringify(_props.review));
     if (await shareLinkAsync(url)) return;
     try {
       await copyLinkAsync(url);

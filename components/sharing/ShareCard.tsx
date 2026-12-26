@@ -1,3 +1,4 @@
+import {publicOrigin} from "@/lib/platform";
 import { watch } from "@/client/reactivity";
 import { Portal } from "solid-js/web";
 import { createSignal } from "solid-js";
@@ -42,7 +43,7 @@ export function ShareCard(_props: {
   const [open, show] = createSignal(false);
   const [note, setNote] = createSignal("");
   let card: File | null = null;
-  const url = () => typeof window === "undefined" ? "" : shareDestination(_props.path,location.origin);
+  const url = () => typeof window === "undefined" ? "" : shareDestination(_props.path,publicOrigin());
   watch(() => [_props.title, _props.detail], () => {
     if (gamePlatform() === "yandex") return;
     let active = true;

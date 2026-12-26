@@ -11,6 +11,13 @@ import { useGame } from "@/store";
 import { count } from "@/lib/analytics";
 
 export default function Room(_props: { code: string }) {
+  const [skip, change] = createSignal("");
+  return <Show keyed when={skip() || "initial"}>{key =>
+    <TableRoom code={_props.code} skip={key === "initial" ? undefined : key} change={change} />}
+  </Show>;
+}
+
+function TableRoom(_props: { code: string; skip?: string; change: (_key: string) => void }) {
   const [connected, setConnected] = createSignal(false);
   const [notice, setNotice] = createSignal("");
   const [error, setError] = createSignal(false);
@@ -21,6 +28,9 @@ export default function Room(_props: { code: string }) {
   let joining = false;
   let joined = false;
   let leaving = false;
+  const [moving, setMoving] = createSignal("");
+  const waitingSince = performance.now();
+  let seated = false;
   if (!quick) count("private_open");
   let timer: number | undefined;
 
@@ -32,12 +42,15 @@ export default function Room(_props: { code: string }) {
   }
   const socket = openRoomSocket({
     room: code,
+    skip: untrack(() => _props.skip),
     token: playerToken(),
     onOpen() { joining = quick; },
     onClose() { setConnected(false); useGame.getState().cancelRoomAction(); },
     onMessage(_event) {
       const message: ServerMessage = JSON.parse(_event.data);
       if (message.type === "error") {
+        setMoving("");
+        leaving = false;
         useGame.getState().cancelRoomAction();
         if (message.seatUnavailable) {
           setUnavailable(message.message);
@@ -46,7 +59,21 @@ export default function Room(_props: { code: string }) {
         }
         return notify(message.message, true);
       }
+      if (message.type !== "state") return;
       const view = message.view;
+      if (moving() && view.mySeatId && !view.seats.some(seat => seat?.seatId === view.mySeatId && seat.leaving)) {
+        leaving = false;
+        setMoving("");
+      }
+      if (moving() && !view.mySeatId) {
+        _props.change(moving());
+        return;
+      }
+      if (quick && !seated && view.mySeatId && view.game?.players.some(player => player.id === view.mySeatId)) {
+        seated = true;
+        count("table_session");
+        count("table_wait", Math.min(3600000, performance.now() - waitingSince));
+      }
       if (!quick && !joined && view.mySeatId) {
         joined = true;
         count("private_join");
@@ -78,7 +105,15 @@ export default function Room(_props: { code: string }) {
   </div>}>
     <Show when={notice()}><div role={error() ? "alert" : "status"} class="notice">{notice()}</div></Show>
     <TableIdentity><TableScreen quickLimit={quick ? (code === "QUICK-DEEP" ? "2/5" : "1/2") : undefined}
+      moving={!!moving()} changeTable={_key => {
+        if (moving() || !connected()) return;
+        setMoving(_key);
+        leaving = true;
+        send({ type: "leave", afterHand: true });
+      }}
       resume={() => send({type:"back"})} connected={connected()} leave={_afterHand => {
+        const { game, heroId } = useGame.getState();
+        if (quick && !leaving && game?.players.some(player => player.id === heroId && player.folded)) count("fold_exit");
         leaving = true;
         send({ type: "leave", afterHand: _afterHand });
       }}

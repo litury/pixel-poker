@@ -1,3 +1,5 @@
+import {apiUrl} from "@/lib/platform";
+
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super(String(status));
@@ -6,7 +8,7 @@ export class ApiError extends Error {
 
 export async function postAsync(_path: string, _body: object, _signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(20000);
-  return fetch(_path, {
+  return fetch(apiUrl(_path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal: _signal ? AbortSignal.any([_signal, timeout]) : timeout,

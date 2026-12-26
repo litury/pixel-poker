@@ -7,16 +7,19 @@ export const TURN_SECONDS = 15;
 export const DUEL_SECONDS = 20;
 export const PRIVATE_SECONDS = 30;
 export const NEXT_HAND_MS = 3200;
+export const QUICK_HAND_MS = 2000;
 /** Placeholder for a card the viewer isn't allowed to see. */
 const HIDDEN_CARD = -1;
 
 export interface TableProfile {
-  platform:"web"|"telegram"|"vk";
+  platform:"web"|"telegram"|"vk"|"android"|"ios";
   displayName?:string;
   photo?:string;
 }
 
 export interface RoomSeat {
+  leagueStats?: { rating: number; games: number; wins: number; saved: boolean };
+  reconnectUntil?: number;
   profile?:TableProfile;
   /** Public seat id, also used as the engine player id. Never a secret. */
   seatId: string;
@@ -34,6 +37,7 @@ export interface RoomSeat {
 }
 
 export interface RoomView {
+  tableKey?: string;
   turnSeconds?:number;
   missedTurn?:boolean;
   wallet?:{balance:number;bonus:number};

@@ -109,6 +109,28 @@ test("Pixel ID сохраняется между платформами, пов�
         }
         assert.deepEqual(await currentProfile(),{platform:"web"});
       } finally {guest.socket.close();}
+      const endpoint="http://127.0.0.1:"+PORT+"/api/training";
+      const invalid=await fetch(endpoint,{method:"OPTIONS",headers:{origin:"https://app.pixelpoker.localhost.example.org"}});
+      assert.equal(invalid.status,403);
+      for(const [platform,origin] of [["android","https://app.pixelpoker.localhost"],["ios","capacitor://app.pixelpoker.localhost"]]){
+        const preflight=await fetch(endpoint,{method:"OPTIONS",headers:{origin,"access-control-request-method":"POST"}});
+        assert.equal(preflight.status,204);
+        assert.equal(preflight.headers.get("access-control-allow-origin"),origin);
+        const status=await fetch(endpoint,{method:"POST",headers:{origin,"content-type":"application/json"},
+          body:JSON.stringify({...web,action:"status"})});
+        assert.equal(status.headers.get("access-control-allow-origin"),origin);
+        const account=await status.json();
+        assert.equal(account.pixelId,pixelId);
+        assert.equal(account.portrait.name,"Test Player");
+        const mobile=await connectAsync(PORT,"ABCDE",web.proof,"web","",origin);
+        try{
+          await mobile.waitAsync(packet=>packet.type==="state");
+          for(let attempt=0;attempt<30 && (await currentProfile()).platform!==platform;attempt++){
+            await new Promise(resolve=>setTimeout(resolve,30));
+          }
+          assert.deepEqual(await currentProfile(),{platform,displayName:"Test Player"});
+        }finally{mobile.socket.close();}
+      }
       process.env.TELEGRAM_BOT_TOKEN="tg-test";
       Date.now=()=>clock()+3700000;
       const login={provider:"telegram" as const,proof:telegram.proof};

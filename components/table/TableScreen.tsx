@@ -9,6 +9,7 @@ import { ConnectionIssue } from "@/components/roomSocket";
 import { SERIES_LENGTH } from "@/lib/training";
 import { TableOptions, TableSettings, useTableOptions } from "./tools";
 import { useAutoPlay } from "./useAutoPlay";
+import { useTablePresence } from "./useTablePresence";
 import { useText } from "@/components/locale";
 import { chips, signed } from "@/lib/room/progress";
 const Analysis = lazy(() => import("./review"));
@@ -16,9 +17,12 @@ export function TableScreen(_props: {
   management?: JSX.Element;
   connected?: boolean;
   quickLimit?: string;
+  moving?: boolean;
+  changeTable?: (_key: string) => void;
   resume?: () => void;
   leave?: (_afterHand: boolean) => void;
   league?: {
+    follow: (_id: string, _enabled: boolean) => void;
     exit: () => void;
     rating: number;
     rounds: number;
@@ -84,7 +88,7 @@ export function TableScreen(_props: {
   const profit = () => fresh() ? 0 : practice().net;
   const [panel, show] = createSignal<"history" | "room" | "new" | "quit" | null>(null);
   const session = () => model.room?.session;
-  const autoPlayState = useAutoPlay(() => _props.connected ?? true, () => !!panel() || pendingExit());
+  const autoPlayState = useAutoPlay(() => _props.connected ?? true, () => !!panel() || pendingExit(), () => tableOptionsState.settings.fastAuto);
   watch(() => [kind(), panel()], () => {
     if (kind() !== "solo" || panel() !== "history") return;
     const state = useGame.getState();
@@ -98,6 +102,7 @@ export function TableScreen(_props: {
   const active = () => kind() === "solo" || model.room?.started && model.game;
   const hero = () => model.game?.players.find(player => player.id === heroId());
   const seat = () => model.room?.seats.find(entry => entry?.seatId === model.room?.mySeatId);
+  const summary = useTablePresence(() => !!model.active && (kind() === "solo" ? !done() && !useGame(state => state.manualPause) : !!model.seat && !model.seat.away), () => room(), () => _props.connected ?? true, () => textState.en);
   const playing = () => model.room?.quick && model.hero && !model.game?.handOver && !model.seat?.leaving;
   watch(() => [], () => {
     const sync = () => window.dispatchEvent(new Event("pixel-navigation"));
@@ -174,6 +179,9 @@ export function TableScreen(_props: {
   const seated = createMemo(() => !!(_props.league || _props.leave && model.room?.mySeatId));
   const navigation = () => seated() ? <button class="square table-back" disabled={pendingExit()} aria-label={_props.league ? textState.t("Сдаться") : textState.en ? "Leave table" : "Выйти из-за стола"} onClick={() => show("quit")}><Icon name="exit" /></button> : <a href="/" data-replace="yes" class="square table-back" aria-label={textState.t("В лобби")}><Icon name="exit" /></a>;
   return <TableOptions.Provider value={{
+    get fastAuto() {
+      return tableOptionsState.settings.fastAuto;
+    },
     get timer() {
       return tableOptionsState.settings.timer;
     },
@@ -204,7 +212,9 @@ export function TableScreen(_props: {
       <Controls><TableSettings toggle={tableOptionsState.toggle} /></Controls>
     </header>
     {!(_props.connected ?? true) && <ConnectionIssue playing={!!model.active} />}
-    <PokerTable automatic={autoPlayState.enabled} />
+    {_props.connected && summary() && <span class="notice" role="status">{summary()}</span>}
+    {_props.connected && !summary() && autoPlayState.interrupted && model.seat?.coached && !waiting() && <span class="notice" role="status">{textState.en ? "Autoplay stopped" : "Авто выключено"}</span>}
+    <PokerTable automatic={autoPlayState.enabled} resume={_props.connected ? _props.resume : undefined} follow={_props.connected ? _props.league?.follow : undefined} />
     {model.game ? <MoveFeed navigation={navigation()} leaving={!!model.seat?.leaving} /> :
       quick() && <div class="move-feed"><span class="recent">{textState.t("Ходы раздачи")}</span>{navigation()}</div>}
     <div class={"console" + (quick() || controls() && model.hero ? " coached" : "")}>
@@ -215,7 +225,12 @@ export function TableScreen(_props: {
           </Show>
           <small>{textState.en?"Best":"Рекорд"} {practice().best} · {textState.en?"Review":"Разбор"} ›</small>
         </button> : !autoPlayState.enabled && kind() === "solo" && model.game?.handOver && model.reward ? <a class="series-end" href="/profile">★ {model.reward} ›</a> : (quick() || controls() && model.hero) && <Coach status={waiting() ? waitingText() : undefined} auto={autoPlayState.enabled} setAuto={autoPlayState.setAuto} />}
-      {pendingExit() ? <div class="actions" role="status">{textState.en ? "Leaving…" : "Выходим…"}</div> : waiting() ? <div class="actions">
+      {_props.moving ? <div class="actions" role="status">{textState.en ? "Settling hand…" : "Ждём итог раздачи…"}</div> :
+      model.room?.quick && model.room.tableKey && model.hero?.folded && !model.game?.handOver && !autoPlayState.enabled && !pendingExit() && !model.seat?.leaving && !waiting() && _props.connected && _props.changeTable ?
+        <div class="actions"><button class="key next-hand" onClick={() => {
+          if (model.room?.tableKey) _props.changeTable?.(model.room.tableKey);
+        }}>{textState.en ? "Switch tables after hand" : "Сменить стол после раздачи"}</button></div> :
+      pendingExit() ? <div class="actions" role="status">{textState.en ? "Leaving…" : "Выходим…"}</div> : waiting() ? <div class="actions">
         {model.seat?.away ? <button class="key mint" disabled={!_props.connected} onClick={_props.resume}>{textState.en ? "Return to play" : "Вернуться к игре"}</button> :
           <TableStatus deal deadline={model.room?.nextHandAt} />}
       </div> : model.active && (_props.connected ?? true) && !model.room?.waitingForSeat && <ActionBar auto={autoPlayState.enabled} takeOver={() => autoPlayState.setAuto(false)} />}

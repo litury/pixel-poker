@@ -10,6 +10,8 @@
 }
 .host-mark.telegram {background:#1484ba}
 .host-mark.vk {background:#0768d9}
+.host-mark.android {background:#167550}
+.host-mark.ios {background:#25253e}
 .avatar.seat-portrait {position:relative;container-type:inline-size}
 .avatar.own-avatar {background:#171934}
 .pixel-initial::before {content:attr(data-initial)}

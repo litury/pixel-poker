@@ -35,7 +35,7 @@ export function LinkDevice() {
   const current=()=>account()?.logins.find(device=>device.current);
   const pending=()=>account()?.pending;
   const short=(_id:string)=>_id.slice(0,8).toUpperCase();
-  const platform=(_name:string)=>_name==="telegram"?"Telegram":_name==="vk"?"VK":label("Браузер","Browser");
+  const platform=(_name:string)=>_name==="telegram"?"Telegram":_name==="vk"?"VK":label("Устройство","Device");
   let version=0;
   onCleanup(()=>version++);
 

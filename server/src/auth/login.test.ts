@@ -97,7 +97,7 @@ it("показывает только подтверждённое имя и ф�
   const hash=createHmac("sha256",secret).update("auth_date="+timestamp+"\nuser="+user).digest("hex");
   const proof=new URLSearchParams({user,hash,auth_date:timestamp}).toString();
   expect(tableIdentity({provider:"telegram",proof},"43").profile).toEqual({platform:"telegram"});
-  const tickets=createTickets({playerAsync:async()=>"internal"});
+  const tickets=createTickets({playerAsync:async()=>"internal",linkedProfileAsync:async()=>({})});
   const issue=(shareTelegram:boolean,auth=proof,shareFullName=false,shareLink=false)=>tickets.issueAsync(new Request("http://localhost/api/ticket",{
     method:"POST",body:JSON.stringify({provider:"telegram",proof:auth,room:"ABCDE",shareTelegram,shareFullName,shareLink,displayName:"Подмена",telegramUsername:"fake_user"}),
   }));
@@ -158,7 +158,7 @@ it("проверяет приложение и подпись VK", () => {
 });
 
 it("ограничивает гостевой вход и выдаёт одноразовый билет на конкретный стол", async () => {
-  const tickets = createTickets({playerAsync:async () => "guest"});
+  const tickets = createTickets({playerAsync:async () => "guest",linkedProfileAsync:async()=>({})});
   const request = () => new Request("http://localhost/api/ticket", {
     method:"POST",body:JSON.stringify({provider:"web",proof:"a".repeat(36),room:"ABCDE"}),
   });

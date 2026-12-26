@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import { watch } from "@/client/reactivity";
 import { useText } from "@/components/locale";
-import { NEXT_HAND_MS } from "@/lib/room/protocol";
+import { NEXT_HAND_MS, QUICK_HAND_MS } from "@/lib/room/protocol";
 import { useGame } from "@/store";
 import { SeatAvatar } from "../board";
 
@@ -26,11 +26,11 @@ export function TableStatus(_props: {
 }) {
   const text = useText();
   const skew = createMemo(() => useGame(state => state.clockSkew));
-  const duration = () => _props.deal ? NEXT_HAND_MS : (useGame(state => state.room?.turnSeconds) ?? 0) * 1000;
+  const room = () => useGame(state => state.room);
+  const duration = () => _props.deal ? room()?.quick ? QUICK_HAND_MS : NEXT_HAND_MS : (room()?.turnSeconds ?? 0) * 1000;
   const [left, update] = createSignal(0);
   const remaining = () => duration() && _props.deadline ? Math.min(1, left() / duration()) : 1;
   const sand = createMemo(() => Math.floor((1 - remaining()) * 11) * 100 / 11 + "%");
-  const room = () => useGame(state => state.room);
   const humans = () => room()?.seats.filter(seat => seat && !seat.isBot && !seat.away && !seat.leaving).length ?? 0;
   const shared = () => humans() > 1 || room()?.joining;
   const confirmed = () => room()?.readyIds?.includes(useGame(state => state.heroId));

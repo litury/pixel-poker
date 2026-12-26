@@ -35,6 +35,11 @@ yarn-error.log*
 *.dump
 *.dump.gpg
 *.key
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+key.properties
 
 # typescript
 *.tsbuildinfo
