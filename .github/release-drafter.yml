@@ -19,6 +19,8 @@ categories:
     when:
       labels: [dependencies, documentation]
 template: |
+
+
   <details>
   <summary>Technical details</summary>
 
@@ -27,5 +29,3 @@ template: |
   </details>
 
   **Contributors:** $CONTRIBUTORS
-
-  [Full changelog](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG)

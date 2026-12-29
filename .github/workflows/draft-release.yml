@@ -46,6 +46,7 @@ jobs:
           commitish: ${{ github.sha }}
           publish: false
           dry-run: ${{ inputs.preview || false }}
+          footer: '[Full changelog](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...${{ inputs.preview && github.sha || ''$RESOLVED_TAG'' }})'
           header: |
             [Web](https://pixelpoker.online) · [Telegram](https://t.me/PixelPokerGameBot?startapp) · [VK](https://vk.ru/games/app54982045)
 
