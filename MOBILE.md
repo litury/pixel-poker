@@ -11,6 +11,14 @@
 
 Клиенты без метаданных считаются версией 1.0.0 с протоколом 1. При изменении формата сообщений сначала разверните совместимый сервер, затем клиентов. Повышайте минимум только после выхода обновлений на всех площадках. Проверка выполняется при получении билета, в том числе при переподключении. Уже открытые сокеты не закрываются.
 
+## Обновление площадок
+
+При `REGISTRY_MODE=live` после проверок в main GitHub Actions собирает образы, запускает деплой через Dokploy и проверяет сайт, Telegram и VK. Для получения новой версии нужно заново открыть игру. Тег GitHub создаёт запись о релизе, но не обновляет установленные приложения.
+
+RuStore: серверные изменения доступны сразу, а код интерфейса поставляется внутри APK/AAB. При следующей загрузке сверить последний versionCode в консоли и взять больший номер. Использовать прежний идентификатор пакета и соответствующий ключ подписи. Отладочную сборку не загружать.
+
+Автоматизацию можно вынести в отдельный ручной workflow: [авторизация](https://www.rustore.ru/help/work-with-rustore-api/api-authorization-process), [черновик](https://www.rustore.ru/help/work-with-rustore-api/api-upload-publication-app/create-draft-version) с явным `publishType: MANUAL`, загрузка [APK](https://www.rustore.ru/help/work-with-rustore-api/api-upload-publication-app/apk-file-upload/file-upload-apk) или [AAB](https://www.rustore.ru/help/work-with-rustore-api/api-upload-publication-app/apk-file-upload/file-upload-aab). [Отправку на модерацию](https://www.rustore.ru/help/work-with-rustore-api/api-upload-publication-app/send-draft-app-for-moderation) запускать после проверки черновика. Ключ API и ключ подписи приложения различаются. Не передавать их в сборки из pull request. Сейчас workflow Mobile preview выпускает только тестовые артефакты.
+
 ## Сборка
 
 Установите Node 22 и выполните `npm ci`. Команда `npm run mobile:sync` собирает `build/mobile` и обновляет оба нативных проекта. Не редактируйте копии веб-клиента внутри проектов. Для обновления графики из первого персонажа атласа запустите `node scripts/mobile-art.mjs`.
