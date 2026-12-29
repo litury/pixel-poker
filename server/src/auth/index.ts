@@ -61,7 +61,8 @@ export function verifyLogin(_login: Login, _now = Date.now()) {
 }
 
 export function createTickets(_database: Pick<Database, "playerAsync"|"linkedProfileAsync">) {
-  const pending = new Map<string, {player:string; provider:string; subject:string; session:string; room: string; expires: number; identity:ReturnType<typeof tableIdentity>}>();
+  const issuing=new Set<{provider:string;subject:string;cancelled:boolean}>();
+  const pending = new Map<string, {player:string; alias:string; provider:string; subject:string; session:string; room: string; expires: number; identity:ReturnType<typeof tableIdentity>}>();
   const sweep = setInterval(() => {
     for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key);
   }, 30000);
@@ -75,16 +76,26 @@ export function createTickets(_database: Pick<Database, "playerAsync"|"linkedPro
         return new Response(null, {status:400});
       }
       if (pending.size >= 10000) return new Response(null, {status:429});
-      const player = await _database.playerAsync(data.provider, subject);
-      const ticket = randomBytes(32).toString("base64url");
       const {provider,proof}=data;
-      const identity=tableIdentity({provider,proof},subject);
+      const request={provider,subject,cancelled:false};
+      issuing.add(request);
+      let player,character;
+      try{
+        player=await _database.playerAsync(provider,subject);
+        character=await _database.linkedProfileAsync(player,provider,subject);
+      }finally{
+        issuing.delete(request);
+      }
+      if(request.cancelled || !character) return new Response(null,{status:403});
+      const ticket = randomBytes(32).toString("base64url");
+      const identity:ReturnType<typeof tableIdentity>=character.share ? tableIdentity({provider,proof},subject) : {profile:{platform:provider}};
+      identity.profile.displayName ||= character.alias;
       const platform=mobilePlatform(_request.headers.get("origin")??"");
       if(provider==="web" && platform){
-        identity.profile={...await _database.linkedProfileAsync(player),platform};
+        identity.profile.platform=platform;
       }
-      pending.set(ticket, {player,provider,subject,session:currentSession(_request),room:data.room, expires:Date.now()+30000, identity});
-      return Response.json({ticket,archiveOwner:createHash("sha256").update("archive:"+player).digest("hex")});
+      pending.set(ticket, {player,provider,subject,alias:character.alias,session:currentSession(_request),room:data.room, expires:Date.now()+30000, identity});
+      return Response.json({ticket,alias:character.alias,archiveOwner:createHash("sha256").update("archive:"+player).digest("hex")});
     },
     consume(_ticket: string, _room: string) {
       const entry = pending.get(_ticket);
@@ -92,6 +103,7 @@ export function createTickets(_database: Pick<Database, "playerAsync"|"linkedPro
       if (entry && entry.room === _room && entry.expires > Date.now()) return entry;
     },
     revoke(_provider:string,_subject:string,_session?:string){
+      for(const request of issuing) if(request.provider===_provider && request.subject===_subject) request.cancelled=true;
       for(const [ticket,entry] of pending) if(entry.provider===_provider && entry.subject===_subject && (!_session || entry.session===_session)) pending.delete(ticket);
     },
     dispose() {

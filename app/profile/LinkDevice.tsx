@@ -8,10 +8,15 @@ import { gamePlatform } from "@/lib/platform";
 import { syncTrainingAsync } from "@/client/trainingSync";
 import { postAsync, ApiError } from "@/client/api";
 import { copyLinkAsync } from "@/components/sharing/share";
+import { publishPortrait } from "@/components/platform/sdkPortrait";
 
 type Device = { id:string; provider:string; current:boolean };
 type Account = {
   pixelId:string;
+  alias:string;
+  shared:boolean;
+  canShare:boolean;
+  deleting:boolean;
   logins:Device[];
   sessions?: (Device & {expires:string})[];
   pending?:{ id:string|null; provider:string; expires:string };
@@ -32,6 +37,7 @@ export function LinkDevice() {
   const [status,notify]=createSignal("");
   const [busy,wait]=createSignal(false);
   const [removing,select]=createSignal("");
+  const [confirming,confirmAction]=createSignal<"publish"|"erase"|"reroll">();
   const current=()=>account()?.logins.find(device=>device.current);
   const pending=()=>account()?.pending;
   const short=(_id:string)=>_id.slice(0,8).toUpperCase();
@@ -48,7 +54,8 @@ export function LinkDevice() {
   async function requestAsync(_action:string,_id?:string) {
     const login=loginProof(playerToken());
     if(!login.proof) throw new Error();
-    const response=await postAsync("/api/account/link",{...login,action:_action,id:_id,code:_action==="redeem"?input():undefined},AbortSignal.timeout(10000));
+    const permission=_action==="publish"?{version:"1",consent:true}:{};
+    const response=await postAsync("/api/account/link",{...login,action:_action,id:_id,...permission,code:_action==="redeem"?input():undefined},AbortSignal.timeout(10000));
     if(!response.ok) throw new ApiError(response.status);
     return response;
   }
@@ -57,6 +64,8 @@ export function LinkDevice() {
     try {
       const next:Account=await (await requestAsync("list")).json();
       if(version!==revision) return;
+      if(account()?.pixelId!==next.pixelId) confirmAction(undefined);
+      publishPortrait(next.pixelId,gamePlatform(),next.alias);
       if(account()?.pixelId && account()?.pixelId!==next.pixelId){
         notify(label("Аккаунт подключён","Account connected"));
       } else if(account()?.waiting && !next.waiting) notify(label("Заявка закрыта","Request closed"));
@@ -81,6 +90,10 @@ export function LinkDevice() {
         return;
       }
       const response=await requestAsync(_action,_id);
+      confirmAction(undefined);
+      if(_action==="reroll") notify(label("Персонаж изменён","Character updated"));
+      if(_action==="withdraw") notify(label("Профиль скрыт","Social profile hidden"));
+      if(_action==="publish") notify(label("Профиль появится при входе за стол","Your profile will appear at the next table"));
       if(_action==="issue") show((await response.json()).code);
       if(_action==="redeem") edit("");
       if(_action==="approve") notify(label("Вход подтверждён","Access confirmed"));
@@ -90,7 +103,8 @@ export function LinkDevice() {
       await loadAsync();
     } catch(error) {
       const status=error instanceof ApiError?error.status:0;
-      notify(status===409?label("Есть игровой прогресс или открытый стол. Аккаунты не объединены.","Progress or active table found. Accounts kept separate."):
+      notify(status===409 && _action==="reroll"?label("Сначала выйдите из-за стола","Leave the table first"):
+        status===409?label("Есть игровой прогресс или открытый стол. Аккаунты не объединены.","Progress or active table found. Accounts kept separate."):
         status===410?label("Код истёк или уже использован","Code expired or used"):
         status===429?label("Попробуйте чуть позже","Try again shortly"):
         label("Не удалось выполнить запрос","Request failed"));
@@ -123,6 +137,22 @@ export function LinkDevice() {
     <div class="account-links">
       <Show when={account()}>{info=><>
         <button class="key account-id" onClick={()=>copyAsync(info().pixelId)}>Pixel ID · {short(info().pixelId)} · {label("Копировать","Copy")}</button>
+        <Show when={!info().deleting} fallback={<p>{label("Заявка на удаление принята. Выйдите со всех столов. Аккаунт будет удалён при обслуживании сервера.","Deletion requested. Leave all tables. Your account will be deleted during server maintenance.")}</p>}>
+        <Show when={!confirming()}>
+          <button class="key" disabled={busy()} onClick={()=>confirmAction("reroll")}>{label("Сменить персонажа","Change character")} · {info().alias}</button>
+          <Show when={info().shared} fallback={info().canShare && <button class="key" onClick={()=>confirmAction("publish")}>{label("Показать имя и фото","Show name and photo")}</button>}>
+            <button class="key" disabled={busy()} onClick={()=>actAsync("withdraw",info().pixelId)}>{label("Отозвать согласие","Withdraw consent")}</button>
+          </Show>
+        </Show>
+        <Show when={confirming()}>{action=><>
+          <p>{action()==="publish"
+            ? label("Разрешаю показывать имя, фамилию и фото из текущей соцсети всем игрокам на всех платформах за столом, в рейтингах и списках игроков до отзыва здесь. Для игры это не обязательно.","I allow my name and photo to appear to all players across platforms at tables, in rankings and player lists until withdrawn here. Optional.")
+            : action()==="erase"
+              ? label("Удалить аккаунт на всех связанных устройствах? Прогресс, друзья и рейтинг будут потеряны. Локальные повторы останутся на устройствах.","Delete this account across all linked devices? Progress, friends and rating will be lost. Local replays stay on devices.")
+              : label("Вы получите новое имя и образ. Рейтинг и друзья сохранятся. Показ соцпрофиля отключится.","Get a new name and look. Keep your rating and friends. Social sharing will turn off.")}</p>
+          <button class="key" disabled={busy()} onClick={()=>actAsync(action(),info().pixelId)}>{action()==="publish"?label("Даю согласие","I consent"):action()==="erase"?label("Запросить удаление","Request deletion"):label("Сменить бесплатно","Change for free")}</button>
+          <button class="key" disabled={busy()} onClick={()=>confirmAction(undefined)}>{label("Отмена","Cancel")}</button>
+        </>}</Show>
         <For each={info().logins}>{device=><div class="account-row">
           <span>{platform(device.provider)} · {short(device.id)}</span>
           {device.current?<strong>{label("Вы","You")}</strong>:
@@ -167,6 +197,8 @@ export function LinkDevice() {
         <Show when={pending() || info().waiting}><button class="key" disabled={busy()} onClick={()=>actAsync("cancel")}>{label("Отменить","Cancel")}</button></Show>
         <p>{label("Тренировки синхронизируются после серии. Повторы остаются здесь.","Training syncs after a series. Replays stay on this device.")}</p>
         <button class="key" disabled={busy() || info().waiting} onClick={()=>actAsync("sync")}>{label("Сверить тренировки","Sync training")}</button>
+        <Show when={!confirming()}><button class="small-link" disabled={busy()} onClick={()=>confirmAction("erase")}>{label("Удалить аккаунт","Delete account")}</button></Show>
+        </Show>
       </>}</Show>
       <span role="status">{status()}</span>
     </div>

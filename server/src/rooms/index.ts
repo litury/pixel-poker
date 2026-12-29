@@ -87,6 +87,18 @@ export class PokerRoom {
       if(this.p_league && this.p_publisher.needsRefresh(this.database)) await this.saveLeagueAsync(this.p_league);
     });
   }
+  refreshAlias(_token:string){
+    this.enqueue(async()=>{
+      const state=this.p_league;
+      const user=state?.users.get(_token);
+      if(!state || !user) return;
+      const alias=await this.database.aliasAsync(_token);
+      if(!alias || alias===user.name) return;
+      user.name=alias;
+      state.revision=(state.revision??0)+1;
+      await this.saveLeagueAsync(state);
+    });
+  }
   hasPlace(_token:string){return !!this.p_room.tokens[_token] || this.p_reservations.has(_token);}
   hasSpace(){return Object.keys(this.p_room.tokens).length+this.p_reservations.size<MAX_SEATS;}
   activePeople(){return this.p_room.seats.filter(seat=>seat && !seat.isBot && seat.connected && !seat.away && !seat.leaving).length+this.p_reservations.size;}

@@ -1,4 +1,3 @@
-import {mobilePlatform} from "../../../lib/platform";
 import type {Pool,PoolClient} from "pg";
 import {createHash} from "node:crypto";
 import {avatarCosts,badges,SERIES_LENGTH,type Profile,type Practice,type TrainingHand,scoreHand,newProfile,emptyPractice} from "../../../lib/training";
@@ -44,7 +43,7 @@ async function readAsync(_db:Pool|PoolClient,_player:string):Promise<{profile:Pr
   return {profile,series:{hands:series_hands,net:series_net,completed,best,xp:series_xp,accurate,decisions}};
 }
 
-export function trainingHandler(_pool:Pool){
+export function trainingHandler(_pool:Pool,_playerAsync:(_provider:string,_subject:string)=>Promise<string>){
   return async (request:Request)=>{
     const body=await request.json().catch(()=>null);
     const subject=body && requestSubject(request,body);
@@ -56,12 +55,10 @@ export function trainingHandler(_pool:Pool){
       if(!Array.isArray(events) || events.length>20 || !events.every(validEvent) ||
         ((profile!==undefined || series!==undefined) && !valid(profile,series))) return new Response(null,{status:400});
     }else if(action!=="read" && action!=="status") return new Response(null,{status:400});
-    const {rows:[account]}=await _pool.query("SELECT player,pixel_id FROM poker_logins JOIN poker_players a ON a.id=player WHERE poker_logins.provider=$1 AND poker_logins.subject=$2",[body.provider,subject]);
+    if(action==="status") await _playerAsync(body.provider,subject);
+    const {rows:[account]}=await _pool.query("SELECT player,pixel_id,poker_alias(character_no) AS alias FROM poker_logins JOIN poker_players a ON a.id=player WHERE poker_logins.provider=$1 AND poker_logins.subject=$2 AND erase_requested_at IS NULL",[body.provider,subject]);
     if(action==="status"){
-      const mobile=body.provider==="web" && mobilePlatform(request.headers.get("origin")??"");
-      const portrait=mobile && account ? (await _pool.query(`SELECT display_name AS name,
-        '/api/portrait/' || photo_id AS photo FROM poker_platform_profiles WHERE player=$1`,[account.player])).rows[0] : undefined;
-      return Response.json({pixelId:account?.pixel_id,portrait,
+      return Response.json({pixelId:account?.pixel_id,alias:account?.alias,
       localOwner:createHash("sha256").update("practice:"+body.provider+":"+subject).digest("hex"),
       archiveOwner:account && createHash("sha256").update("archive:"+account.player).digest("hex")});
     }

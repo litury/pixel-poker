@@ -8,7 +8,6 @@ import { gamePlatform } from "@/lib/platform";
 import { MyAvatar } from "@/components/platform/MyAvatar";
 import { usePortrait } from "@/components/platform/portrait";
 import { PlayStats, usePlayerSummary } from "@/components/progress";
-import { savedName } from "@/lib/room/identity";
 import { BalanceStrip } from "../ProgressStrip";
 import { cue } from "@/components/arcade/audio";
 import { Disclosure, Icon } from "@/components/arcade";
@@ -55,7 +54,6 @@ export default function ProfilePage() {
   const [profile, setProfile] = createSignal(newProfile());
   const [light, setLight] = createSignal(0);
   const [best, record] = createSignal<number | null>(null);
-  const [name, rename] = createSignal("");
   const summary = usePlayerSummary();
   const portrait = usePortrait();
   const goals = () => Number(model.profile.today >= 5) + Number(model.profile.todayWins >= 2);
@@ -63,7 +61,6 @@ export default function ProfilePage() {
     function refresh() {
       setProfile(readProfile());
       setLight(Number(document.documentElement.dataset.light) || 0);
-      rename(savedName());
       record(readPractice().best);
       setReady(true);
     }
@@ -95,7 +92,7 @@ export default function ProfilePage() {
       <div class="duel-nav desktop-return"><a href="/"><Icon name="back" />Лобби</a><a href="/ranking">Мой рейтинг<Icon name="arrow" /></a></div>
       <div class="profile-id">
         <MyAvatar />
-        <div><h1>{model.portrait?.name || model.summary?.name || name() || "Игрок"}</h1><TrainingLevel xp={model.profile.xp} /></div>
+        <div><h1>{model.portrait?.name || model.summary?.name || "Игрок"}</h1><TrainingLevel xp={model.profile.xp} /></div>
       </div>
       <BalanceStrip progress={model.summary} />
       {focus() && <p>Совет тренера: {focus()?.text}</p>}
@@ -104,6 +101,15 @@ export default function ProfilePage() {
       <Show keyed when={String(model.summary?.name)}>{_key => <PlayStats />}</Show>
       {gamePlatform() !== "yandex" && <LinkDevice />}
       {gamePlatform() !== "yandex" && <Feedback />}
+      <Disclosure label={textState.en?"Privacy":"Конфиденциальность"} icon="lock">
+        <p>{textState.en?"Players see a game alias, character, platform and results. Social names and photos are not shared by default.":"Игроки видят псевдоним, персонажа, платформу и результаты. Имя и фото из соцсетей по умолчанию не публикуются."}</p>
+        <p>{textState.en?"We use platform IDs or a device token to sign you in and save progress. Daily event counters do not include a visitor ID. Access logs and backups require separate retention controls.":"Для входа и сохранения прогресса используем ID площадки или ключ устройства. В общих счётчиках событий нет ID посетителя. На устройстве хранятся настройки и повторы."}</p>
+        <p>{textState.en?"Use My account to request deletion. Backups expire separately.":"Запросить удаление можно в разделе «Мой аккаунт». Резервные копии удаляются отдельно по сроку хранения."}</p>
+      </Disclosure>
+      <Disclosure label={textState.en?"Terms of play":"Правила использования"} icon="info">
+        <p>{textState.en?"Chips and ratings track game progress. Do not trade them, impersonate other players, exploit bugs or interfere with games.":"Фишки и рейтинг отражают прогресс в игре. Не продавайте их, не выдавайте себя за других, не используйте ошибки игры и не мешайте другим участникам."}</p>
+        <p>{textState.en?"Coach suggestions are estimates. Report problems through Feedback.":"Советы тренера основаны на оценках и не гарантируют победу. О проблемах сообщайте через обратную связь."}</p>
+      </Disclosure>
       <Disclosure label="Тренировки" icon="chart">
       <div class="training-score">
         {model.profile.hands ? <><small>Итог тренировок · фишки</small>

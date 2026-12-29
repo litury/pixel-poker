@@ -5,7 +5,7 @@ import { createTickets } from "./auth";
 import {portraits} from "./auth/portrait";
 import {daily} from "./api/daily";
 import { apiRoutes } from "./api";
-import {collect,counters} from "./api/metrics";
+import {counters} from "./api/metrics";
 import { connectAsync } from "./database";
 import { PokerRoom } from "./rooms";
 import { messageLimit } from "../../lib/room";
@@ -46,11 +46,14 @@ const clients = new Map<string, Client>();
 const latestLogin = new Map<string, Entry>();
 const accounts=database.accounts(
   player=>[...clients.values()].some(client=>client.entry.player===player) ||
-    [...rooms.values()].some(room=>room.hasPlace(player)),
+    [...rooms.values()].some(room=>room.hasPlace(player) || room.canRejoin(player)),
   (login,session)=>{
     tickets.revoke(login.provider,login.subject,session);
+    rooms.get(LEAGUE)?.refreshAlias(login.player);
     for(const client of clients.values()){
       if(client.entry.provider===login.provider && client.entry.subject===login.subject && (!session || client.entry.session===session)){
+        client.release?.();
+        client.connection.profile={platform:client.entry.identity.profile.platform,displayName:client.entry.alias};
         client.connection.socket.endSession?.();
       }
     }
@@ -64,7 +67,7 @@ const commit = (await Bun.file("commit.txt").text().catch(() => "")).trim();
 const routes = apiRoutes(tickets.issueAsync, async () => {
   await database.healthAsync();
   return Response.json({ ok: true, draining: stopping, rooms: rooms.size, connections: clients.size, runtime: Bun.version, revision, commit });
-}, collect(database.metricAsync), counters(database.countAsync), accounts, daily(database),
+}, counters(database.countAsync), accounts, daily(database),
 database.progress, database.training);
 
 async function handleAsync(_request: Request) {
@@ -72,7 +75,7 @@ async function handleAsync(_request: Request) {
   const handler = routes.get(_request.method + " " + path);
   if (!handler) return new Response(null, { status: 404 });
   if (_request.method === "POST") {
-    const limit = ["/api/metrics", "/api/counters"].includes(path) ? 256 : 65536;
+    const limit = path==="/api/counters" ? 256 : 65536;
     const body = await _request.arrayBuffer();
     if (body.byteLength > limit) return new Response(null, { status: 413 });
     _request = new Request(_request.url, { method: "POST", headers: _request.headers, body });
@@ -194,7 +197,9 @@ const app = new Elysia({
       client.queued++;
       room.enqueue(async () => {
         try {
-          await room.messageAsync(connection, _message);
+          const action=_message.type==="queue" || _message.type==="sit"
+            ? {..._message,name:client.entry.alias} : _message;
+          await room.messageAsync(connection, action);
         } finally {
           client.queued--;
         }

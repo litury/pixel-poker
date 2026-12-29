@@ -22,7 +22,11 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     const result = await lock.query("SELECT pg_try_advisory_lock(91350211) AS acquired");
     if (!result.rows[0].acquired) throw new Error("База уже обслуживается другим игровым сервером");
     await migrateAsync(lock);
+    if(process.env.PUBLIC_PROFILES!=="true") {
+      await lock.query("UPDATE poker_platform_profiles SET display_name=NULL,photo_id=NULL,photo=NULL WHERE display_name IS NOT NULL OR photo IS NOT NULL");
+    }
     await restoreStakesAsync(pool);
+    await lock.query("SELECT poker_erase_pending()");
   } catch (error) {
     lock.release(true);
     await pool.end();
@@ -79,11 +83,14 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     loadLeagueAsync:()=>leagueRepositoryAsync(pool),
     progress:progressHandler(pool,playerAsync),
     get visibilityRevision(){return visibilityRevision;},
-    async linkedProfileAsync(_player:string):Promise<Partial<TableProfile>>{
-      const {rows}=await pool.query(`SELECT jsonb_strip_nulls(jsonb_build_object(
-        'displayName',display_name,'photo','/api/portrait/' || photo_id)) AS profile
-        FROM poker_platform_profiles WHERE player=$1`,[_player]);
-      return rows[0]?.profile??{};
+    async linkedProfileAsync(_player:string,_provider:string,_subject:string){
+      const {rows:[account]}=await pool.query<{alias:string;share:boolean}>(`SELECT poker_alias(character_no) AS alias,
+        disclosure.revoked_at IS NULL AND disclosure.version='1' AS share FROM poker_players player
+        JOIN poker_logins login ON login.player=player.id
+        LEFT JOIN poker_disclosure disclosure ON disclosure.login=login.id
+        WHERE player.id=$1 AND login.provider=$2 AND login.subject=$3 AND player.erase_requested_at IS NULL`,[_player,_provider,_subject]);
+      if(!account) return;
+      return {alias:account.alias,share:process.env.PUBLIC_PROFILES==="true" && !!account.share};
     },
     async saveGuestPlatformAsync(_player:string,_subject:string,_platform:string){
       const result=await pool.query(`UPDATE poker_players SET guest_platform=$3
@@ -94,7 +101,9 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     },
     async saveIdentityAsync(_player:string,_provider:string,_subject:string,_name?:string,_photo?:Buffer){
       const saved=await pool.query(`INSERT INTO poker_platform_profiles AS previous(player,login,display_name,photo_id,photo)
-        SELECT player,id,$4,$5::uuid,$6::bytea FROM poker_logins WHERE player=$1 AND provider=$2 AND subject=$3
+        SELECT player,id,CASE WHEN allowed THEN $4 END,CASE WHEN allowed THEN $5::uuid END,CASE WHEN allowed THEN $6::bytea END
+        FROM (SELECT player,id,EXISTS(SELECT FROM poker_disclosure WHERE login=id AND revoked_at IS NULL AND version='1') AS allowed
+          FROM poker_logins WHERE player=$1 AND provider=$2 AND subject=$3 FOR UPDATE) authorized
         ON CONFLICT(player) DO UPDATE SET login=excluded.login,display_name=excluded.display_name,
           photo_id=excluded.photo_id,photo=excluded.photo
         WHERE (previous.login,previous.display_name,previous.photo) IS DISTINCT FROM
@@ -107,12 +116,16 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
     },
     async photoAsync(_id:string):Promise<Buffer|undefined>{
       if(!isUuid(_id)) return;
-      return (await pool.query("SELECT photo FROM poker_platform_profiles WHERE photo_id=$1",[_id])).rows[0]?.photo;
+      if(process.env.PUBLIC_PROFILES!=="true") return;
+      return (await pool.query("SELECT photo FROM poker_platform_profiles JOIN poker_disclosure USING(login) WHERE photo_id=$1 AND revoked_at IS NULL AND version='1'",[_id])).rows[0]?.photo;
     },
     async rankedProfilesAsync(){
       const {rows}=await pool.query<{pixel_id:string;profile:TableProfile}>(`SELECT pixel_id,profile
         FROM poker_public_identity JOIN poker_profiles USING(player)`);
       return new Map(rows.map(row=>[row.pixel_id,row.profile]));
+    },
+    async aliasAsync(_player:string):Promise<string|undefined>{
+      return (await pool.query("SELECT poker_alias(character_no) AS alias FROM poker_players WHERE id=$1",[_player])).rows[0]?.alias;
     },
     async privateProfilesAsync(){
       const {rows}=await pool.query<{player:string}>("SELECT player FROM poker_private_profiles");
@@ -122,7 +135,7 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
       const {rows:[row]}=await pool.query("SELECT balance FROM poker_wallets WHERE player=$1",[_player]);
       return row?Number(row.balance):INITIAL_CHIPS;
     },
-    training:trainingHandler(pool),
+    training:trainingHandler(pool,playerAsync),
     async dailyAsync(_day:string,_player:string,_choice?:number){
       if(_choice!==undefined){
         await pool.query("INSERT INTO poker_daily_answers VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[_day,_player,_choice]);
@@ -139,12 +152,6 @@ export async function connectAsync(_url: string, _onFailure: (error: Error) => v
         ON CONFLICT(day,platform,event) DO UPDATE SET hits=poker_counters.hits+excluded.hits,
         timed=poker_counters.timed+excluded.timed,total_ms=poker_counters.total_ms+excluded.total_ms`,
         [_platform,_event,_hits,Number(_elapsed!==undefined),_elapsed??0]);
-    },
-    async metricAsync(_visitor:string,_event:string,_elapsed?:number){
-      await pool.query(`INSERT INTO poker_metrics(visitor,event,timed,total_ms) VALUES ($1,$2,$3,$4)
-        ON CONFLICT(visitor,day,event) DO UPDATE SET hits=poker_metrics.hits+1,
-        timed=poker_metrics.timed+excluded.timed,total_ms=poker_metrics.total_ms+excluded.total_ms`,
-        [_visitor,_event,Number(_elapsed!==undefined),_elapsed??0]);
     },
     async healthAsync() {
       await pool.query("SELECT 1");

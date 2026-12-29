@@ -97,14 +97,17 @@ it("показывает только подтверждённое имя и ф�
   const hash=createHmac("sha256",secret).update("auth_date="+timestamp+"\nuser="+user).digest("hex");
   const proof=new URLSearchParams({user,hash,auth_date:timestamp}).toString();
   expect(tableIdentity({provider:"telegram",proof},"43").profile).toEqual({platform:"telegram"});
-  const tickets=createTickets({playerAsync:async()=>"internal",linkedProfileAsync:async()=>({})});
+  let share=false;
+  const tickets=createTickets({playerAsync:async()=>"internal",linkedProfileAsync:async()=>({alias:"Нокс",share})});
   const issue=(shareTelegram:boolean,auth=proof,shareFullName=false,shareLink=false)=>tickets.issueAsync(new Request("http://localhost/api/ticket",{
     method:"POST",body:JSON.stringify({provider:"telegram",proof:auth,room:"ABCDE",shareTelegram,shareFullName,shareLink,displayName:"Подмена",telegramUsername:"fake_user"}),
   }));
   try{
     expect((await issue(true,proof+"&user=other")).status).toBe(401);
     const privateEntry=tickets.consume((await (await issue(false,proof,true,true)).json()).ticket,"ABCDE");
-    expect(privateEntry?.identity.profile.displayName).toBe("Ира Иванова");
+    expect(privateEntry?.identity.profile).toEqual({platform:"telegram",displayName:"Нокс"});
+    expect(tickets.consume((await (await issue(true)).json()).ticket,"ABCDE")?.identity.source).toBeUndefined();
+    share=true;
     const entry=tickets.consume((await (await issue(true)).json()).ticket,"ABCDE")!;
     const {profile}=entry.identity;
     expect(profile).toEqual({platform:"telegram",displayName:"Ира Иванова",photo:expect.stringMatching(/^\/api\/portrait\//)});
@@ -157,8 +160,27 @@ it("проверяет приложение и подпись VK", () => {
   expect(verifyLogin({provider:"vk",proof},10000000)).toBeUndefined();
 });
 
+it("отменяет запрос билета, если профиль отозван во время чтения",async()=>{
+  vi.stubEnv("ALLOW_GUESTS","true");
+  const proof="a".repeat(36);
+  const subject=verifyLogin({provider:"web",proof})!;
+  const tickets=createTickets({
+    playerAsync:async()=>"guest",
+    linkedProfileAsync:async()=>{
+      tickets.revoke("web",subject);
+      return {alias:"Луна",share:false};
+    }
+  });
+  try{
+    const response=await tickets.issueAsync(new Request("http://localhost/api/ticket",{
+      method:"POST",body:JSON.stringify({provider:"web",proof,room:"ABCDE"})
+    }));
+    expect(response.status).toBe(403);
+  }finally{tickets.dispose();}
+});
+
 it("ограничивает гостевой вход и выдаёт одноразовый билет на конкретный стол", async () => {
-  const tickets = createTickets({playerAsync:async () => "guest",linkedProfileAsync:async()=>({})});
+  const tickets = createTickets({playerAsync:async () => "guest",linkedProfileAsync:async()=>({alias:"Луна",share:false})});
   const request = () => new Request("http://localhost/api/ticket", {
     method:"POST",body:JSON.stringify({provider:"web",proof:"a".repeat(36),room:"ABCDE"}),
   });
