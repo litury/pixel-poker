@@ -1,4 +1,4 @@
 {
-  "en": "Fixed a crash after a move and a reconnect issue. Opening a tip stops autoplay and shows the remaining turn time.",
-  "ru": "Исправили сбой после хода и зависание при переподключении. При открытии совета автоход выключается, а таймер остаётся на виду."
+  "en": "Updated the game client to Solid 2. If the coach fails, autoplay stops and you can keep playing manually or restart the coach.",
+  "ru": "Перевели клиент на Solid 2. Если тренер даст сбой, автоход отключится. Можно продолжить вручную или вернуть тренера."
 }

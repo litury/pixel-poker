@@ -1,6 +1,5 @@
 import { watch } from "@/client/reactivity";
-import { createMemo, createSignal } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
+import { createMemo, createSignal, createStore, reconcile } from "solid-js";
 import { useRoomSocket } from "@/components/roomSocket";
 import { useArcade } from "@/components/arcade";
 import type { ClientMessage } from "@/lib/room/protocol";
@@ -72,7 +71,7 @@ export function useLeague(_token: string) {
       if (data.table) useGame.getState().applyRoomView(data.table);
       if (data.table) setMatch(data);
       else {
-        update("view", reconcile({...data, finalHand: undefined}));
+        update(reconcile({ view: { ...data, finalHand: undefined } }));
         setMatch(undefined);
       }
     }

@@ -1,6 +1,6 @@
 import {publicOrigin} from "@/lib/platform";
 import { watch } from "@/client/reactivity";
-import { Portal } from "solid-js/web";
+import { Portal } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import { Icon, Popup } from "@/components/arcade";
 import { useText } from "@/components/locale";

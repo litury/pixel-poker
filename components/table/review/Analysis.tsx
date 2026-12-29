@@ -208,7 +208,7 @@ export default function Analysis(_props: {
   return <Popup menu title={model.hand ? "Раздача №" + model.hand.hand : quiz() ? "Тренировка" : "История"} close={_props.close} back={model.detail ? back : undefined}>
     <div class="hand-history" ref={_element => {
       root.current = _element;
-    }} on:click={event => {
+    }} onClick={event => {
       if (model.detail) return;
       const button = (event.target as Element).closest("button");
       if (!button || button.closest(".segments")) return;

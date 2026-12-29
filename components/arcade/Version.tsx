@@ -1,4 +1,5 @@
-import {createSignal, onCleanup, onMount, Show} from "solid-js";
+import {createSignal, onCleanup, Show} from "solid-js";
+import { onMount } from "@/client/reactivity";
 import {apiUrl, gamePlatform} from "@/lib/platform";
 import {gameVersion, newerVersion, protocolVersion} from "@/lib/version";
 import {copyLinkAsync} from "../sharing/share";

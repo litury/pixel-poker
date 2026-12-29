@@ -55,7 +55,7 @@ export function DuelResultScreen(_props: Props) {
       </nav>
       <div class="result-summary">
         <div class="result-head" role="status">
-          <div class="result-art" aria-hidden>{effect() === "loss" && <Icon name="cards" />}</div>
+          <div class="result-art" aria-hidden="true">{effect() === "loss" && <Icon name="cards" />}</div>
           <h1>{result.reason==="void" ? textState.en ? "Cancelled" : "Матч отменён" : title()}</h1>
           <p>{result.reason==="void" ? textState.en ? "Both disconnected · No changes" : "Оба отключились · Без изменений" : reason()}
             {result.chipDelta!=null && <> · <span class="chip" /> {signed(result.chipDelta)}</>}</p>
@@ -70,7 +70,7 @@ export function DuelResultScreen(_props: Props) {
           <div><span class="division"><RankBadge rating={me.rating} />{promoted() ? "Новая лига: " : ""}{textState.t(division(me.rating))}</span>{me.place && <span>№ {me.place}</span>}</div>
           <div><strong><Counter amount={me.rating} paid={_props.change} delay={80} /> Elo</strong>
             <b>{result.friendly ? "Без изменений" : (result.delta > 0 ? "+" : "") + result.delta + " Elo"}</b></div>
-          <div class="elo-track" aria-hidden><i style={{
+          <div class="elo-track" aria-hidden="true"><i style={{
                 transform: "scaleX(" + fraction(me.rating) + ")",
                 "--from": fraction(me.rating - _props.change)
               }} /></div>

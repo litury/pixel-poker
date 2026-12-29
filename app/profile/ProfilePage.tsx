@@ -141,7 +141,7 @@ export default function ProfilePage() {
       <Disclosure label={textState.en ? "Table lighting" : "Освещение стола"} icon="sun">
       <div class="table-lights">{<For each={["Озеро", "Сумерки", "Полярная ночь"]}>{(label, index) => {
                   const locked = () => model.profile.earned.length < index();
-                  return <button disabled={locked()} aria-pressed={light() === index()} onClick={() => {
+                  return <button disabled={locked()} aria-pressed={light() === index() ? "true" : "false"} onClick={() => {
                     setLight(index());
                     document.documentElement.dataset.light = String(index());
                     try {

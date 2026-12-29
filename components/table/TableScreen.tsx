@@ -1,6 +1,7 @@
-import { createSignal, createMemo, ErrorBoundary, lazy, Show, type JSX } from "solid-js";
+import { createSignal, createMemo, Errored, lazy, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { reportFailure } from "@/client/diagnostic";
-import { watch } from "@/client/reactivity";
+import { onMount, watch } from "@/client/reactivity";
 import { useRouter } from "@/client/navigation";
 import { useGame } from "@/store";
 import { ActionBar, Countdown, MoveFeed, Coach, TableStatus, actionTitle } from "./controls";
@@ -65,6 +66,7 @@ export function TableScreen(_props: {
   const router = useRouter();
   const [exit, setExit] = createSignal<"now" | "later" | "resign" | null>(null);
   const [unconfirmed, setUnconfirmed] = createSignal(false);
+  const [coachFailed, setCoachFailed] = createSignal(false);
   const pendingExit = () => !!exit() && !unconfirmed() && !(exit() === "later" && model.seat?.leaving);
   const tableOptionsState = useTableOptions();
   const textState = useText();
@@ -171,15 +173,15 @@ export function TableScreen(_props: {
       const people = seats.length - bots;
       return <span class="table-counts">
         {limit}
-        <span title={textState.en ? "Players" : "Люди"}><i class="people-strip" aria-hidden />{people}</span>
-        <span title={textState.en ? "Bots" : "Боты"}><i class="bot-strip" aria-hidden />{bots}</span>
+        <span title={textState.en ? "Players" : "Люди"}><i class="people-strip" aria-hidden="true" />{people}</span>
+        <span title={textState.en ? "Bots" : "Боты"}><i class="bot-strip" aria-hidden="true" />{bots}</span>
       </span>;
     }
     return subtitle;
   };
   const seated = createMemo(() => !!(_props.league || _props.leave && model.room?.mySeatId));
   const navigation = () => seated() ? <button class="square table-back" disabled={pendingExit()} aria-label={_props.league ? textState.t("Сдаться") : textState.en ? "Leave table" : "Выйти из-за стола"} onClick={() => show("quit")}><Icon name="exit" /></button> : <a href="/" data-replace="yes" class="square table-back" aria-label={textState.t("В лобби")}><Icon name="exit" /></a>;
-  return <TableOptions.Provider value={{
+  return <TableOptions value={{
     get fastAuto() {
       return tableOptionsState.settings.fastAuto;
     },
@@ -195,8 +197,8 @@ export function TableScreen(_props: {
     get foldLeft() {
       return tableOptionsState.settings.foldLeft;
     }
-  }}><LivePanel.Provider value={clock}><main class="game-shell">
-    <div class="lake-life" aria-hidden>
+  }}><LivePanel value={clock}><main class="game-shell">
+    <div class="lake-life" aria-hidden="true">
       <div class="lake-scene"><i class="dusk-cloud" /><i class="moon-path" /><i class="cabin" /></div>
       <i class="night-stars" /><i class="meteor" /><i class="firefly" /><i class="firefly" />
     </div>
@@ -225,17 +227,21 @@ export function TableScreen(_props: {
             {entry=><span>№{entry().hand} · {textState.en ? "Coach: "+entry().move.coachLabel : "Совет: "+actionTitle(entry().move.coachLabel)}</span>}
           </Show>
           <small>{textState.en?"Best":"Рекорд"} {practice().best} · {textState.en?"Review":"Разбор"} ›</small>
-        </button> : !autoPlayState.enabled && kind() === "solo" && model.game?.handOver && model.reward ? <a class="series-end" href="/profile">★ {model.reward} ›</a> : (quick() || controls() && model.hero) && <ErrorBoundary fallback={(_error, _reset) => {
-          autoPlayState.stop();
-          reportFailure("coach", _error);
-          return <div class="coach" role="status">
-            <button class="radio-prompt" onClick={_reset}>
+        </button> : !autoPlayState.enabled && kind() === "solo" && model.game?.handOver && model.reward ? <a class="series-end" href="/profile">★ {model.reward} ›</a> : (quick() || controls() && model.hero) && (coachFailed() ? <div class="coach" role="status">
+            <button class="radio-prompt" onClick={() => setCoachFailed(false)}>
               {textState.en ? "Manual play. Retry coach" : "Играйте вручную. Вернуть тренера"}
             </button>
-          </div>;
+          </div> : <Errored fallback={_error => {
+          const failure = _error();
+          onMount(() => {
+            setCoachFailed(true);
+            autoPlayState.stop();
+            reportFailure("coach", failure);
+          });
+          return null;
         }}>
           <Coach status={waiting() ? waitingText() : undefined} auto={autoPlayState.enabled} setAuto={autoPlayState.setAuto} />
-        </ErrorBoundary>}
+        </Errored>)}
       {_props.moving ? <div class="actions" role="status">{textState.en ? "Settling hand…" : "Ждём итог раздачи…"}</div> :
       model.room?.quick && model.room.tableKey && model.hero?.folded && !model.game?.handOver && !autoPlayState.enabled && !pendingExit() && !model.seat?.leaving && !waiting() && _props.connected && _props.changeTable ?
         <div class="actions"><button class="key next-hand" onClick={() => {
@@ -281,5 +287,5 @@ export function TableScreen(_props: {
             }}>{textState.t("Новый стол")}</button>
       </>}
     </Popup>}
-  </main></LivePanel.Provider></TableOptions.Provider>;
+  </main></LivePanel></TableOptions>;
 }

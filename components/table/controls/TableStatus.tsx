@@ -11,7 +11,7 @@ export function MoveFace(_props: { id: string }) {
     ?? useGame(state => state.seats.findIndex(seat => seat.id === _props.id));
   const seat = () => room()?.seats[slot()];
   const personality = () => room() ? seat()?.personality : useGame(state => state.seats[slot()]?.personality);
-  return <span class="move-face" aria-hidden>
+  return <span class="move-face" aria-hidden="true">
     <Show when={slot() >= 0} fallback="♠">
       <SeatAvatar slot={slot()} personality={personality()} mine={useGame(state => state.heroId) === _props.id} profile={seat()?.profile} />
     </Show>
@@ -51,10 +51,10 @@ export function TableStatus(_props: {
       : room()?.joining && confirmed() ? text.en ? "Player joining" : "Игрок подключается"
       : text.en ? "Next hand" : "Новая раздача"
     : _props.name ? text.t("Ходит") + " " + _props.name : text.en ? "Waiting…" : "Ожидаем…";
-  return <div classList={{ "deal-panel": showButton(), "turn-panel": !showButton() }}>
-    <div class="table-status" classList={{ dealing: _props.deal }}>
+  return <div class={showButton() ? "deal-panel" : "turn-panel"}>
+    <div class={_props.deal ? "table-status dealing" : "table-status"}>
       <Show when={_props.actor}>{id => <MoveFace id={id()} />}</Show>
-      <i aria-hidden class={_props.deal ? left() <= 950 ? "deal-strip" : "deck-strip" : "sand-strip"}
+      <i aria-hidden="true" class={_props.deal ? left() <= 950 ? "deal-strip" : "deck-strip" : "sand-strip"}
         style={{"background-position-x": _props.deal ? undefined : sand()}} />
       <div>
         <div><strong>{title()}</strong>
@@ -63,15 +63,15 @@ export function TableStatus(_props: {
           </Show>
         </div>
         <Show when={_props.deadline && duration() > 0}>
-          <div class="time-rail" aria-hidden><div style={{transform: "scaleX(" + remaining() + ")"}} /></div>
+          <div class="time-rail" aria-hidden="true"><div style={{transform: "scaleX(" + remaining() + ")"}} /></div>
         </Show>
       </div>
     </div>
     <Show when={showButton()}>
-      <button class="key deal-now" classList={{gold: !confirmed(), mint: !!confirmed()}}
+      <button class={"key deal-now " + (confirmed() ? "mint" : "gold")}
         disabled={!room()?.canDeal || !!confirmed() || !left()}
         onClick={() => useGame.getState().dealNow(room()?.game?.handNumber ?? 0)}>
-        <Show when={confirmed()}><i aria-hidden class="ready-strip" /></Show>
+        <Show when={confirmed()}><i aria-hidden="true" class="ready-strip" /></Show>
         <strong aria-live="polite">{confirmed() ? (text.en ? "Ready" : "Готов") + (humans() > 1 ? " " + room()?.readyIds?.length + "/" + humans() : "") : action()}</strong>
       </button>
     </Show>

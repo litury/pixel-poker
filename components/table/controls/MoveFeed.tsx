@@ -1,4 +1,6 @@
-import { For, createSignal, createMemo, createUniqueId, onMount, onCleanup, type JSX } from "solid-js";
+import { For, createSignal, createMemo, createUniqueId, onCleanup } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { onMount } from "@/client/reactivity";
 import { watch } from "@/client/reactivity";
 import { Icon } from "@/components/arcade";
 import { useText } from "@/components/locale";
@@ -85,19 +87,19 @@ export function MoveFeed(_props: {
   const warning = () => movesState.room?.missedTurn && !movesState.game.handOver && movesState.game.players[movesState.game.toAct]?.id === movesState.heroId;
   return <div class="move-feed">
     {solo() && <button class="tempo" aria-label={movesState.t(paused() ? "Продолжить" : "Пауза")} onClick={togglePause()}><Icon name={paused() ? "play" : "pause"} /></button>}
-    {movesState.room?.mySeatId && <button class="tempo emote-trigger" disabled={!canReact()} title={movesState.en ? "React after a hand" : "Реакция после раздачи"} aria-label={movesState.en ? "Reactions" : "Реакции"} aria-expanded={!!reactions()} onClick={() => select(reactions() ? null : "emotes")}><i class="smile-strip" aria-hidden /></button>}
+    {movesState.room?.mySeatId && <button class="tempo emote-trigger" disabled={!canReact()} title={movesState.en ? "React after a hand" : "Реакция после раздачи"} aria-label={movesState.en ? "Reactions" : "Реакции"} aria-expanded={!!reactions() ? "true" : "false"} onClick={() => select(reactions() ? null : "emotes")}><i class="smile-strip" aria-hidden="true" /></button>}
     {reactions() ? <div class="emote-keys">{<For each={movesState.en ? ["Nice!", "Wow!", "GG"] : ["Класс!", "Ого!", "GG"]}>{(label, index) => <button onClick={() => {
           select(null);
           react()(index());
         }}>{label}</button>}</For>}</div> : <button ref={_element => {
       recent = _element;
-    }} class="recent" aria-controls={panel() === "log" ? logId : undefined} aria-expanded={panel() === "log"} aria-label={movesState.t("Ходы раздачи")} onClick={() => {
+    }} class="recent" aria-controls={panel() === "log" ? logId : undefined} aria-expanded={panel() === "log" ? "true" : "false"} aria-label={movesState.t("Ходы раздачи")} onClick={() => {
       select(panel() === "log" ? null : "log");
     }}>
         <For each={movesState.game.history.slice(-3)}>{event => <span data-move={event.type}>
           <MoveFace id={event.playerId} /><span>{movesState.name(event)}</span><b>{describeMove(event, movesState.en)}</b>
         </span>}</For>
-        <small><i class="book-strip" aria-hidden /><Icon name="arrow" /></small>
+        <small><i class="book-strip" aria-hidden="true" /><Icon name="arrow" /></small>
       </button>}
     {panel() === "log" && <MoveLog id={logId} close={closeLog} />}
     {warning() && <span class="leaving-note" role="status">{movesState.en ? "Next timeout loses duel" : "Ещё пропуск и вы проиграете"}</span>}

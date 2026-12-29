@@ -25,7 +25,7 @@ function RankFilters(_props: {
   const textState = useText();
   return <div class="rank-filters">
     <Segments labels={[textState.t("Лига"), textState.en ? "Chips" : "Фишки", textState.t("Сезон")]} label={textState.t("Рейтинг")} index={tabs.findIndex(item => item === _props.tab)} select={index => _props.change(tabs[index])} />
-    <button class="follow" aria-label={textState.t("Избранное")} aria-pressed={_props.tab === "friends"} onClick={() => _props.change(_props.tab === "friends" ? "top" : "friends")}><Icon name="star" /></button>
+    <button class="follow" aria-label={textState.t("Избранное")} aria-pressed={_props.tab === "friends" ? "true" : "false"} onClick={() => _props.change(_props.tab === "friends" ? "top" : "friends")}><Icon name="star" /></button>
   </div>;
 }
 export function Leaderboard(_props: Props) {
@@ -84,7 +84,7 @@ export function Leaderboard(_props: Props) {
                       })}><SeatAvatar mine={false} slot={entry.avatar ?? 0} profile={_props.view.profiles?.[entry.id] ?? entry.profile} />{_props.view.profiles?.[entry.id]?.displayName ?? entry.profile?.displayName ?? entry.name}</button>}
               <span class="compact-record">{value() && <span class="chip" />} {value()}</span></td>
             <td>{value()}</td><td>{score(entry, model.tab)}</td>
-            <td>{_props.view.me && !own && !entry.guest && <button class="follow" aria-label={(textState.en ? "Follow " : "Следить за ") + entry.name} aria-pressed={followed()} onClick={() => _props.send({
+            <td>{_props.view.me && !own && !entry.guest && <button class="follow" aria-label={(textState.en ? "Follow " : "Следить за ") + entry.name} aria-pressed={followed() ? "true" : "false"} onClick={() => _props.send({
                         type: "follow",
                         id: entry.id,
                         enabled: !followed()

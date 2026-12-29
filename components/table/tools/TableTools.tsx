@@ -65,19 +65,19 @@ export function TableSettings(_props: {
   const settings = useContext(TableOptions);
   const delays = () => [1550, 900, 440, 0];
   return <Disclosure label={textState.t("За столом")} icon="cards" initial>
-    <button class="setting" aria-pressed={settings.fastAuto} onClick={() => _props.toggle("fastAuto")}>
+    <button class="setting" aria-pressed={settings.fastAuto ? "true" : "false"} onClick={() => _props.toggle("fastAuto")}>
       <span>{textState.en ? "Autoplay speed" : "Скорость автохода"} · {settings.fastAuto ? "×2" : "×1"}</span><span class="lever" />
     </button>
-    <button class="setting" aria-pressed={settings.foldLeft} onClick={() => _props.toggle("foldLeft")}>
+    <button class="setting" aria-pressed={settings.foldLeft ? "true" : "false"} onClick={() => _props.toggle("foldLeft")}>
       <span>{textState.t("Сброс слева")}<small>{settings.foldLeft ? [textState.t("Сброс"), textState.t("Колл"), textState.t("Рейз")].join(" · ") : [textState.t("Рейз"), textState.t("Колл"), textState.t("Сброс")].join(" · ")}</small></span>
-      <span class="lever" aria-hidden />
+      <span class="lever" aria-hidden="true" />
     </button>
-    <button class="setting" aria-pressed={settings.blinds} onClick={() => _props.toggle("blinds")}>{textState.t("Стеки в больших блайндах")}<span class="lever" /></button>
+    <button class="setting" aria-pressed={settings.blinds ? "true" : "false"} onClick={() => _props.toggle("blinds")}>{textState.t("Стеки в больших блайндах")}<span class="lever" /></button>
     {kind() === "solo" && <>
-      <button class="setting" aria-pressed={settings.fastFold} onClick={() => _props.toggle("fastFold")}>
+      <button class="setting" aria-pressed={settings.fastFold ? "true" : "false"} onClick={() => _props.toggle("fastFold")}>
         <span>{textState.t("Быстрый сброс")}<small>{textState.t("После сброса сразу раздать новые карты")}</small></span><span class="lever" />
       </button>
-      <button class="setting" aria-pressed={settings.timer} onClick={() => _props.toggle("timer")}><span>{textState.t("Таймер тренировки")}<small>{textState.t("15 с · Авточек или пас · Без XP за пропуск")}</small></span><span class="lever" /></button>
+      <button class="setting" aria-pressed={settings.timer ? "true" : "false"} onClick={() => _props.toggle("timer")}><span>{textState.t("Таймер тренировки")}<small>{textState.t("15 с · Авточек или пас · Без XP за пропуск")}</small></span><span class="lever" /></button>
       <div class="tempo-options"><Segments label={textState.t("Темп ботов")} labels={["Медленно", "Обычно", "Быстро", "По шагам"].map(textState.t)} index={delays().indexOf(botDelayMs())} select={index => setTempo()(delays()[index])} /></div>
     </>}
   </Disclosure>;
@@ -161,7 +161,7 @@ export function TurnMeter(_props: {
   });
   const fraction = () => Math.min(1, Math.max(0, left()) / duration());
   return <span role="timer" aria-label={textState.en ? seconds() + " seconds left" : "Осталось секунд: " + seconds()} class={"turn-meter " + (seconds() <= 5 ? "last" : fraction() <= .5 ? "soon" : "") + (_props.paused ? " paused" : "") + (!seconds() ? " spent" : "")}>
-    <span class="cord" aria-hidden><i style={{
+    <span class="cord" aria-hidden="true"><i style={{
         "width": fraction() * 100 + "%"
       }} /></span>
     <b>{seconds()}{textState.en ? "s" : "с"}</b>

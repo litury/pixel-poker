@@ -27,7 +27,7 @@ function Join(_props: { en: boolean }) {
       <div class="code-slots">
         <input id="code" autocomplete="off" autocapitalize="characters" spellcheck={false} value={code()}
           onInput={_event => change(_event.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5))}/>
-        <For each={[0,1,2,3,4]}>{_index => <span aria-hidden="true" classList={{ "cursor-slot": code().length === _index }}>{code()[_index]}</span>}</For>
+        <For each={[0,1,2,3,4]}>{_index => <span aria-hidden="true" class={code().length === _index ? "cursor-slot" : ""}>{code()[_index]}</span>}</For>
       </div>
       <button class="key gold" disabled={code().length !== 5}>{_props.en ? "Join" : "Войти"}</button>
     </form>

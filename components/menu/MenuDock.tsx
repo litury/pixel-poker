@@ -1,5 +1,5 @@
 import { watch } from "@/client/reactivity";
-import { type JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Icon } from "../arcade";
 import { useText } from "../locale";
 export function MenuDock(_props: {

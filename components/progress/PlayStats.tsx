@@ -17,7 +17,7 @@ function Badge(_props: {
 }) {
   const textState = useText();
   const icon = () => icons[_props.style];
-  return <span class="play-style"><svg width="22" height="22" viewBox="0 0 12 12" aria-hidden><path fill="currentColor" fill-rule="evenodd" d={icon()[2]} /></svg>{textState.en ? icon()[1] : icon()[0]}</span>;
+  return <span class="play-style"><svg width="22" height="22" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d={icon()[2]} /></svg>{textState.en ? icon()[1] : icon()[0]}</span>;
 }
 export function PublicStyle(_props: {
   id: string;

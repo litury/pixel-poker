@@ -1,7 +1,7 @@
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { Arcade } from "@/components/arcade";
 import { Platform } from "@/components/platform";
-import { createSignal, ErrorBoundary, onCleanup, Show, lazy, Suspense } from "solid-js";
+import { createSignal, Errored, onCleanup, Show, lazy, Loading } from "solid-js";
 import { reportFailure } from "./diagnostic";
 import "@fontsource/exo-2/500.css";
 import "@fontsource/press-start-2p/latin-400.css";
@@ -50,11 +50,11 @@ function App() {
   return <Show keyed when={path()}>{_path => {
     if (_path === "/") return <Lobby/>;
     if (_path === "/solo") return <Practice/>;
-    if (_path.startsWith("/room/")) return <Suspense fallback={<main class="lab">Подключение…</main>}><Room code={_path.slice(6).toUpperCase()}/></Suspense>;
-    if (_path === "/daily") return <Suspense fallback={<main class="lab">Загрузка…</main>}><Daily/></Suspense>;
+    if (_path.startsWith("/room/")) return <Loading fallback={<main class="lab">Подключение…</main>}><Room code={_path.slice(6).toUpperCase()}/></Loading>;
+    if (_path === "/daily") return <Loading fallback={<main class="lab">Загрузка…</main>}><Daily/></Loading>;
     const page = _path.slice(1);
     const Screen = Object.hasOwn(pages, page) ? pages[page as keyof typeof pages] : Lobby;
-    return <Suspense fallback={<main class="lab">Загрузка…</main>}><Screen/></Suspense>;
+    return <Loading fallback={<main class="lab">Загрузка…</main>}><Screen/></Loading>;
   }}</Show>;
 }
 
@@ -86,6 +86,6 @@ function recover(_error: unknown) {
   </section></main>;
 }
 
-render(() => <ErrorBoundary fallback={recover}>
+render(() => <Errored fallback={error => recover(error())}>
   <Arcade><Platform><App/></Platform></Arcade>
-</ErrorBoundary>, document.getElementById("shell")!);
+</Errored>, document.getElementById("shell")!);

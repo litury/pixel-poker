@@ -1,5 +1,6 @@
-import { watch } from "@/client/reactivity";
-import { createSignal, Show, onCleanup, onMount, type JSX } from "solid-js";
+import { watch, onMount } from "@/client/reactivity";
+import { createSignal, Show, onCleanup } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Script from "@/client/Script";
 import { usePathname, useRouter } from "@/client";
 import { bindBack, impact, initializeHostAsync, loginProof, SDK_SOURCE } from "./host";

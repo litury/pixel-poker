@@ -3,7 +3,8 @@ import { Icon } from "@/components/arcade";
 import { PlayingCard } from "@/components/cards";
 import { ShareCard } from "@/components/sharing";
 import { MenuDock } from "@/components/menu";
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
+import { watch } from "@/client/reactivity";
 import { dailySpot } from "@/lib/daily";
 import { useText } from "@/components/locale";
 import { playerToken } from "@/lib/room/identity";
@@ -37,7 +38,7 @@ export default function Daily() {
       wait(false);
     }
   }
-  onMount(() => void loadAsync());
+  watch(() => [], () => void loadAsync());
   onCleanup(() => controller.abort());
   return <main class="lab league">
     <section class="frame daily">

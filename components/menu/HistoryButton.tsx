@@ -1,4 +1,4 @@
-import { Portal } from "solid-js/web";
+import { Portal } from "@solidjs/web";
 import { createSignal, lazy } from "solid-js";
 import { Icon } from "@/components/arcade";
 import { useText } from "@/components/locale";

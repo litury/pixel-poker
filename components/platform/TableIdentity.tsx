@@ -1,5 +1,5 @@
 import { observe } from "@/client/reactivity";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { gamePlatform } from "@/lib/platform";
 import { MenuLoading } from "@/components/menu";
 import { ConnectionIssue } from "@/components/roomSocket/ConnectionIssue";

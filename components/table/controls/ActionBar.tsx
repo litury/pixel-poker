@@ -114,7 +114,7 @@ export function ActionBar(_props: {
       </> : practice().hands === SERIES_LENGTH ? <div class="series-actions">
           <button class="key gold next-hand" onClick={startHand()}>{textState.t("Новая серия")}</button>
           <a href="/league#friends">К друзьям ›</a>
-        </div> : <button class="key gold next-hand solo-deal" onClick={startHand()}><i aria-hidden class="deck-strip" />{textState.en ? "Deal" : "Раздать"}</button>}
+        </div> : <button class="key gold next-hand solo-deal" onClick={startHand()}><i aria-hidden="true" class="deck-strip" />{textState.en ? "Deal" : "Раздать"}</button>}
     </> : kind() === "solo" && currentGame.players.find(player => player.id === heroId())?.folded ? <button class="key next-hand" onClick={skipFoldedHand()}>{textState.t("Пропустить ходы ботов")}</button> : mine() ? <Show keyed when={String(currentGame.handNumber + ":" + currentGame.history.length)}>{_key => <Decision game={currentGame} />}</Show> : panelState.step ? null : <TableStatus actor={acting()?.id} name={panelState.actor} deadline={model.room?.turnDeadline} />}
   </div>;
   };
@@ -143,7 +143,7 @@ function Preselect(_props: {
   });
   const contentView = () => {
     if (_props.mine || suspended()) return null;
-    return <button class="preselect" aria-pressed={armed()} title="Отменится при изменении ставки" onClick={() => arm(!armed())}>
+    return <button class="preselect" aria-pressed={armed() ? "true" : "false"} title="Отменится при изменении ставки" onClick={() => arm(!armed())}>
     {armed() ? "✓ " : ""}{_props.check ? textState.t("Авточек") : textState.t("Автопас")}
   </button>;
   };
@@ -239,10 +239,10 @@ function Decision(_props: {
         if (event.key === "Escape") closeRaise();
       }}>
       <div class="presets">
-        {<For each={presets()}>{(value, index) => <button disabled={value < legal().minRaiseTo || value > legal().maxRaiseTo} aria-pressed={valid() && model.amount === value} onClick={() => choose(value)}>
+        {<For each={presets()}>{(value, index) => <button disabled={value < legal().minRaiseTo || value > legal().maxRaiseTo} aria-pressed={valid() && model.amount === value ? "true" : "false"} onClick={() => choose(value)}>
           {labels()[index()]}
         </button>}</For>}
-        <input type="text" inputmode="numeric" aria-label="Точная ставка" aria-invalid={!valid()} value={draft() ?? String(model.amount)} onFocus={event => event.target.select()} onInput={event => {
+        <input type="text" inputmode="numeric" aria-label="Точная ставка" aria-invalid={!valid() ? "true" : "false"} value={draft() ?? String(model.amount)} onFocus={event => event.target.select()} onInput={event => {
             const value = event.target.value;
             edit(value);
             if (/^\d+$/.test(value) && Number(value) >= legal().minRaiseTo && Number(value) <= legal().maxRaiseTo) change(Number(value));
@@ -269,7 +269,7 @@ function Decision(_props: {
     const fold = <button class="key red" disabled={!legal().canFold} aria-label={quick() ? textState.t("Быстрый сброс") : undefined} onClick={() => quick() ? useGame.getState().fastFold(_props.game) : humanAct()({
       type: "fold"
     }, "fold")}>
-    {textState.t("Сброс")}{quick() && <span aria-hidden>»</span>}
+    {textState.t("Сброс")}{quick() && <span aria-hidden="true">»</span>}
   </button>;
     const increase = <button ref={_element => {
       raiseButton.current = _element;

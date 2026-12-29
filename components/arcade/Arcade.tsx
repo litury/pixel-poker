@@ -1,6 +1,7 @@
-import { untrack, For, createContext, useContext, createSignal, createMemo, createUniqueId, type JSX } from "solid-js";
+import { untrack, For, createContext, useContext, createSignal, createMemo, createUniqueId } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { watch, reference } from "@/client/reactivity";
-import { Portal } from "solid-js/web";
+import { Portal } from "@solidjs/web";
 import { icons } from "./icons";
 import { VersionDetails } from "./Version";
 import { gameVersion } from "@/lib/version";
@@ -174,13 +175,13 @@ export function Arcade(_props: {
       }
     });
   }
-  return <Context.Provider value={{
+  return <Context value={{
     get options() {
       return options();
     },
     toggle,
     adjust
-  }}>{_props.children}</Context.Provider>;
+  }}>{_props.children}</Context>;
 }
 export function Popup(_props: {
   title: string;
@@ -309,7 +310,7 @@ export function Disclosure(_props: {
   return <div ref={_element => {
     box.current = _element;
   }} class="foldout">
-    <button type="button" class="fold-trigger" aria-expanded={open()} aria-controls={id} onClick={() => {
+    <button type="button" class="fold-trigger" aria-expanded={open() ? "true" : "false"} aria-controls={id} onClick={() => {
       if (!open() && matchMedia("(max-width:760px), (max-height:600px)").matches) {
         const group = box.current?.parentElement;
         if (group?.querySelector(":scope > .tempo-options,:scope > .foldout .mixer")) {
@@ -330,11 +331,11 @@ export function Segments(_props: {
   label: string;
 }) {
   return <div class="segments" role="group" aria-label={_props.label}>
-    {_props.index >= 0 && <span aria-hidden style={{
+    {_props.index >= 0 && <span aria-hidden="true" style={{
       "width": 100 / _props.labels.length + "%",
       "transform": "translateX(" + _props.index * 100 + "%)"
     }} />}
-    {<For each={_props.labels}>{(title, position) => <button type="button" aria-pressed={_props.index === position()} onClick={() => _props.select(position())}>{title}</button>}</For>}
+    {<For each={_props.labels}>{(title, position) => <button type="button" aria-pressed={_props.index === position() ? "true" : "false"} onClick={() => _props.select(position())}>{title}</button>}</For>}
   </div>;
 }
 export function Controls(_props: {
@@ -367,13 +368,13 @@ export function Controls(_props: {
     if (open()) return endPreview;
   });
   return <>
-    <button class="square" aria-label={textState.t("Звук")} aria-pressed={arcadeState.options.sound} onClick={() => arcadeState.toggle("sound")}><Icon name={arcadeState.options.sound ? "sound" : "mute"} /></button>
+    <button class="square" aria-label={textState.t("Звук")} aria-pressed={arcadeState.options.sound ? "true" : "false"} onClick={() => arcadeState.toggle("sound")}><Icon name={arcadeState.options.sound ? "sound" : "mute"} /></button>
     <button class="square" aria-label={textState.t("Настройки")} onClick={() => setOpen(true)}><Icon name="gear" /></button>
     {open() && <Popup menu title={textState.t("Настройки")} close={() => setOpen(false)}>
       <Segments label={textState.t("Язык")} labels={[textState.t("Авто"), "Русский", "English"]} index={choices.indexOf(language())} select={index => changeLanguage(choices[index])} />
       {_props.children}
-      <div>{<For each={(Object.keys(labels) as (keyof typeof labels)[]).filter(key => key !== "haptics" || "vibrate" in navigator || ["telegram","android","ios"].includes(gamePlatform()))}>{key => <button class="setting" aria-pressed={arcadeState.options[key]} onClick={() => arcadeState.toggle(key)}>
-        <Icon name={symbols[key]} />{textState.t(labels[key])}<span class="lever" aria-hidden />
+      <div>{<For each={(Object.keys(labels) as (keyof typeof labels)[]).filter(key => key !== "haptics" || "vibrate" in navigator || ["telegram","android","ios"].includes(gamePlatform()))}>{key => <button class="setting" aria-pressed={arcadeState.options[key] ? "true" : "false"} onClick={() => arcadeState.toggle(key)}>
+        <Icon name={symbols[key]} />{textState.t(labels[key])}<span class="lever" aria-hidden="true" />
       </button>}</For>}</div>
       <Disclosure label={textState.t("Звук и голос")} icon="voice">
         <div class="mixer">
@@ -388,7 +389,7 @@ export function Controls(_props: {
           <div class="voice-settings">
             <strong>{textState.t("Озвучка тренера")}</strong>
             <div class="voice-modes" role="group" aria-label={textState.t("Озвучка тренера")}>
-              {<For each={modes()}>{mode => <button type="button" aria-pressed={arcadeState.options.mix.mode === mode.key} onClick={() => arcadeState.adjust({
+              {<For each={modes()}>{mode => <button type="button" aria-pressed={arcadeState.options.mix.mode === mode.key ? "true" : "false"} onClick={() => arcadeState.adjust({
                   mode: mode.key
                 })}>{mode.label}</button>}</For>}
             </div>

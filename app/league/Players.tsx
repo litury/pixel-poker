@@ -105,7 +105,7 @@ export function Players(_props: Props & {
           {friend(selected.id) ? "Удалить из друзей" : pending(selected.id) ? "Принять заявку" : social.sent.includes(selected.id) ? "Отозвать заявку" : "Добавить в друзья"}
         </button>
         <div class="paired-actions">
-          <button class="small-link" aria-label={saved() ? "Убрать из избранного" : "В избранное"} aria-pressed={!!saved()} onClick={() => _props.send({
+          <button class="small-link" aria-label={saved() ? "Убрать из избранного" : "В избранное"} aria-pressed={!!saved() ? "true" : "false"} onClick={() => _props.send({
                 type: "follow",
                 id: selected.id,
                 enabled: !saved()

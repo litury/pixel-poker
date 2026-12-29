@@ -296,13 +296,13 @@ export function PokerTable(_props: {
     stageRef.current = _element;
   }} data-level={level() || undefined} class={"stage" + (highlighted().length ? " revealed" : "") + (!model.over && raised() && added() >= 20 ? " big-raise" : "") + (tension() ? " tension" : "")} aria-label="Стол">
     <div class="rail"><div class="cloth" /></div>
-    {!model.over && raised() && added() < 20 && model.action !== "allin" && <Show keyed when={String(model.actionKey)}>{_key => <div aria-hidden class="felt-wave" />}</Show>}
+    {!model.over && raised() && added() < 20 && model.action !== "allin" && <Show keyed when={String(model.actionKey)}>{_key => <div aria-hidden="true" class="felt-wave" />}</Show>}
     <div class="community">
       {model.game ? <>
         {model.over && model.hero ? <Show keyed when={String("result" + model.hand)}>{_key => <div role="status" aria-label={model.outcome + ", изменение вашего стека " + model.net} class={"bank outcome " + (model.victory ? "won" : model.shared ? "split" : model.hero?.folded || model.net === 0 ? "neutral" : "lost") + (rare() || model.tier === 3 ? " premium" : model.tier === 2 ? " major" : "")}>
-          {model.victory && <i class="prize-crown" aria-hidden />}<span class="result-label">{model.outcome}</span>
-          {animate() && highlighted().length > 0 && <i class="pixel-fx fx-combo" aria-hidden />}
-          {!model.hero?.folded && model.net !== 0 && <><b aria-hidden style={{
+          {model.victory && <i class="prize-crown" aria-hidden="true" />}<span class="result-label">{model.outcome}</span>
+          {animate() && highlighted().length > 0 && <i class="pixel-fx fx-combo" aria-hidden="true" />}
+          {!model.hero?.folded && model.net !== 0 && <><b aria-hidden="true" style={{
                 "min-width": String(Math.abs(model.net)).length + 1 + "ch"
               }}>{model.net > 0 ? "+" : "−"}<Show keyed when={String(String(animate()))}>{_key => <Counter amount={Math.abs(model.net)} paid={animate() && model.net > 0 ? model.net : 0} delay={220} />}</Show></b><span class="chip" /></>}
         </div>}</Show> : <div class="bank"><ChipStack amount={bank()} />{textState.t("Банк")} <b><Show keyed when={String(model.hand + ":" + bank() + ":" + animate())}>{_key => <Counter amount={bank()} paid={animate() ? added() : 0} delay={0} />}</Show></b>
@@ -319,7 +319,7 @@ export function PokerTable(_props: {
       </> : model.room?.quick ? <div class="board">{Array.from({ length: 5 }, () => <span class="card-slot" />)}</div> : <div class="text-center">{model.room ? "Стол " + model.room.code : "Подключение…"}<br /><small>{model.room?.mySeatId ? "Вы за столом" : model.room ? "Выберите место" : ""}</small></div>}
     </div>
     <TableSeats animate={animate()} highlighted={highlighted()} net={model.net} inspect={inspect} control={control} />
-    {animate() && model.over && model.victory && <Show keyed when={String("prize" + model.hand)}>{_key => <i class={"pixel-fx " + (rare() || model.tier === 3 ? "fx-royal" : model.tier === 2 ? "fx-payout major-payout" : "fx-payout")} aria-hidden />}</Show>}
+    {animate() && model.over && model.victory && <Show keyed when={String("prize" + model.hand)}>{_key => <i class={"pixel-fx " + (rare() || model.tier === 3 ? "fx-royal" : model.tier === 2 ? "fx-payout major-payout" : "fx-payout")} aria-hidden="true" />}</Show>}
     <Show when={model.detail && (detailSeat() || opponent())}>
       <Popup menu title={detailName()} close={() => inspect("")}>
         <div class="player-summary">
@@ -340,7 +340,7 @@ export function PokerTable(_props: {
         <Show when={style()}>{personality => <p class="note">{textState.en ? rivals[personality()].hintEn : rivals[personality()].hint}</p>}</Show>
         <Show when={detailSeat()?.leagueStats}>{rank => <div class="paired-actions">
           <span>{rank().rating} Elo · {textState.en ? "Wins" : "Побед"} {rank().wins}/{rank().games}</span>
-          <button class="small-link" aria-pressed={rank().saved} disabled={!_props.follow}
+          <button class="small-link" aria-pressed={rank().saved ? "true" : "false"} disabled={!_props.follow}
             onClick={() => _props.follow?.(model.detail, !rank().saved)}>
             {rank().saved ? textState.en ? "★ Saved" : "★ В избранном" : textState.en ? "☆ Save" : "☆ В избранное"}
           </button>

@@ -34,7 +34,7 @@ function FoldedPocket(_props: {
   return <button type="button" class="pocket" title={model.action} onClick={() => setHidden(value => !value)}>
     <span class="fold-action">{model.action}</span>
     {<For each={_props.cards}>{card => <span class={"fold-card" + (hidden() ? " concealed" : "")}>
-      <span aria-hidden={hidden()}><PlayingCard card={card} /></span>
+      <span aria-hidden={hidden() ? "true" : "false"}><PlayingCard card={card} /></span>
       <span aria-hidden="true"><PlayingCard /></span>
     </span>}</For>}
     <span class="pass-stamp">Пас{_props.net < 0 ? " −" + Math.abs(_props.net) : ""}</span>
@@ -46,7 +46,7 @@ function Offline(_props: { deadline?: number }) {
   const timer = setInterval(() => update(Date.now()), 500);
   onCleanup(() => clearInterval(timer));
   const left = () => Math.ceil(((_props.deadline ?? 0) - now() - useGame(state => state.clockSkew)) / 1000);
-  return <span class="seat-offline"><i aria-hidden />{left() > 0 ? left() + (text.en ? "s" : "с") : text.en ? "Offline" : "Офлайн"}</span>;
+  return <span class="seat-offline"><i aria-hidden="true" />{left() > 0 ? left() + (text.en ? "s" : "с") : text.en ? "Offline" : "Офлайн"}</span>;
 }
 export function SeatStatus(_props: { seat: RoomSeat }) {
   const text = useText();
@@ -199,10 +199,10 @@ export function TableSeats(_props: SeatProps) {
         </div>}</Show>}
         <button class="seat-tag" data-player={occupant().id} data-paid={position.paid} data-net={(position.paid ?? 0) - occupant().totalCommitted} onClick={() => _props.inspect(occupant().id)}>
           {_props.animate && !position.mine && !occupant().folded && <>
-            {position.active && (model.event?.added ?? 0) < 20 && <i class="pixel-fx fx-think" aria-hidden />}
-            {model.over && !position.winner && <i class="pixel-fx fx-loss" aria-hidden />}
+            {position.active && (model.event?.added ?? 0) < 20 && <i class="pixel-fx fx-think" aria-hidden="true" />}
+            {model.over && !position.winner && <i class="pixel-fx fx-loss" aria-hidden="true" />}
           </>}
-          {model.over && model.room?.reactions?.[occupant().id] !== undefined ? <Show keyed when={String("reaction" + model.hand)}>{_key => <span class="table-emote" data-face={model.room!.reactions![occupant().id]}>{["Класс!", "Ого!", "GG"][model.room!.reactions![occupant().id]]}</span>}</Show> : _props.animate && model.over && position.winner && <Show keyed when={String("smile" + model.hand)}>{_key => <i class="pixel-fx fx-reaction" aria-hidden />}</Show>}
+          {model.over && model.room?.reactions?.[occupant().id] !== undefined ? <Show keyed when={String("reaction" + model.hand)}>{_key => <span class="table-emote" data-face={model.room!.reactions![occupant().id]}>{["Класс!", "Ого!", "GG"][model.room!.reactions![occupant().id]]}</span>}</Show> : _props.animate && model.over && position.winner && <Show keyed when={String("smile" + model.hand)}>{_key => <i class="pixel-fx fx-reaction" aria-hidden="true" />}</Show>}
           {face}
           <span class="identity"><span class="player-name">{position.seat?.profile?.displayName || (position.mine ? portrait()?.name || position.seat?.name || textState.t("Вы") : textState.playerName(occupant(), model.room))}</span>
           <span class="stack" aria-label={"Фишки: " + occupant().stack}><span class="chip" />{contextState.blinds ? (occupant().stack / blinds).toLocaleString("ru-RU", {
@@ -215,7 +215,7 @@ export function TableSeats(_props: SeatProps) {
           </Show>
         </button>
         {position.expired ? <Show keyed when={String("expired-" + model.hand)}>{_key => <span class="move expired-move" role="status">
-          <span aria-hidden>{textState.en ? "Time up" : "Время вышло"}</span><b>{describeMove(position.previous!, textState.en)}</b>
+          <span aria-hidden="true">{textState.en ? "Time up" : "Время вышло"}</span><b>{describeMove(position.previous!, textState.en)}</b>
         </span>}</Show> : <Show keyed when={String("move-" + position.label + ":" + occupant().committed)}>{_key => <span class="move">
           {position.winner ? <><Crown /> {split() ? textState.t("Доля") : textState.t("Банк")} {position.paid}</> : occupant().folded && !position.mine ? textState.en ? "Fold" : "Пас" : model.over ? null : position.active ? position.mine ? textState.t("Ваш ход") : textState.t("Ход") : occupant().folded ? null : position.last?.type === "sb" || position.last?.type === "bb" ? <span class="blind" title={position.last.type === "sb" ? "Малый блайнд" : "Большой блайнд"}>{textState.t(position.label)}</span> : textState.t(position.label)}
           {!model.over && !occupant().folded && occupant().committed > 0 && <span class="stake" aria-label={"На столе " + occupant().committed}><ChipStack amount={occupant().committed} />{occupant().committed}</span>}

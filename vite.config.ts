@@ -1,5 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { readFile, writeFile } from "node:fs/promises";

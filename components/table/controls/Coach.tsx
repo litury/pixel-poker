@@ -45,7 +45,7 @@ function CoachRadio() {
   }));
   return <span ref={_element => {
     radio.current = _element;
-  }} class="radio" aria-hidden />;
+  }} class="radio" aria-hidden="true" />;
 }
 function CoachLine(_props: {
   text: string;
@@ -57,7 +57,7 @@ function CoachLine(_props: {
     const pace = () => Math.min(17, 580 / characters().length);
     return <span class="coach-line">
     <span class="sr-only">{_props.text}</span>
-    <span aria-hidden>{<For each={characters()}>{(letter, index) => <span style={{
+    <span aria-hidden="true">{<For each={characters()}>{(letter, index) => <span style={{
             "animation-delay": index() * pace() + "ms"
           }}>{letter}</span>}</For>}</span>
   </span>;
@@ -222,7 +222,7 @@ export function Coach(_props: {
         }>{tip => <small>Возможных ошибок: {tip.missed} из {tip.total}</small>}</Show>
       </span>
     </button>
-    <button class="coach-voice" aria-label={textState.t("Голос тренера")} aria-pressed={speaking()} title={textState.t(speaking() ? "Выключить голос" : "Включить голос")} onClick={() => {
+    <button class="coach-voice" aria-label={textState.t("Голос тренера")} aria-pressed={speaking() ? "true" : "false"} title={textState.t(speaking() ? "Выключить голос" : "Включить голос")} onClick={() => {
       arcadeState.adjust(speaking() ? {
         mode: "off"
       } : {
@@ -231,11 +231,11 @@ export function Coach(_props: {
       }, !speaking());
     }}><CoachRadio /><Icon name={speaking() ? "sound" : "mute"} /></button>
     {!_props.status && <div class="coach-switches">
-      <button class="switch" aria-label={textState.t("Подсказки")} aria-pressed={enabled()} onClick={() => {
+      <button class="switch" aria-label={textState.t("Подсказки")} aria-pressed={enabled() ? "true" : "false"} onClick={() => {
         if (_props.auto) _props.setAuto(false);
         if (model.room) setCoach()(!enabled());else setMode()(enabled() ? "quiz" : "coach");
       }}><span class="lever" />{textState.t("Совет")}</button>
-      <button class="switch" disabled={!enabled()} aria-label={textState.t("Автоход")} aria-pressed={_props.auto} onClick={() => _props.setAuto(!_props.auto)}><span class="lever" />{textState.t("Авто")}</button>
+      <button class="switch" disabled={!enabled()} aria-label={textState.t("Автоход")} aria-pressed={_props.auto ? "true" : "false"} onClick={() => _props.setAuto(!_props.auto)}><span class="lever" />{textState.t("Авто")}</button>
     </div>}
     <Show keyed when={detail() && model.current}>{current => <Popup menu title={model.text} close={() => setDetail(undefined)}>
       <div class="move-review">

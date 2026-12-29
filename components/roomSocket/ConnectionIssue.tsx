@@ -1,4 +1,5 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal } from "solid-js";
+import { watch } from "@/client/reactivity";
 import {currentLanguage} from "@/lib/language";
 import {gamePlatform} from "@/lib/platform";
 export const [connectionError, setConnectionError] = createSignal("");
@@ -6,9 +7,10 @@ export function ConnectionIssue(_props: {
   playing?: boolean;
 }) {
   const [delayed, setDelayed] = createSignal(false);
-  onMount(() => {
+  watch(() => [_props.playing], () => {
+    setDelayed(false);
     const timer = setTimeout(() => setDelayed(true), _props.playing ? 8000 : 3500);
-    onCleanup(() => clearTimeout(timer));
+    return () => clearTimeout(timer);
   });
   const contentView = () => {
     if (connectionError() === "incompatible_client") {

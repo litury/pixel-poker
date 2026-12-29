@@ -1,4 +1,5 @@
-import { createSignal, lazy, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, lazy, onCleanup, Show } from "solid-js";
+import { onMount } from "@/client/reactivity";
 import { useGame } from "@/store";
 import { readPractice } from "@/lib/training";
 
