@@ -21,7 +21,7 @@
     "test:platform": "node scripts/platform.mjs",
     "test:visual": "bash scripts/visual.sh",
     "test": "vitest run",
-    "test:server": "node --import tsx --test server/tests/*.test.ts"
+    "test:server": "node --import tsx --test --test-concurrency=1 server/tests/*.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "8.7.1",

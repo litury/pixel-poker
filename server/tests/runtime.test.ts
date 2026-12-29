@@ -11,13 +11,14 @@ import {connectAsync as connectDatabase} from "../src/database";
 import {verifyLogin} from "../src/auth";
 import {platformSessionAsync} from "../src/auth/session";
 import {requestSubject} from "../src/auth";
+import {characterIndex} from "../../lib/room/character";
 
 const PORT = 18791;
 const DATABASE = process.env.TEST_DATABASE_URL;
 
-async function startAsync(progress=true,drainSeconds=0) {
+async function startAsync(progress=true,drainSeconds=0,sharing=false) {
   const child = spawn("bun", ["--no-env-file","server/src/index.ts"], {
-    env: {...process.env, DRAIN_SECONDS:String(drainSeconds), DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",POKER_REVIEW_KEY:"",
+    env: {...process.env, PUBLIC_PROFILES:String(sharing), DRAIN_SECONDS:String(drainSeconds), DATABASE_URL:DATABASE, API_PORT:String(PORT), API_HOST:"127.0.0.1",POKER_REVIEW_KEY:"",
       TELEGRAM_BOT_TOKEN:"tg-test",VK_APP_ID:"123",VK_APP_SECRET:"vk-test",APP_ORIGINS:"http://127.0.0.1:" + PORT, ALLOW_GUESTS:"true",QUICK_PROGRESS:String(progress)},
     stdio:["ignore","pipe","inherit"],
   });
@@ -47,6 +48,17 @@ test("Pixel ID сохраняется между платформами, пов�
   try{
     const list=async(login:typeof web)=>(await post(login,"list")).json();
     const {pixelId}=await list(web);
+    const originalAlias=(await list(web)).alias;
+    assert.ok(originalAlias);
+    assert.equal((await post(web,"publish",{id:pixelId,version:"1",consent:true})).status,403);
+    assert.equal((await post(web,"erase",{id:randomUUID()})).status,409);
+    assert.equal((await post(web,"reroll",{id:pixelId})).status,204);
+    assert.notEqual((await list(web)).alias,originalAlias);
+    assert.notEqual(characterIndex((await list(web)).alias),characterIndex(originalAlias));
+    const disposable={provider:"web",proof:randomUUID()};
+    const disposableId=(await list(disposable)).pixelId;
+    assert.equal((await post(disposable,"erase",{id:disposableId})).status,204);
+    assert.equal((await post(disposable,"",{room:"ABCDE"},"ticket")).status,403);
     for(const device of [telegram,vk]){
       const {code}=await (await post(web,"issue")).json();
       const request=await post(device,"redeem",{code});
@@ -57,6 +69,7 @@ test("Pixel ID сохраняется между платформами, пов�
       if(device===telegram){
         await stop();
         stop=await startAsync();
+        assert.notEqual((await list(disposable)).pixelId,disposableId);
       }
       assert.equal((await post(web,"approve",{id})).status,204);
       assert.equal((await list(device)).pixelId,pixelId);
@@ -100,14 +113,16 @@ test("Pixel ID сохраняется между платформами, пов�
     const clock=Date.now;
     try {
       const currentProfile=async()=> (await sessionPool.query("SELECT profile FROM poker_public_identity WHERE pixel_id=$1",[pixelId])).rows[0].profile;
-      assert.deepEqual(await currentProfile(),{platform:"telegram",displayName:"Test Player"});
+      const alias=(await currentProfile()).displayName;
+      assert.ok(alias && alias!=="Test Player");
+      assert.deepEqual(await currentProfile(),{platform:"telegram",displayName:alias});
       const guest=await connectAsync(PORT,"ABCDE",web.proof);
       await guest.waitAsync(packet=>packet.type==="state");
       try {
         for(let attempt=0;attempt<30 && (await currentProfile()).platform!=="web";attempt++){
           await new Promise(resolve=>setTimeout(resolve,30));
         }
-        assert.deepEqual(await currentProfile(),{platform:"web"});
+        assert.deepEqual(await currentProfile(),{platform:"web",displayName:alias});
       } finally {guest.socket.close();}
       const endpoint="http://127.0.0.1:"+PORT+"/api/training";
       const invalid=await fetch(endpoint,{method:"OPTIONS",headers:{origin:"https://app.pixelpoker.localhost.example.org"}});
@@ -121,14 +136,15 @@ test("Pixel ID сохраняется между платформами, пов�
         assert.equal(status.headers.get("access-control-allow-origin"),origin);
         const account=await status.json();
         assert.equal(account.pixelId,pixelId);
-        assert.equal(account.portrait.name,"Test Player");
+        assert.equal(account.alias,alias);
+        assert.equal(account.portrait,undefined);
         const mobile=await connectAsync(PORT,"ABCDE",web.proof,"web","",origin);
         try{
           await mobile.waitAsync(packet=>packet.type==="state");
           for(let attempt=0;attempt<30 && (await currentProfile()).platform!==platform;attempt++){
             await new Promise(resolve=>setTimeout(resolve,30));
           }
-          assert.deepEqual(await currentProfile(),{platform,displayName:"Test Player"});
+          assert.deepEqual(await currentProfile(),{platform,displayName:alias});
         }finally{mobile.socket.close();}
       }
       process.env.TELEGRAM_BOT_TOKEN="tg-test";
@@ -153,6 +169,23 @@ test("Pixel ID сохраняется между платформами, пов�
     stop=await startAsync();
     assert.equal((await (await post(telegram,"list",{},"account/link",cookie)).json()).pixelId,pixelId);
     assert.deepEqual(await sync(web),first);
+    assert.equal((await post(telegram,"publish",{id:pixelId,version:"1",consent:true})).status,403);
+    await stop();
+    stop=await startAsync(true,0,true);
+    assert.equal((await post(telegram,"publish",{id:pixelId})).status,403);
+    assert.equal((await post(telegram,"publish",{id:pixelId,version:"1",consent:true})).status,204);
+    assert.equal((await list(telegram)).shared,true);
+    const shared=await connectAsync(PORT,"ABCDE",telegram.proof,"telegram");
+    try {
+      await shared.waitAsync(packet=>packet.type==="state");
+      shared.send({type:"sit",name:"Override"});
+      const state=await shared.waitAsync(packet=>packet.type==="state" && !!packet.view.mySeatId);
+      assert.ok(state.type==="state");
+      assert.equal(state.view.seats[0]?.profile?.displayName,"Test Player");
+      assert.notEqual(state.view.seats[0]?.name,"Test Player");
+      assert.equal((await post(web,"withdraw",{id:pixelId})).status,204);
+      assert.equal((await list(telegram)).shared,false);
+    } finally { shared.socket.close(); }
   }finally{await stop();}
 });
 
@@ -177,7 +210,9 @@ test("клиент VK и веб-гость играют за одним стол
     try {
       const updated=await spectator.waitAsync(message=>message.type==="state");
       assert.ok(updated.type==="state");
-      assert.deepEqual(updated.view.seats[0]?.profile,{platform:"web"});
+      assert.equal(updated.view.seats[0]?.profile?.platform,"web");
+      assert.notEqual(updated.view.seats[0]?.name,"web");
+      assert.equal(updated.view.seats[0]?.name,updated.view.seats[0]?.profile?.displayName);
       assert.equal(updated.view.seats[1]?.profile?.platform,"vk");
     } finally { spectator.socket.close(); }
     players[0].send({type:"start"});
@@ -383,12 +418,7 @@ test("возврат в комнату и лигу после перезапус
     assert.equal((await counter({platform:"web",event:"match_end"})).status,400);
     assert.equal((await counter({platform:"web",event:"first_action",elapsed:1234})).status,400);
     assert.equal((await counter({platform:"web",event:"visit"})).status,204);
-    assert.equal((await metric({visitor,event:"visit"})).status,204);
-    assert.equal((await metric({visitor,event:"first_action",elapsed:1250})).status,204);
-    assert.equal((await metric({visitor,event:"first_action",elapsed:750})).status,204);
-    assert.equal((await metric({visitor,event:"visit",name:"Guest"})).status,400);
-    assert.equal((await metric({visitor,event:"unknown"})).status,400);
-    assert.equal((await metric({visitor,event:"visit",elapsed:-1})).status,400);
+    assert.equal((await metric({visitor,event:"visit"})).status,404);
     const host = await connectAsync(PORT, code, first);
     await host.waitAsync(packet => packet.type === "state");
     host.send({type:"sit", name:"Ada"});
@@ -461,7 +491,8 @@ test("возврат в комнату и лигу после перезапус
     assert.equal(final.me?.rating,1016);
     assert.equal(final.profiles?.[result.me!.id]?.platform,"web");
     assert.equal(final.me?.games,1);
-    assert.deepEqual(await (await post("progress",device,{summaryOnly:true})).json(),{rating:1016,games:1,name:"Guest0"});
+    assert.notEqual(final.me?.name,"Guest0");
+    assert.deepEqual(await (await post("progress",device,{summaryOnly:true})).json(),{rating:1016,games:1,name:final.me?.name});
     const denied=await connectAsync(PORT,"QUICK-DEEP",first);
     await denied.waitAsync(packet=>packet.type==="state");
     denied.send({type:"sit",name:"Guest"});

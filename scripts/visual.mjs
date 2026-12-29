@@ -92,11 +92,15 @@ async function languageCheck(){
 
 async function duel(viewport){
   const players=await Promise.all([openPage(viewport),openPage(viewport)]);
-  for(const [index,page] of players.entries()){
+  const aliases=new Set();
+  for(const page of players){
     await page.goto(base+"/league");
-    await page.locator("form.join input").fill(index?"QA Bravo":"QA Alpha");
+    const alias=page.locator("form.join strong").filter({hasNotText:/^Player$/});
+    await alias.waitFor();
+    aliases.add(await alias.innerText());
     await page.locator("form.join button").click();
   }
+  assert.equal(aliases.size,2);
   for(const page of players) await page.locator(".seat.mine").waitFor();
   await players[1].reload();
   await players[1].locator(".seat.mine").waitFor();
@@ -227,10 +231,10 @@ async function privateSeatExitCheck(){
   const pages=await Promise.all([0,1,2].map(()=>openPage({width:911,height:700})));
   const [host,second,third]=pages;
   try{
-    for(const [index,page] of pages.entries()){
+    for(const page of pages){
       await page.emulateMedia({reducedMotion:"no-preference"});
       await page.goto(base+"/room/EXIT3");
-      await page.locator(".room-panel input").fill("Test"+index);
+      await page.locator(".room-panel form strong").filter({hasNotText:/^Player$/}).waitFor();
       if(page===third){
         await host.getByRole("button",{name:"Начать",exact:true}).hover();
         await host.mouse.down();
@@ -275,7 +279,7 @@ async function interruptedExitCheck(){
       });
     });
     await page.goto(base+"/room/RETRY");
-    await page.locator(".room-panel input").fill("Retry");
+    await page.locator(".room-panel form strong").filter({hasNotText:/^Player$/}).waitFor();
     await page.locator(".room-panel form button").click();
     await page.locator("button.table-back").click();
     await page.getByRole("button",{name:"Выйти сейчас"}).click();

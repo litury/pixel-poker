@@ -10,6 +10,50 @@ import {leagueRepositoryAsync} from "../src/database/league";
 import {comparisonsAsync} from "../src/database/playStats";
 import {findDuel,leagueMessage,leagueView,newLeague,standings} from "../../lib/room/league";
 
+test("021 removes stored identities without changing seats, cards or balances",async()=>{
+  const connectionString=process.env.TEST_DATABASE_URL;
+  assert.ok(connectionString && new URL(connectionString).pathname.endsWith("_test"));
+  const schema="privacy_"+randomUUID().replaceAll("-","");
+  const pool=new Pool({connectionString,options:"-c search_path="+schema});
+  const client=await pool.connect();
+  const previous=await mkdtemp(join(tmpdir(),"pixel-020-"));
+  try{
+    await client.query("CREATE SCHEMA "+schema);
+    for(const file of await readdir("server/sql")){
+      if(file<"021") await copyFile("server/sql/"+file,join(previous,file));
+    }
+    await migrateAsync(client,previous);
+    const player=randomUUID();
+    const photoId=randomUUID();
+    await client.query("INSERT INTO poker_players(id,provider,subject) VALUES($1,'telegram','42')",[player]);
+    await client.query("INSERT INTO poker_logins(player,provider,subject) VALUES($1,'telegram','42')",[player]);
+    await client.query(`INSERT INTO poker_platform_profiles(player,login,display_name,photo_id,photo)
+      SELECT player,id,'Old Name',$1,$2 FROM poker_logins`,[photoId,Buffer.from("photo")]);
+    await client.query("INSERT INTO poker_wallets(player,name,balance) VALUES($1,'Old Name',1234)",[player]);
+    await client.query("INSERT INTO poker_metrics(visitor,event) VALUES($1,'visit')",[randomUUID()]);
+    await client.query("INSERT INTO poker_rooms(code,state) VALUES('ABCDE',$1)",[{
+      tokens:{[player]:"seat"},seats:[null,{seatId:"seat",name:"Old Name",profile:{displayName:"Old Name",photo:"/api/portrait/"+photoId}}],
+      game:{players:[{id:"seat",name:"Old Name",hole:[17,25]}],board:[13,11,9]}
+    }]);
+    await migrateAsync(client);
+    const {rows:[result]}=await client.query(`SELECT profile,w.name,w.balance,state FROM poker_public_identity
+      JOIN poker_wallets w USING(player) CROSS JOIN poker_rooms`);
+    assert.equal(result.balance,"1234");
+    assert.deepEqual(result.profile,{platform:"telegram",displayName:result.name});
+    assert.equal(result.state.seats[1].name,result.name);
+    assert.deepEqual(result.state.game.players[0],{id:"seat",name:result.name,hole:[17,25]});
+    assert.deepEqual(result.state.game.board,[13,11,9]);
+    assert.doesNotMatch(JSON.stringify(result),/Old Name|portrait/);
+    assert.equal((await client.query("SELECT FROM poker_metrics")).rowCount,0);
+    assert.equal((await client.query("SELECT FROM poker_platform_profiles WHERE display_name IS NOT NULL OR photo IS NOT NULL OR photo_id IS NOT NULL")).rowCount,0);
+  }finally{
+    await client.query("DROP SCHEMA IF EXISTS "+schema+" CASCADE");
+    client.release();
+    await pool.end();
+    await rm(previous,{recursive:true,force:true});
+  }
+});
+
 test("upgrades legacy league transactionally and persists independent matches",async()=>{
   const connectionString=process.env.TEST_DATABASE_URL;
   assert.ok(connectionString && new URL(connectionString).pathname.endsWith("_test"));
@@ -66,12 +110,19 @@ test("upgrades legacy league transactionally and persists independent matches",a
     assert.deepEqual(standings(state).map(row=>[row.id,row.rating]),standings(legacy).map(row=>[row.id,row.rating]));
     assert.equal(state.waiting.has(waiting),false);
     assert.equal(findDuel(state,third),findDuel(state,fourth));
-    assert.deepEqual(findDuel(state,third)?.game,JSON.parse(JSON.stringify(findDuel(legacy,third)!.game)));
+    const expected=structuredClone(findDuel(legacy,third)!.game);
+    for(const seat of expected.players){
+      const account=[...state.users.values()].find(user=>user.id===seat.id)!;
+      assert.notEqual(account.name,seat.name);
+      seat.name=account.name;
+    }
+    assert.deepEqual(findDuel(state,third)?.game,JSON.parse(JSON.stringify(expected)));
+    assert.equal((await client.query("SELECT count(DISTINCT poker_alias(num)) FROM generate_series(1,640) num")).rows[0].count,"640");
     assert.deepEqual(leagueView(state,first,0).social?.sent,[rival]);
     assert.equal(leagueView(state,first,0).friends?.[0].id,rival);
     assert.equal(leagueView(state,first,0).result?.delta,16);
     assert.equal(leagueView(state,second,0).result?.opponentId,null);
-    assert.equal(leagueView(state,second,0).result?.opponent,"Guest0");
+    assert.equal(leagueView(state,second,0).result?.opponent,"Игрок");
     leagueMessage(state,second,{type:"social",action:"request",id:state.users.get(first)!.id},5);
     const duel=findDuel(state,third)!;
     leagueMessage(state,duel.ids[duel.game.toAct],{type:"act",action:{type:"fold"},hand:duel.game.handNumber,step:duel.game.history.length},6);
@@ -94,6 +145,20 @@ test("upgrades legacy league transactionally and persists independent matches",a
     assert.equal(global[0].everyone?.hands,200);
     assert.equal(global[0].mine,null);
     assert.equal((await client.query("SELECT count(*) FROM poker_outcomes WHERE duel IS NOT NULL")).rows[0].count,"2");
+    await client.query("INSERT INTO poker_rooms(code,state) VALUES('ABCDE',$1)",[{
+      tokens:{[third]:"old",[fourth]:"other"},hostSeatId:"old",readyIds:["old","other"],
+      seats:[{seatId:"old",isBot:false},null,{seatId:"other",isBot:false}],game:null
+    }]);
+    await client.query("UPDATE poker_players SET erase_requested_at=now() WHERE id=$1",[third]);
+    assert.equal((await client.query("SELECT poker_erase_pending() AS removed")).rows[0].removed,1);
+    const room=(await client.query("SELECT state FROM poker_rooms WHERE code='ABCDE'")).rows[0].state;
+    assert.deepEqual(room.tokens,{[fourth]:"other"});
+    assert.deepEqual(room.readyIds,["other"]);
+    assert.equal(room.hostSeatId,"other");
+    assert.equal(room.seats[0],null);
+    assert.equal(room.seats[2].seatId,"other");
+    assert.equal((await client.query("SELECT FROM poker_players WHERE id=$1",[third])).rowCount,0);
+    assert.equal((await client.query("SELECT FROM poker_players WHERE id=$1",[fourth])).rowCount,1);
     await client.query("UPDATE poker_migrations SET checksum='changed' WHERE name='001_runtime.sql'");
     await assert.rejects(migrateAsync(client),/Applied migration changed/);
   }finally{
