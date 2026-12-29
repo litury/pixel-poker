@@ -10,24 +10,12 @@ WITH calendar AS (
 ), days AS (
   SELECT today-offset_day AS day,offset_day AS age
   FROM calendar CROSS JOIN generate_series(0,29) AS offset_day
-), totals AS (
-  SELECT day, age, count(DISTINCT visitor) AS active,
-    count(*) FILTER (WHERE event='solo_start') AS players,
-    sum(hits) FILTER (WHERE event='hand_end') AS hands,
-    count(*) FILTER (WHERE event='hand_end' AND hits>=2) AS repeat,
-    round(sum(total_ms)::numeric/nullif(sum(timed),0)/1000,1) AS seconds,
-    sum(hits) FILTER (WHERE event='coach_detail') AS advice,
-    sum(hits) FILTER (WHERE event='queue') AS searches,
-    sum(hits) FILTER (WHERE event='duel') AS starts,
-    sum(hits) FILTER (WHERE event='duel_end') AS finishes
-  FROM days LEFT JOIN poker_metrics USING(day) GROUP BY day,age
 )
 SELECT json_agg(summary ORDER BY age) AS report FROM (
-  SELECT totals.*, COALESCE(counters,'{}'::jsonb) AS counters, browsers, CASE WHEN age>1 THEN d1 END AS returned1,
-    CASE WHEN age>7 THEN d7 END AS returned7,
+  SELECT days.*, COALESCE(counters,'{}'::jsonb) AS counters,
     chips.credits,chips.played, waits.wait_ms, waits.samples,
     CASE WHEN age=0 THEN (SELECT count(*) FROM poker_wallet_discrepancies) END AS discrepancies
-  FROM totals LEFT JOIN poker_retention ON cohort=day
+  FROM days
   LEFT JOIN (
     SELECT day,jsonb_object_agg(platform||':'||event,hits) AS counters
     FROM poker_daily WHERE day>=(SELECT today-29 FROM calendar) GROUP BY day
@@ -80,18 +68,6 @@ const events={visit:"Запуски",solo_start:"Тренировки",quick_cli
   skip:"Пропуски",coach_detail:"Разборы",voice_on:"Включения голоса",queue:"Поиски",invite_start:"Нажатия «Пригласить»",
   invite_copy:"Копии ссылок",private_open:"Открытия частных столов",private_join:"Заняли место за частным столом",
   share_start:"Нажатия «Поделиться»",client_error:"Сбои интерфейса"};
-const retention=key=>{
-  const mature=days.filter(row=>row[key]!=null);
-  const base=mature.reduce((total,row)=>total+row.browsers,0);
-  return base?Math.round(sum(key)*100/base)+"% ("+sum(key)+"/"+base+")":"—";
-};
-const cards=[
-  ["Активных сегодня",days[0].active],
-  ["Раздач в выборке",sum("hands")],
-  ["Вернулись D1",retention("returned1")],
-  ["Вернулись D7",retention("returned7")],
-];
-const peak=Math.max(1,...days.map(row=>row.active));
 const html=`<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pixel Poker · Аналитика</title>
@@ -124,14 +100,7 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
 <main><table><thead><tr><th>Событие</th><th>Web</th><th>Telegram</th><th>VK</th><th>Android</th><th>iOS</th></tr></thead>
 <tbody>${Object.entries(events).map(([event,label])=>`<tr><td>${label}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>
 <p>Браузеры с Do Not Track не отправляют события. Итоги комнат и Лиги считает сервер.</p>
-<h2>Добровольная выборка по ID браузера</h2>
-<section>${cards.map(([label,value])=>`<article>${label}<b>${value}</b></article>`).join("")}</section>
-<p>${sum("active")?"Активные — браузеры хотя бы с одним событием за день.":"В выборке пока нет событий."}
-D1 и D7 — возврат ровно через 1 и 7 дней после первого визита. Учитываются только полные дни.</p>
-<main><table><thead><tr>${["Дата","Активные","За столом","Первый ход, с","Раздач","2+ раздачи","Разборы","Поиск","Входы в дуэль","Итоги дуэли"].map(title=>"<th>"+title+"</th>").join("")}</tr></thead>
-<tbody>${days.map(row=>`<tr><td>${row.day}</td><td style="--fill:${row.active/peak*100}%">${row.active}</td>
-<td>${row.players}</td><td>${row.seconds??"—"}</td>${["hands","repeat","advice","searches","starts","finishes"].map(key=>"<td>"+(row[key]??0)+"</td>").join("")}</tr>`).join("")}</tbody></table></main>
-<p>«За столом» — браузеры, начавшие тренировку. «2+ раздачи» — браузеры, завершившие хотя бы две раздачи за день. Время до хода — среднее с учётом ожидания ботов. Разборы — открытия совета. Поиск, входы и итоги считаются по событиям, а не по уникальным матчам.</p></html>`;
+</html>`;
 const file=join(await mkdtemp(join(tmpdir(),"pixel-poker-")),"dashboard.html");
 await writeFile(file,html,{mode:0o600});
 console.log(file);

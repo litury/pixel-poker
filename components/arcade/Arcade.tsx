@@ -5,7 +5,7 @@ import { icons } from "./icons";
 import { gamePlatform } from "@/lib/platform";
 import { readProfile } from "@/lib/training";
 import { impact } from "@/components/platform/host";
-import { count, disableMetrics, track } from "@/lib/analytics";
+import { count, track } from "@/lib/analytics";
 import { configureAudio, cue, endPreview, initialMix, pauseAudio, playVoiceAsync, setScene, stopVoice, unlockAudio, type Mix } from "./audio";
 import { usePathname } from "@/client/navigation";
 import { useLanguageChoice, useText } from "@/components";
@@ -23,7 +23,6 @@ const defaults = {
   colors: false,
   crt: true,
   haptics: true,
-  analytics: false,
   mix: initialMix
 };
 type Setting = Exclude<keyof typeof defaults, "mix">;
@@ -161,9 +160,6 @@ export function Arcade(_props: {
     };
     save(next);
     cue(next[_key] ? "on" : "off");
-    if (_key === "analytics") {
-      if (next.analytics) track("visit");else disableMetrics();
-    }
   }
   function adjust(_change: Partial<Mix>, _enableSound = false) {
     if (options().mix.mode === "off" && _change.mode && _change.mode !== "off") count("voice_on");

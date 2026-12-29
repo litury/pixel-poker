@@ -1,5 +1,5 @@
-export const metrics=["visit","solo_start","first_action","hand_end","skip","queue","duel","duel_end","coach_detail"] as const;
-export type Metric=typeof metrics[number];
+const metrics=["visit","solo_start","first_action","hand_end","skip","queue","duel","duel_end","coach_detail"] as const;
+type Metric=typeof metrics[number];
 const telegramSources=["bot","channel","stickers","share","ad_01","ad_02","ad_03","ad_04","ad_05"] as const;
 const webSources=["vk_button","vk_post","vk_clip"] as const;
 const sources=[...telegramSources,...webSources];
@@ -13,7 +13,6 @@ import {gamePlatform,apiUrl} from "./platform";
 const host=gamePlatform();
 const platform=host==="yandex"?"web":host;
 
-let opened=false;
 let counted=false;
 let campaign:typeof sources[number]|undefined;
 let started:number|undefined;
@@ -46,20 +45,7 @@ export function campaignMove(){
 
 export function track(_event:Metric,_elapsed?:number){
   count(_event,_elapsed);
-  try {
-    if(typeof window==="undefined" || navigator.doNotTrack==="1" ||
-      JSON.parse(localStorage.getItem("pixel-settings")??"null")?.analytics!==true) return;
-    let visitor=localStorage.getItem("pixel-metrics");
-    if(!visitor){
-      visitor=crypto.randomUUID();
-      localStorage.setItem("pixel-metrics",visitor);
-    }
-    if(_event==="visit"){
-      if(opened) return;
-      opened=true;
-    }
-    send("/api/metrics",{visitor,event: _event,elapsed: _elapsed});
-  } catch {}
+  if(_event==="visit") disableMetrics();
 }
 
 let firstHand:number|undefined;
@@ -96,7 +82,6 @@ export function firstAction(){
   track("first_action",elapsed<=3600000?elapsed:undefined);
 }
 
-export function disableMetrics(){
-  opened=false;
+function disableMetrics(){
   try {localStorage.removeItem("pixel-metrics");} catch {}
 }

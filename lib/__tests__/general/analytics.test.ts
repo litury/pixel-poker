@@ -42,7 +42,7 @@ function browser(dnt=false){
   return {fetch,storage};
 }
 
-it("counts a launch once without creating a visitor, including when enabling retention later",async()=>{
+it("counts a launch once without creating a visitor, even with legacy retention settings",async()=>{
   const {fetch,storage}=browser();
   const {track}=await import("../../analytics");
   track("visit");
@@ -53,8 +53,7 @@ it("counts a launch once without creating a visitor, including when enabling ret
   expect(storage.setItem).not.toHaveBeenCalled();
   storage.getItem.mockImplementation(key=>key==="pixel-settings"?'{"analytics":true}':null);
   track("visit");
-  expect(fetch).toHaveBeenCalledTimes(2);
-  expect(fetch.mock.calls[1][0]).toBe("/api/metrics");
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it("respects Do Not Track for both endpoints",async()=>{
