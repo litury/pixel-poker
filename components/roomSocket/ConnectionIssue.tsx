@@ -1,4 +1,6 @@
 import { createSignal, onCleanup, onMount } from "solid-js";
+import {currentLanguage} from "@/lib/language";
+import {gamePlatform} from "@/lib/platform";
 export const [connectionError, setConnectionError] = createSignal("");
 export function ConnectionIssue(_props: {
   playing?: boolean;
@@ -9,6 +11,17 @@ export function ConnectionIssue(_props: {
     onCleanup(() => clearTimeout(timer));
   });
   const contentView = () => {
+    if (connectionError() === "incompatible_client") {
+      const english = currentLanguage() === "en";
+      const mobile = ["android","ios"].includes(gamePlatform());
+      return <div class="notice connection" role="alert">
+        <strong>{english ? "Online play needs a compatible version" : "Для онлайна нужна совместимая версия"}</strong>
+        {mobile ? <span>{english ? "Check your app store for updates." : "Проверьте обновления в магазине приложений."}</span>
+          : <button class="key gold" onClick={() => location.reload()}>{english ? "Reload" : "Обновить страницу"}</button>}
+        <a class="small-link" href="/">{english ? "Lobby" : "В лобби"}</a>
+        <a class="small-link" href="/solo">{english ? "Practice" : "С ботами"}</a>
+      </div>;
+    }
     if (connectionError()) return <div class="notice connection" role="alert">
       <strong>{connectionError()}</strong>
       <button class="key gold" onClick={() => location.reload()}>Повторить вход</button>

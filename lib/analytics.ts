@@ -10,6 +10,7 @@ export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy","prog
   ...sources.flatMap(source=>[`launch_${source}`,`move_${source}`] as const)] as const;
 type CounterEvent=typeof counterEvents[number];
 import {gamePlatform,apiUrl} from "./platform";
+import {gameVersion} from "./version";
 const host=gamePlatform();
 const platform=host==="yandex"?"web":host;
 
@@ -34,7 +35,7 @@ export function count(_event:CounterEvent,_elapsed?:number){
     if(platform==="web" && host==="web") campaign=webSources.find(source=>source===query.get("src"));
     if(campaign) send("/api/counters",{platform,event:"launch_"+campaign});
   }
-  send("/api/counters",{platform,event: _event,elapsed:_elapsed===undefined?undefined:Math.round(_elapsed/1000)*1000});
+  send("/api/counters",{platform,event: _event,version:_event==="visit"?gameVersion:undefined,elapsed:_elapsed===undefined?undefined:Math.round(_elapsed/1000)*1000});
 }
 
 export function campaignMove(){

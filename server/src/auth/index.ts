@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import type { Database } from "../database";
 import {tableIdentity} from "./portrait";
 import {mobilePlatform} from "../../../lib/platform";
+import {compatible, releasePolicy} from "../api/versions";
 
 type Provider = "web" | "telegram" | "vk";
 
@@ -70,6 +71,9 @@ export function createTickets(_database: Pick<Database, "playerAsync"|"linkedPro
   return {
     async issueAsync(_request: Request) {
       const data = await _request.json();
+      if (!compatible(data?.protocol, data?.version)) {
+        return Response.json({error:"incompatible_client", ...releasePolicy}, {status:409});
+      }
       const subject = requestSubject(_request,data);
       if (!subject) return new Response(null, {status:401});
       if (typeof data.room !== "string" || !/^(?:[A-Z0-9]{5}|ranked-v1|QUICK-PLAY|QUICK-DEEP)$/.test(data.room)) {

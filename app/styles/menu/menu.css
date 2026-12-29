@@ -135,6 +135,10 @@
 .mixer .key {font-size:14px;min-height:44px}
 .voice-settings {display:grid;gap:8px;margin:6px 0;border-top:1px solid #ffffff24;padding-top:12px}
 .voice-settings strong {font:15px "Russo One",sans-serif;color:var(--gold)}
+.release-info {display:grid;gap:8px;font:15px/1.4 var(--copy);overflow-wrap:anywhere}
+.release-info strong {color:var(--gold)}
+.release-info p {margin:0}
+.release-info small {color:var(--aqua);user-select:text}
 .voice-settings small {min-height:2.6em;font:500 14px/1.3 var(--copy);color:#d4d8ef}
 .voice-modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .voice-modes button {min-height:44px;border:1px solid #686688;border-radius:6px;background:#282947;box-shadow:inset 0 -3px #141631;font:clamp(13px,3.7vw,15px)/1.2 "Russo One",sans-serif;padding:4px;transition:background .14s,color .14s}

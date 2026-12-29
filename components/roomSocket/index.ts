@@ -4,6 +4,7 @@ import { count } from "@/lib/analytics";
 import { publishPortrait } from "../platform/sdkPortrait";
 import { loginProof } from "../platform/host";
 import {archivePlatform,apiUrl,publicOrigin} from "@/lib/platform";
+import {gameVersion,protocolVersion} from "@/lib/version";
 export {ConnectionIssue} from "./ConnectionIssue";
 
 const CONNECT_TIMEOUT_MS=8000;
@@ -87,13 +88,14 @@ export function openRoomSocket(_options: SocketOptions) {
        const login=loginProof(token);
        const response = await fetch(apiUrl("/api/ticket"), {
          method:"POST", headers:{"Content-Type":"application/json"},
-         body:JSON.stringify({room,...login}), signal:controller.signal,
+         body:JSON.stringify({room,...login,version:gameVersion,protocol:protocolVersion}), signal:controller.signal,
        });
        if (!response.ok) {
          if (!active) return;
-         if ([400, 401, 403].includes(response.status)) {
+         if ([400, 401, 403, 409].includes(response.status)) {
            active = false;
            _options.onClose();
+           if (response.status === 409) return setConnectionError("incompatible_client");
            setConnectionError(response.status === 400 ? "Неверный код стола" :
              response.status === 401 ? "Не удалось подтвердить вход" : "Доступ к столу ограничен");
            return;

@@ -47,6 +47,8 @@ const sum=key=>days.reduce((total,row)=>total+Number(row[key]??0),0);
 const platforms=["web","telegram","vk","android","ios"];
 const count=(row,event,hosts=platforms)=>hosts.reduce((total,host)=>total+(row.counters[host+":"+event]??0),0);
 const total=(event,hosts)=>days.reduce((value,row)=>value+count(row,event,hosts),0);
+const versions=[...new Set(days.flatMap(row=>Object.keys(row.counters).map(key=>key.split(":")[1])
+  .filter(event=>/^version_(?:legacy|other|\d+\.\d+\.\d+)$/.test(event))))].sort();
 const ratio=(part,base)=>base?Math.round(part*100/base)+"%":"Нет данных";
 const sources={bot:"Бот",channel:"Канал",stickers:"Пост со стикерами",share:"Пересылки",ad_01:"Реклама 01",ad_02:"Реклама 02",ad_03:"Реклама 03",ad_04:"Реклама 04",ad_05:"Реклама 05"};
 const general=[
@@ -96,7 +98,10 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
   return `<tr><td>${label}</td><td>${launches}</td><td>${moves}</td><td>${launches?Math.round(moves*100/launches)+"%":"Нет данных"}</td></tr>`;
 }).join("")}</tbody></table></main>
 <p>Telegram: startapp. Ссылки из VK на сайт: src. Первый ручной ход считается один раз за запуск, включая онлайн. Это не число уникальных игроков.</p>
-<h2>События браузеров</h2>
+<h2>Запуски по версиям</h2>
+<main><table><thead><tr><th>Версия</th><th>Web</th><th>Telegram</th><th>VK</th><th>Android</th><th>iOS</th></tr></thead>
+<tbody>${versions.map(event=>`<tr><td>${event==="version_legacy"?"Без версии":event==="version_other"?"Другие":event.slice(8)}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>
+<h2>События клиентов</h2>
 <main><table><thead><tr><th>Событие</th><th>Web</th><th>Telegram</th><th>VK</th><th>Android</th><th>iOS</th></tr></thead>
 <tbody>${Object.entries(events).map(([event,label])=>`<tr><td>${label}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>
 <p>Браузеры с Do Not Track не отправляют события. Итоги комнат и Лиги считает сервер.</p>

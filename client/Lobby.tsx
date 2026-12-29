@@ -12,6 +12,7 @@ import { makeRoomCode, START_STACK } from "@/lib/room/protocol";
 import { rankedTable } from "@/lib/room/progress";
 import { router } from "./navigation";
 import { count } from "@/lib/analytics";
+import { UpdateNotice } from "@/components/arcade/Version";
 
 function Join(_props: { en: boolean }) {
   const [code, change] = createSignal("");
@@ -77,6 +78,7 @@ export function Lobby() {
           <button class="history-link" onClick={() => openHistory(true)}><Icon name="history"/>{en() ? "History" : "История"}</button>
           <button onClick={() => show("rules")}><Icon name="book"/>{rules()}</button>
         </div>
+        <UpdateNotice en={en()}/>
       </div>
     </section>
     <Show when={panel() === "rules"}><Popup menu title={rules()} close={close}><Guide/></Popup></Show>

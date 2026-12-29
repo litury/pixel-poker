@@ -1,4 +1,5 @@
 import {afterEach,expect,it,vi} from "vitest";
+import {gameVersion} from "../../version";
 
 afterEach(()=>{
   vi.unstubAllGlobals();
@@ -49,7 +50,7 @@ it("counts a launch once without creating a visitor, even with legacy retention 
   track("visit");
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls[0][0]).toBe("/api/counters");
-  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({event:"visit",platform:"web"});
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({event:"visit",platform:"web",version:gameVersion});
   expect(storage.setItem).not.toHaveBeenCalled();
   storage.getItem.mockImplementation(key=>key==="pixel-settings"?'{"analytics":true}':null);
   track("visit");

@@ -2,6 +2,8 @@ import { untrack, For, createContext, useContext, createSignal, createMemo, crea
 import { watch, reference } from "@/client/reactivity";
 import { Portal } from "solid-js/web";
 import { icons } from "./icons";
+import { VersionDetails } from "./Version";
+import { gameVersion } from "@/lib/version";
 import { gamePlatform } from "@/lib/platform";
 import { readProfile } from "@/lib/training";
 import { impact } from "@/components/platform/host";
@@ -394,6 +396,9 @@ export function Controls(_props: {
           </div>
           <button type="button" class="key" disabled={!arcadeState.options.sound || !arcadeState.options.mix.speech} onClick={() => void playVoiceAsync("preview-0", true)}><Icon name="play" />{textState.t("Пример голоса")}</button>
         </div>
+      </Disclosure>
+      <Disclosure label={textState.en ? "About" : "Об игре"} icon="info" count={gameVersion}>
+        <VersionDetails en={textState.en}/>
       </Disclosure>
     </Popup>}
   </>;

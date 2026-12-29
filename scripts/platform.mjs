@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { build, preview } from "vite";
+import {readFileSync} from "node:fs";
+
+const version = JSON.parse(readFileSync("package.json","utf8")).version;
 
 const temp = await mkdtemp(join(tmpdir(), "poker-platform-"));
 const config = {
@@ -35,6 +38,8 @@ try {
     await page.route("**/api/**", _route => {
       if (route === "league" && _route.request().url().endsWith("/api/ticket")) refused++;
       if (route === "room/QUICK-PLAY" && _route.request().url().endsWith("/api/ticket")) {
+        assert.equal(_route.request().postDataJSON().version, version);
+        assert.ok(Number.isInteger(_route.request().postDataJSON().protocol));
         tickets.push(_route.request().postDataJSON().proof);
         return _route.fulfill({ json: { ticket: "test-" + tickets.length } });
       }
@@ -65,6 +70,31 @@ try {
     await page.close();
     console.log(route, "OK");
   }
+  const lobby = await browser.newPage({viewport:{width:360,height:740},locale:"en-US"});
+  lobby.setDefaultTimeout(6000);
+  await lobby.route("https://telegram.org/**", route => route.fulfill({
+    contentType:"application/javascript",body:'window.Telegram={WebApp:{ready(){},expand(){},initData:"test-proof"}}'
+  }));
+  let denied=0;
+  await lobby.route("**/api/**",route=>{
+    if(route.request().url().endsWith("/api/version")) return route.fulfill({json:{latest:"999.0.0"}});
+    if(route.request().url().endsWith("/api/ticket")){
+      denied++;
+      return route.fulfill({status:409,json:{error:"incompatible_client"}});
+    }
+    return route.fulfill({status:204});
+  });
+  await lobby.goto(server.resolvedUrls.local[0]);
+  await lobby.getByRole("button",{name:/Later|Позже/}).click();
+  await lobby.getByRole("button",{name:/Settings|Настройки/}).click();
+  await lobby.getByRole("button",{name:/About|Об игре/}).click();
+  await lobby.getByText(version,{exact:true}).waitFor();
+  await lobby.getByRole("button",{name:/Copy diagnostics|Скопировать диагностику/}).waitFor();
+  await lobby.goto(server.resolvedUrls.local[0]+"room/QUICK-PLAY");
+  await lobby.getByText(/compatible version|совместимая версия/).waitFor();
+  await lobby.waitForTimeout(900);
+  assert.equal(denied,1);
+  await lobby.close();
   const broken = await browser.newPage();
   await broken.route("**/api/counters", _route => _route.fulfill({ status: 204 }));
   let failures = 0;

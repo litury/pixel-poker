@@ -103,7 +103,7 @@ export default function ProfilePage() {
       {gamePlatform() !== "yandex" && <Feedback />}
       <Disclosure label={textState.en?"Privacy":"Конфиденциальность"} icon="lock">
         <p>{textState.en?"Players see a game alias, character, platform and results. Social names and photos are not shared by default.":"Игроки видят псевдоним, персонажа, платформу и результаты. Имя и фото из соцсетей по умолчанию не публикуются."}</p>
-        <p>{textState.en?"We use platform IDs or a device token to sign you in and save progress. Daily event counters do not include a visitor ID. Access logs and backups require separate retention controls.":"Для входа и сохранения прогресса используем ID площадки или ключ устройства. В общих счётчиках событий нет ID посетителя. На устройстве хранятся настройки и повторы."}</p>
+        <p>{textState.en?"We use a platform ID or device token to save progress. We count launches by day, platform and game version without a visitor ID. Settings and replays stay on your device.":"Для входа и сохранения прогресса используем ID площадки или ключ устройства. Считаем запуски по дням, платформам и версиям игры без ID посетителя. Настройки и повторы хранятся на устройстве."}</p>
         <p>{textState.en?"Use My account to request deletion. Backups expire separately.":"Запросить удаление можно в разделе «Мой аккаунт». Резервные копии удаляются отдельно по сроку хранения."}</p>
       </Disclosure>
       <Disclosure label={textState.en?"Terms of play":"Правила использования"} icon="info">

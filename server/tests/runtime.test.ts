@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { createHmac,randomUUID } from "node:crypto";
 import pg from "pg";
 import { makeRoomCode } from "../../lib/room/protocol";
+import {gameVersion,protocolVersion} from "../../lib/version";
 import { LEAGUE } from "../../lib/room/league";
 import { connectAsync } from "./client";
 import {connectAsync as connectDatabase} from "../src/database";
@@ -413,6 +414,14 @@ test("возврат в комнату и лигу после перезапус
       }finally{await client.end();}
     };
     const baseline=await totals();
+    const api="http://127.0.0.1:"+PORT+"/api";
+    const policy=await (await fetch(api+"/version")).json();
+    assert.equal(policy.latest,gameVersion);
+    assert.equal(policy.protocol,protocolVersion);
+    const rejected=await fetch(api+"/ticket",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({provider:"web",proof:randomUUID(),room:code,protocol:protocolVersion+1,version:gameVersion})});
+    assert.equal(rejected.status,409);
+    assert.equal((await rejected.json()).error,"incompatible_client");
     assert.equal((await counter({platform:"web",event:"visit",visitor})).status,400);
     assert.equal((await counter({platform:"server",event:"match_end"})).status,400);
     assert.equal((await counter({platform:"web",event:"match_end"})).status,400);
