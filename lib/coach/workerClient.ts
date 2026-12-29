@@ -1,4 +1,4 @@
-import {calculate} from "./calculation";
+import type {calculate} from "./calculation";
 import {redactGame} from "../room/protocol";
 
 let worker:Worker|undefined;
@@ -36,7 +36,9 @@ export function calculateAsync(..._inputs:Parameters<typeof calculate>){
     function fallback(){
       if(!active) return;
       releaseWorker();
-      finish(calculate(visible,seat,reads));
+      void import("./calculation").then(module=>{
+        if(active) finish(module.calculate(visible,seat,reads));
+      }).catch(()=>finish(null));
     }
     try{
       worker??=new Worker(new URL("./coach.worker.ts",import.meta.url),{type:"module"});

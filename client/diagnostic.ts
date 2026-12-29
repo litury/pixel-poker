@@ -2,12 +2,12 @@ import { count } from "@/lib/analytics";
 import { currentLanguage } from "@/lib/language";
 import { gamePlatform } from "@/lib/platform";
 import { gameVersion } from "@/lib/version";
-import { useGame } from "@/store";
+import { activeGame } from "@/store/active";
 
 export let lastDiagnostic = "";
 
 export function reportFailure(_area: "screen" | "coach", _error: unknown) {
-  const { room, game, kind } = useGame.getState();
+  const { room, game, kind } = activeGame?.getState() ?? {};
   const diagnostic = {
     area: _area, version: gameVersion, platform: gamePlatform(), language: currentLanguage(),
     mode: room?.quick ? "quick" : kind,

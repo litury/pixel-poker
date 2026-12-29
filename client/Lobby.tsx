@@ -7,7 +7,7 @@ const Guide = lazy(() => import("@/app/Guide").then(_module => ({ default: _modu
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { currentLanguage } from "@/lib/language";
 import { readPractice, SERIES_LENGTH } from "@/lib/training";
-import { useGame } from "@/store";
+import { activeGame } from "@/store/active";
 import { makeRoomCode, START_STACK } from "@/lib/room/protocol";
 import { rankedTable } from "@/lib/room/progress";
 import { router } from "./navigation";
@@ -43,7 +43,7 @@ export function Lobby() {
   }
   const en = () => language() === "en";
   const resume = () => {
-    return useGame(state=>state.kind==="solo" && !!state.game && !state.game.handOver);
+    return activeGame?.(state=>state.kind==="solo" && !!state.game && !state.game.handOver);
   };
   const [hands,setHands]=createSignal(readPractice().hands % SERIES_LENGTH);
   const refreshHands=()=>setHands(readPractice().hands % SERIES_LENGTH);

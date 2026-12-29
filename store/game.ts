@@ -1,4 +1,5 @@
 import { createSoloTurns } from "./soloTurns";
+import { registerGame } from "./active";
 import { createSnapshot } from "./snapshot";
 import {beginTable,beginTraining,campaignMove,count,firstAction,observeHand,track} from "@/lib/analytics";
 import { archiveHand, type HandRecord, type DecisionRecord } from "@/lib/training/archive";
@@ -407,3 +408,5 @@ export const useGame = createSnapshot<Store>((set, get) => {
     },
   };
 });
+
+registerGame(useGame);

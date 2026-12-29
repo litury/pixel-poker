@@ -11,8 +11,9 @@ import "@fontsource/russo-one/cyrillic-400.css";
 import "@/app/globals.css";
 import { router, subscribe } from "./navigation";
 import { Lobby } from "./Lobby";
-import { Practice } from "./Practice";
-import { useGame } from "@/store";
+import { activeGame } from "@/store/active";
+
+const Practice = lazy(() => import("./Practice").then(module => ({ default: module.Practice })));
 
 const pages = {
   league: lazy(() => import("@/app/league")),
@@ -37,7 +38,7 @@ function follow(_event: MouseEvent) {
 function App() {
   const reset=()=>{
     if(location.pathname==="/profile" || location.pathname==="/"){
-      useGame.getState().resetOwner();
+      activeGame?.getState().resetOwner();
     }else location.reload();
   };
   window.addEventListener("pixel-owner-changed",reset);
@@ -49,7 +50,7 @@ function App() {
   onCleanup(() => document.removeEventListener("click", follow));
   return <Show keyed when={path()}>{_path => {
     if (_path === "/") return <Lobby/>;
-    if (_path === "/solo") return <Practice/>;
+    if (_path === "/solo") return <Loading fallback={<main class="lab">Загрузка…</main>}><Practice/></Loading>;
     if (_path.startsWith("/room/")) return <Loading fallback={<main class="lab">Подключение…</main>}><Room code={_path.slice(6).toUpperCase()}/></Loading>;
     if (_path === "/daily") return <Loading fallback={<main class="lab">Загрузка…</main>}><Daily/></Loading>;
     const page = _path.slice(1);

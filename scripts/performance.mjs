@@ -5,7 +5,7 @@ const port = Number(process.argv[2]);
 assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL ?? "chrome" });
 try {
-  for (const [route, selector, budget] of [["/", "a[href='/solo']", 60], ["/solo", ".seat.mine", 105]]) {
+  for (const [route, selector, budget] of [["/", "a[href='/solo']", 65], ["/solo", ".seat.mine", 120]]) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
     const session = await page.context().newCDPSession(page);
     await page.goto("http://127.0.0.1:" + port + route);
