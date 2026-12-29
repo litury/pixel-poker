@@ -97,11 +97,12 @@ function TrainingReview(_props: {
     </div>
     <section class="session-focus">
       <h3>Последние решения · {recent().length}</h3>
-      {priority() ? <><p>{streets[priority()!.street as keyof typeof streets]} · {priority()!.position} · Банк {priority()!.pot}</p>
-        <p>Вы: {actionTitle(priority()!.chosenLabel)} · Тренер: {actionTitle(priority()!.coachLabel)}</p>
-        {priority()!.reason && <p>{priority()!.reason}</p>}
-        <button class="small-link" onClick={() => _props.start([priority()!])}>Повторить этот ход <Icon name="arrow" /></button>
-      </> : <p>В последних решениях тренер не нашёл спорных ходов.</p>}
+      <Show keyed when={priority()} fallback={<p>В последних решениях тренер не нашёл спорных ходов.</p>}>{move => <>
+        <p>{streets[move.street as keyof typeof streets]} · {move.position} · Банк {move.pot}</p>
+        <p>Вы: {actionTitle(move.chosenLabel)} · Тренер: {actionTitle(move.coachLabel)}</p>
+        {move.reason && <p>{move.reason}</p>}
+        <button class="small-link" onClick={() => _props.start([move])}>Повторить этот ход <Icon name="arrow" /></button>
+      </>}</Show>
     </section>
     {!!mistakes().length && <section><h3>Стоит повторить</h3>
       {<For each={Object.entries(streets)}>{([street, label]) => {

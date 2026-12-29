@@ -97,11 +97,7 @@ export function useAutoPlay(_connected: () => boolean, _blocked: () => boolean, 
       const current = state.game;
       if (!enabled() || _blocked() || !current || state.kind !== kind() || current.handNumber !== model.hand || current.history.length !== model.step || state.suspended || state.manualPause || state.heroId !== heroId()) return;
       if (!solo && !state.room?.seats.some(seat => seat?.seatId === heroId() && seat.auto && seat.coached)) return;
-      if (document.hidden || document.querySelector("dialog[open]")) {
-        changeAuto(false);
-        if (!solo) setAutoPlay()(false);
-        return;
-      }
+      if (document.hidden || document.querySelector("dialog[open]")) return interrupt();
       if (current.handOver) {
         if (solo) state.startHand();
         else state.dealNow(current.handNumber);
@@ -122,6 +118,7 @@ export function useAutoPlay(_connected: () => boolean, _blocked: () => boolean, 
     get enabled() {
       return enabled();
     },
+    stop: interrupt,
     setAuto
   };
 }

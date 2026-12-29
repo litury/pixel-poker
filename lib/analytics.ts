@@ -5,7 +5,7 @@ const webSources=["vk_button","vk_post","vk_clip"] as const;
 const sources=[...telegramSources,...webSources];
 export const counterEvents=[...metrics,"solo_win","voice_on","invite_copy","progress_open","progress_auto",
   "quick_click","first_cards","first_hand_end","second_hand_start","tutorial_skip","tutorial_complete",
-  "invite_start","private_open","private_join","share_start","client_error",
+  "invite_start","private_open","private_join","share_start","client_error","coach_error",
   "link_lost","link_restored","table_session","table_hand","manual_action","auto_action","fold_exit","table_fold","table_wait",
   ...sources.flatMap(source=>[`launch_${source}`,`move_${source}`] as const)] as const;
 type CounterEvent=typeof counterEvents[number];
@@ -35,7 +35,8 @@ export function count(_event:CounterEvent,_elapsed?:number){
     if(platform==="web" && host==="web") campaign=webSources.find(source=>source===query.get("src"));
     if(campaign) send("/api/counters",{platform,event:"launch_"+campaign});
   }
-  send("/api/counters",{platform,event: _event,version:_event==="visit"?gameVersion:undefined,elapsed:_elapsed===undefined?undefined:Math.round(_elapsed/1000)*1000});
+  const version = ["visit","client_error","coach_error"].includes(_event) ? gameVersion : undefined;
+  send("/api/counters",{platform,event: _event,version,elapsed:_elapsed===undefined?undefined:Math.round(_elapsed/1000)*1000});
 }
 
 export function campaignMove(){

@@ -2,7 +2,7 @@ import { render } from "solid-js/web";
 import { Arcade } from "@/components/arcade";
 import { Platform } from "@/components/platform";
 import { createSignal, ErrorBoundary, onCleanup, Show, lazy, Suspense } from "solid-js";
-import { count } from "@/lib/analytics";
+import { reportFailure } from "./diagnostic";
 import "@fontsource/exo-2/500.css";
 import "@fontsource/press-start-2p/latin-400.css";
 import "@fontsource/press-start-2p/cyrillic-400.css";
@@ -71,23 +71,18 @@ window.addEventListener("vite:preloadError", () => {
 });
 
 function recover(_error: unknown) {
-  const { room, game } = useGame.getState();
-  console.error("Pixel Poker: screen error", JSON.stringify({
-    type: _error instanceof Error ? _error.constructor.name : typeof _error,
-    frames: _error instanceof Error ? _error.stack?.match(/[\w.-]+\.[jt]sx?(?:\?[^\s:)]*)?:\d+:\d+/g)
-      ?.slice(0, 6).map(frame => frame.replace(/\?[^:]+/, "")) : undefined,
-    waiting: room?.waitingForSeat,
-    joining: room?.joining,
-    seated: !!room?.mySeatId,
-    handOver: game?.handOver,
-    street: game?.street
-  }));
-  count("client_error");
+  const diagnostic = reportFailure("screen", _error);
   return <main class="lab"><section class="frame" role="alert">
     <h1>Не удалось открыть экран</h1>
     <p>Произошла ошибка в игре. Обновите экран или вернитесь в лобби.</p>
     <button class="key gold" onClick={() => location.reload()}>Обновить</button>
     <button class="key" onClick={() => location.assign("/")}>В лобби</button>
+    <details>
+      <summary>Детали ошибки</summary>
+      <code style={{ "overflow-wrap": "anywhere", "user-select": "text" }}>
+        {diagnostic}
+      </code>
+    </details>
   </section></main>;
 }
 

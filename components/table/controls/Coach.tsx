@@ -2,7 +2,7 @@ import { For, createSignal, createMemo, Show } from "solid-js";
 import { watch, reference } from "@/client/reactivity";
 import { useGame } from "@/store";
 import type { DecisionRecord } from "@/lib/training/archive";
-import { actionTitle } from "./ActionBar";
+import { actionTitle, Countdown } from "./ActionBar";
 import { Disclosure, Popup, Icon, useArcade } from "@/components/arcade";
 import { readProfile, trainingTip } from "@/lib/training";
 import { rivals } from "@/lib/game/crew";
@@ -94,9 +94,6 @@ export function Coach(_props: {
     get previous() {
       return previous();
     },
-    get equity() {
-      return equity();
-    },
     get folded() {
       return folded();
     },
@@ -121,16 +118,14 @@ export function Coach(_props: {
     seats = createMemo(() => useGame(state => state.seats));
   const arcadeState = useArcade();
   const speaking = () => arcadeState.options.sound && !!arcadeState.options.mix.speech && arcadeState.options.mix.mode !== "off";
-  const [detail, setDetail] = createSignal(false);
+  const [detail, setDetail] = createSignal<"manual" | "stopped">();
   const enabled = () => !_props.status && (model.room ? coachOn() : mode() === "coach");
-  watch(() => [model.game?.handNumber], () => { setDetail(false); });
   const mine = () => model.game && !model.game.handOver && model.game.players[model.game.toAct]?.id === heroId();
   const current = () => mine() && enabled() && model.advice?.step === model.game?.history.length ? model.advice : null;
   const best = () => model.current?.menu.find(option => option.id === model.current?.decision.choice);
   const text = () => model.best ? textState.en ? model.best.label : actionTitle(model.best.label) : "";
   const threshold = () => model.current?.facts.potOdds;
   const previous = () => enabled() && model.game?.handOver ? decisions().at(-1) : undefined;
-  const equity = () => model.current?.equity;
   const folded = () => model.game?.players.find(player => player.id === heroId())?.folded;
   const context = () => {
     const game = model.game;
@@ -189,6 +184,7 @@ export function Coach(_props: {
   const basic = () => model.current && model.best ? topicFor(arcadeState.options.mix.mode, model.best.id, model.current.equity, model.threshold ?? null, model.current.facts.street, model.best.cost >= model.current.facts.stack || model.current.facts.toCall >= model.current.facts.stack, model.best.action.type === "bet") : null;
   const topic = () => basic() && model.current?.strategy && model.best?.id === "fold" && !model.current.strategy.raises ? model.current.strategy.cls.endsWith("s") ? "suitedPass" : "fold" : basic() && model.current?.strategy && !model.current.strategy.raises && model.best?.id.startsWith("raise") ? "opening" : basic() && model.current?.draw && model.best?.id === "check" ? "drawCheck" : basic();
   const step = () => model.current?.step;
+  watch(() => [model.game?.handNumber, step()], () => setDetail(undefined));
   watch(() => [model.topic, step(), speaking(), textState.en], () => {
     const voiceTopic = model.topic;
     if (!speaking() || !voiceTopic) return;
@@ -206,13 +202,24 @@ export function Coach(_props: {
     <button class="radio-prompt" disabled={!model.current && !lesson()} title={model.current ? textState.t("Подробные расчёты") : undefined} onClick={() => {
       if (lesson()) return finishIntro(true);
       track("coach_detail");
-      setDetail(true);
+      setDetail(_props.auto ? "stopped" : "manual");
+      if (_props.auto) _props.setAuto(false);
     }}>
       <span class="coach-copy" aria-live="polite" aria-atomic="true">
         <strong>{model.tip ? "Разбор" : textState.t(title())}{intro() && (model.current || lesson()) && <span class="intro-tip"> · {model.current ? textState.en ? "Why?" : "Почему?" : textState.en ? "Skip tips" : "Пропустить урок"} ›</span>}</strong>
         {_props.status ? <span>{_props.status}</span> : enabled() ? <Show keyed when={String(comment())}>{_key => <CoachLine text={comment()} animate={arcadeState.options.motion && !!(model.current || model.previous || model.tip)} />}</Show> : <span>{textState.en ? "Tips off" : "Подсказки выключены"}</span>}
-        {model.tip ? <small>Возможных ошибок: {model.tip.missed} из {model.tip.total}</small> : model.current && model.equity != null && <small><span>{textState.t("Эквити")} <b>≈{percent(model.equity)}</b></span>
-          <span class="coach-context">{textState.en ? <> · {model.current.facts.position} · {model.current.facts.playersInHand - 1} {model.current.facts.playersInHand === 2 ? "rival" : "rivals"}</> : model.threshold != null && model.threshold > 0 ? <> · Колл от <b>{percent(model.threshold)}</b></> : model.current.draw ? <> · Ауты: <b>{model.current.draw.outs}</b></> : <> · {model.current.facts.playersInHand - 1} соп.</>}</span> ›</small>}
+        <Show keyed when={model.tip} fallback={
+          <Show keyed when={model.current}>{advice => (
+            <small>
+              <span>{textState.t("Эквити")} <b>≈{percent(advice.equity)}</b></span>
+              <span class="coach-context">{textState.en
+                ? <> · {advice.facts.position} · {advice.facts.playersInHand - 1} {advice.facts.playersInHand === 2 ? "rival" : "rivals"}</>
+                : advice.facts.potOdds != null && advice.facts.potOdds > 0
+                  ? <> · Колл от <b>{percent(advice.facts.potOdds)}</b></>
+                  : advice.draw ? <> · Ауты: <b>{advice.draw.outs}</b></> : <> · {advice.facts.playersInHand - 1} соп.</>}</span> ›
+            </small>
+          )}</Show>
+        }>{tip => <small>Возможных ошибок: {tip.missed} из {tip.total}</small>}</Show>
       </span>
     </button>
     <button class="coach-voice" aria-label={textState.t("Голос тренера")} aria-pressed={speaking()} title={textState.t(speaking() ? "Выключить голос" : "Включить голос")} onClick={() => {
@@ -230,25 +237,29 @@ export function Coach(_props: {
       }}><span class="lever" />{textState.t("Совет")}</button>
       <button class="switch" disabled={!enabled()} aria-label={textState.t("Автоход")} aria-pressed={_props.auto} onClick={() => _props.setAuto(!_props.auto)}><span class="lever" />{textState.t("Авто")}</button>
     </div>}
-    {detail() && model.current && <Popup menu title={model.text} close={() => setDetail(false)}>
+    <Show keyed when={detail() && model.current}>{current => <Popup menu title={model.text} close={() => setDetail(undefined)}>
       <div class="move-review">
+        <Show when={model.room?.turnDeadline || detail() === "stopped"}>
+          <strong role="status">
+            {detail() === "stopped" ? textState.en ? "Auto off. Your turn" : "Авто выключено. Ваш ход" : textState.t("Ваш ход")}
+            <Show keyed when={model.room?.turnDeadline}>{deadline => <Countdown deadline={deadline}/>}</Show>
+          </strong>
+        </Show>
         <p>{comment()}</p>
         <div class="rank-strip">
-          <div>{textState.t("Эквити")}<strong>≈{percent(model.current.equity)}</strong></div>
-          <div>{textState.t(model.threshold ? "Для колла" : "Чек")}<b>{model.threshold ? percent(model.threshold) : textState.t("Бесплатно")}</b></div>
+          <div>{textState.t("Эквити")}<strong>≈{percent(current.equity)}</strong></div>
+          <div>{textState.t(current.facts.potOdds ? "Для колла" : "Чек")}<b>{current.facts.potOdds ? percent(current.facts.potOdds) : textState.t("Бесплатно")}</b></div>
         </div>
-        {!!model.threshold && <p class="note">{textState.en ? <>Call {model.current.facts.toCall}. The threshold excludes future bets. Position and potential raises matter too.</> : <>Колл {model.current.facts.toCall}. Порог без будущих ставок. Позиция и возможные рейзы тоже влияют на решение.</>}</p>}
-        {model.current.strategy && <p class="note">{textState.en ? model.current.facts.position : positions[model.current.facts.position]} · {model.current.strategy.depth} {textState.t("ББ")} · {textState.en ? "Raises" : "Рейзов"}: {model.current.strategy.raises}</p>}
-        {model.current.draw && <p>{textState.t(model.current.draw.label)} · {textState.t("Ауты:")} {model.current.draw.outs} · {textState.en ? "By the river" : "К риверу"} ≈{model.current.draw.percent}%</p>}
+        {!!current.facts.potOdds && <p class="note">{textState.en ? <>Call {current.facts.toCall}. The threshold excludes future bets. Position and potential raises matter too.</> : <>Колл {current.facts.toCall}. Порог без будущих ставок. Позиция и возможные рейзы тоже влияют на решение.</>}</p>}
+        {current.strategy && <p class="note">{textState.en ? current.facts.position : positions[current.facts.position]} · {current.strategy.depth} {textState.t("ББ")} · {textState.en ? "Raises" : "Рейзов"}: {current.strategy.raises}</p>}
+        {current.draw && <p>{textState.t(current.draw.label)} · {textState.t("Ауты:")} {current.draw.outs} · {textState.en ? "By the river" : "К риверу"} ≈{current.draw.percent}%</p>}
         <Disclosure label={textState.t("Варианты")} icon="chart">
-          <p>{textState.en ? model.current.strategy ? "Based on position, stacks and bets." : "Chip estimates exclude future bets." : model.current.strategy ? "С учётом позиции, стека и ставок." : "Оценка в фишках без будущих ставок."}</p>
-          <dl class="tiers">{<For each={model.current.evs}>{entry => {
+          <p>{textState.en ? current.strategy ? "Based on position, stacks and bets." : "Chip estimates exclude future bets." : current.strategy ? "С учётом позиции, стека и ставок." : "Оценка в фишках без будущих ставок."}</p>
+          <dl class="tiers">{<For each={current.evs}>{entry => {
                 const {
                   id,
                   ev
                 } = entry;
-                const current = model.current;
-                if (!current) return null;
                 return <div class={id === current.decision.choice ? "selected-move" : ""}>
             <dt>{textState.en ? current.menu.find(option => option.id === id)?.label ?? id : actionTitle(current.menu.find(option => option.id === id)?.label ?? id)}</dt>
             <dd>{current.strategy ? id === current.decision.choice ? textState.en ? "Best" : "Совет" : textState.t((current.decision.probabilities[id] ?? 0) >= current.decision.confidence * .4 ? "Допустимо" : "Не советую") : ev.toLocaleString(textState.en ? "en-US" : "ru-RU", {
@@ -261,10 +272,10 @@ export function Coach(_props: {
         </Disclosure>
         <Disclosure label={textState.t("Как считаем")} icon="info">
           <p>{textState.en ? "Equity is your average share of the pot at showdown. Opponents’ cards are unknown." : "Эквити показывает, какая доля банка в среднем достанется вам при вскрытии. Карты соперников неизвестны."}</p>
-          {model.threshold != null && <p>{textState.t("Банк")} {model.current.facts.pot} · {textState.en ? "Break-even equity before future bets" : "Порог колла без дальнейших ставок"} {percent(model.threshold)}</p>}
+          {current.facts.potOdds != null && <p>{textState.t("Банк")} {current.facts.pot} · {textState.en ? "Break-even equity before future bets" : "Порог колла без дальнейших ставок"} {percent(current.facts.potOdds)}</p>}
           <small>{textState.t("Локальная модель")}</small>
         </Disclosure>
       </div>
-    </Popup>}
+    </Popup>}</Show>
   </div>;
 }

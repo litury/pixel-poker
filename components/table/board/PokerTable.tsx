@@ -187,6 +187,7 @@ export function PokerTable(_props: {
   const outcome = () => model.hero?.folded && !split() && model.mainWinner ? textState.playerName(model.mainWinner, model.room) : textState.t(model.hero?.folded ? split() ? "Делёж" : "Пас" : model.shared ? "Делёж" : model.victory ? "Победа" : model.net < 0 ? "Поражение" : "Без потерь");
   const action = () => model.event?.type;
   const added = () => model.event?.added ?? 0;
+  const bank = () => model.game ? pot(model.game) : 0;
   const myTurn = () => !!model.game && !model.over && model.game.players[model.game.toAct]?.id === heroId();
   const boardSize = () => model.game?.board.length ?? 0;
   const tension = () => !!model.game && !model.over && model.game.players.some(player => player.allIn && !player.folded);
@@ -304,8 +305,8 @@ export function PokerTable(_props: {
           {!model.hero?.folded && model.net !== 0 && <><b aria-hidden style={{
                 "min-width": String(Math.abs(model.net)).length + 1 + "ch"
               }}>{model.net > 0 ? "+" : "−"}<Show keyed when={String(String(animate()))}>{_key => <Counter amount={Math.abs(model.net)} paid={animate() && model.net > 0 ? model.net : 0} delay={220} />}</Show></b><span class="chip" /></>}
-        </div>}</Show> : <div class="bank"><ChipStack amount={pot(model.game!)} />{textState.t("Банк")} <b><Show keyed when={String(model.hand + ":" + pot(model.game!) + ":" + animate())}>{_key => <Counter amount={pot(model.game!)} paid={animate() ? added() : 0} delay={0} />}</Show></b>
-          {!model.over && <span class="in-pot"><span>{textState.en ? "In" : "В игре"}</span> {model.game.players.filter(player => !player.folded && !player.sittingOut).length}</span>}
+        </div>}</Show> : <div class="bank"><ChipStack amount={bank()} />{textState.t("Банк")} <b><Show keyed when={String(model.hand + ":" + bank() + ":" + animate())}>{_key => <Counter amount={bank()} paid={animate() ? added() : 0} delay={0} />}</Show></b>
+          {!model.over && <span class="in-pot"><span>{textState.en ? "In" : "В игре"}</span> {model.game?.players.filter(player => !player.folded && !player.sittingOut).length}</span>}
         </div>}
         <div class="board">{Array.from({
             length: 5

@@ -1,4 +1,5 @@
-import { createSignal, createMemo, lazy, Show, type JSX } from "solid-js";
+import { createSignal, createMemo, ErrorBoundary, lazy, Show, type JSX } from "solid-js";
+import { reportFailure } from "@/client/diagnostic";
 import { watch } from "@/client/reactivity";
 import { useRouter } from "@/client/navigation";
 import { useGame } from "@/store";
@@ -224,7 +225,17 @@ export function TableScreen(_props: {
             {entry=><span>№{entry().hand} · {textState.en ? "Coach: "+entry().move.coachLabel : "Совет: "+actionTitle(entry().move.coachLabel)}</span>}
           </Show>
           <small>{textState.en?"Best":"Рекорд"} {practice().best} · {textState.en?"Review":"Разбор"} ›</small>
-        </button> : !autoPlayState.enabled && kind() === "solo" && model.game?.handOver && model.reward ? <a class="series-end" href="/profile">★ {model.reward} ›</a> : (quick() || controls() && model.hero) && <Coach status={waiting() ? waitingText() : undefined} auto={autoPlayState.enabled} setAuto={autoPlayState.setAuto} />}
+        </button> : !autoPlayState.enabled && kind() === "solo" && model.game?.handOver && model.reward ? <a class="series-end" href="/profile">★ {model.reward} ›</a> : (quick() || controls() && model.hero) && <ErrorBoundary fallback={(_error, _reset) => {
+          autoPlayState.stop();
+          reportFailure("coach", _error);
+          return <div class="coach" role="status">
+            <button class="radio-prompt" onClick={_reset}>
+              {textState.en ? "Manual play. Retry coach" : "Играйте вручную. Вернуть тренера"}
+            </button>
+          </div>;
+        }}>
+          <Coach status={waiting() ? waitingText() : undefined} auto={autoPlayState.enabled} setAuto={autoPlayState.setAuto} />
+        </ErrorBoundary>}
       {_props.moving ? <div class="actions" role="status">{textState.en ? "Settling hand…" : "Ждём итог раздачи…"}</div> :
       model.room?.quick && model.room.tableKey && model.hero?.folded && !model.game?.handOver && !autoPlayState.enabled && !pendingExit() && !model.seat?.leaving && !waiting() && _props.connected && _props.changeTable ?
         <div class="actions"><button class="key next-hand" onClick={() => {

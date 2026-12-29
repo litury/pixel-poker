@@ -3,6 +3,7 @@ import {apiUrl, gamePlatform} from "@/lib/platform";
 import {gameVersion, newerVersion, protocolVersion} from "@/lib/version";
 import {copyLinkAsync} from "../sharing/share";
 import notes from "@/lib/release-notes.json";
+import {lastDiagnostic} from "@/client/diagnostic";
 
 const platform = gamePlatform();
 const mobile = platform === "android" || platform === "ios";
@@ -46,7 +47,7 @@ export function VersionDetails(_props: {en: boolean}) {
   async function copyAsync() {
     const commit = document.querySelector<HTMLMetaElement>('meta[name="commit"]')?.content;
     const details = [`Pixel Poker ${gameVersion}`, platform, build() && "Build " + build(),
-      commit && "Client " + commit.slice(0,7), "Protocol " + protocolVersion].filter(Boolean).join(" · ");
+      commit && "Client " + commit.slice(0,7), "Protocol " + protocolVersion, lastDiagnostic].filter(Boolean).join(" · ");
     try {
       await copyLinkAsync(details);
       setResult(_props.en ? "Copied" : "Скопировано");

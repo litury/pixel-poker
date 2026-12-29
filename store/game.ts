@@ -333,16 +333,15 @@ export const useGame = createSnapshot<Store>((set, get) => {
       const heroId = _view.mySeatId ?? "__spectator__";
       const mySeat = _view.seats.find((s) => s?.seatId === _view.mySeatId);
       const coachOn = !!mySeat?.coached;
-      if (!coachOn) {
-        coachRequests.cancel();
-        set({advice:null});
-      }
+      const g = _view.game;
+      const newHand = !prev || prev.handNumber !== g?.handNumber || heroId !== get().heroId;
+      const heroTurn = g && !g.handOver && g.players[g.toAct]?.id === heroId;
+      const keepAdvice = coachOn && heroTurn && !newHand && prev.history.length === g.history.length;
+      if (!keepAdvice) coachRequests.cancel();
       const seats: Seat[] = _view.seats
         .filter((s): s is NonNullable<typeof s> => !!s)
         .map((s) => ({ id: s.seatId, name: s.name, isHuman: !s.isBot, personality: s.personality }));
-      set({ room: _view, heroId, coachOn, seats, clockSkew: _view.serverNow - Date.now() });
-
-      const g = _view.game;
+      let decisions = newHand ? [] : get().decisions;
       if(pending){
         const {hand,step,hero,action,record,automatic}=pending;
         if(!g || g.handNumber!==hand || heroId!==hero) pending=undefined;
@@ -355,7 +354,7 @@ export const useGame = createSnapshot<Store>((set, get) => {
               count(automatic ? "auto_action" : "manual_action");
               if (move.type === "fold") count("table_fold");
             }
-            if(record) set({decisions:[...get().decisions,record]});
+            if(record) decisions = [...decisions, record];
             if(!automatic){
               campaignMove();
               firstAction();
@@ -363,17 +362,17 @@ export const useGame = createSnapshot<Store>((set, get) => {
           }
         }
       }
-      if (!g) {
-        return set({ game: null });
-      }
-      if (!prev || prev.handNumber !== g.handNumber) {
+      if (g && newHand) {
         // New hand: reset per-hand coaching state
         const hero = g.players.find((p) => p.id === heroId);
         if(hero?.hole.length===2 && !g.handOver) observeHand(g.handNumber);
         heroStackAtStart = hero ? hero.stack + hero.totalCommitted - (g.results??[]).reduce((sum,result)=>sum+payout(result,hero.id),0) : 0;
-        set({ game: g, decisions: [], advice: null });
-      } else set({ game: g });
-
+      }
+      set({
+        room: _view, heroId, coachOn, seats, clockSkew: _view.serverNow - Date.now(),
+        game: g ?? null, decisions, advice: keepAdvice ? get().advice : null
+      });
+      if (!g) return;
 
       if (g.handOver) {
         if (finishedHand !== g.handNumber) {
@@ -383,9 +382,7 @@ export const useGame = createSnapshot<Store>((set, get) => {
         }
         return;
       }
-      const heroTurn = g.players[g.toAct]?.id === heroId;
       if (!pending && coachOn && heroTurn && coachRequests.key !== `${g.handNumber}:${g.history.length}`) void coachRequests.requestAdviceAsync();
-      if (!heroTurn && get().advice) set({ advice: null });
     },
 
     setAutoPlay(_on){sendToRoom?.({type:"auto",on: _on});},

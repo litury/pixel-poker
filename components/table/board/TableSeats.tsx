@@ -189,7 +189,7 @@ export function TableSeats(_props: SeatProps) {
     const last = () => position.player && model.game?.history.filter(event => event.playerId === position.player!.id && event.street === model.stage).at(-1);
     const label = () => position.player?.folded ? "Сброс" : position.player?.allIn ? "Олл-ин" : position.last ? verbs[position.last.type] : "";
     return <div class={["seat", "seat" + place, position.active ? "turn" : "", position.mine ? "mine" : "", position.winner ? "winner" : "", position.player?.folded ? "folded" : "", position.player?.allIn && !model.over ? "committed-all" : ""].join(" ")}>
-      {vacancy() === position.slot && <Invite seat code={model.room!.code}/>}
+      <Show keyed when={vacancy() === position.slot && model.room?.code}>{code => <Invite seat code={code}/>}</Show>
       {position.player && model.game ? <Show keyed when={position.player?.id}>{_id => {
         const initial = position.player!;
         const blinds = model.game!.bb;

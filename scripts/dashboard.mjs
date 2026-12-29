@@ -48,7 +48,8 @@ const platforms=["web","telegram","vk","android","ios"];
 const count=(row,event,hosts=platforms)=>hosts.reduce((total,host)=>total+(row.counters[host+":"+event]??0),0);
 const total=(event,hosts)=>days.reduce((value,row)=>value+count(row,event,hosts),0);
 const versions=[...new Set(days.flatMap(row=>Object.keys(row.counters).map(key=>key.split(":")[1])
-  .filter(event=>/^version_(?:legacy|other|\d+\.\d+\.\d+)$/.test(event))))].sort();
+  .filter(event=>/^(?:version|client_error|coach_error)_(?:legacy|other|\d+\.\d+\.\d+)$/.test(event))
+  .map(event=>event.replace(/^(client|coach)_error_/,"version_"))))].sort();
 const ratio=(part,base)=>base?Math.round(part*100/base)+"%":"Нет данных";
 const sources={bot:"Бот",channel:"Канал",stickers:"Пост со стикерами",share:"Пересылки",ad_01:"Реклама 01",ad_02:"Реклама 02",ad_03:"Реклама 03",ad_04:"Реклама 04",ad_05:"Реклама 05"};
 const general=[
@@ -69,7 +70,7 @@ const events={visit:"Запуски",solo_start:"Тренировки",quick_cli
   tutorial_skip:"Пропустили урок",tutorial_complete:"Завершили урок",hand_end:"Раздачи с ботами",solo_win:"В плюсе",
   skip:"Пропуски",coach_detail:"Разборы",voice_on:"Включения голоса",queue:"Поиски",invite_start:"Нажатия «Пригласить»",
   invite_copy:"Копии ссылок",private_open:"Открытия частных столов",private_join:"Заняли место за частным столом",
-  share_start:"Нажатия «Поделиться»",client_error:"Сбои интерфейса"};
+  share_start:"Нажатия «Поделиться»",client_error:"Сбои интерфейса",coach_error:"Сбои тренера"};
 const html=`<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pixel Poker · Аналитика</title>
@@ -101,6 +102,10 @@ tr:hover{background:#ffffff08}td:nth-child(2){background:linear-gradient(to righ
 <h2>Запуски по версиям</h2>
 <main><table><thead><tr><th>Версия</th><th>Web</th><th>Telegram</th><th>VK</th><th>Android</th><th>iOS</th></tr></thead>
 <tbody>${versions.map(event=>`<tr><td>${event==="version_legacy"?"Без версии":event==="version_other"?"Другие":event.slice(8)}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>
+<h2>Сбои по версиям</h2>
+<main><table><thead><tr><th>Версия</th><th>Web</th><th>Telegram</th><th>VK</th><th>Android</th><th>iOS</th></tr></thead>
+<tbody>${versions.map(event=>`<tr><td>${event.slice(8)}</td>${platforms.map(host=>`<td>${total("client_error_"+event.slice(8),[host])} / ${total("coach_error_"+event.slice(8),[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>
+<p>В каждой ячейке: экран / тренер. Это число событий, а не игроков.</p>
 <h2>События клиентов</h2>
 <main><table><thead><tr><th>Событие</th><th>Web</th><th>Telegram</th><th>VK</th><th>Android</th><th>iOS</th></tr></thead>
 <tbody>${Object.entries(events).map(([event,label])=>`<tr><td>${label}</td>${platforms.map(host=>`<td>${total(event,[host])}</td>`).join("")}</tr>`).join("")}</tbody></table></main>

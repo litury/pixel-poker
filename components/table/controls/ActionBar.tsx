@@ -16,6 +16,7 @@ export function actionTitle(_label: string) {
 export function Countdown(_props: {
   deadline: number;
 }) {
+  const text = useText();
   const skew = createMemo(() => useGame(state => state.clockSkew));
   const [seconds, setSeconds] = createSignal<number>();
   watch(() => [_props.deadline, skew()], () => {
@@ -24,7 +25,7 @@ export function Countdown(_props: {
     const timer = setInterval(update, 250);
     return () => clearInterval(timer);
   });
-  return <b role="timer" class={seconds() != null && (seconds() ?? Infinity) <= 8 ? "urgent" : "text-brass"}> {seconds() ?? "…"} с</b>;
+  return <b role="timer" class={seconds() != null && (seconds() ?? Infinity) <= 8 ? "urgent" : "text-brass"}> {seconds() ?? "…"} {text.en ? "s" : "с"}</b>;
 }
 function TakeOver(_props: {
   action: string;

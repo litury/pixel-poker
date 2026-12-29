@@ -40,6 +40,10 @@ export function LinkDevice() {
   const [confirming,confirmAction]=createSignal<"publish"|"erase"|"reroll">();
   const current=()=>account()?.logins.find(device=>device.current);
   const pending=()=>account()?.pending;
+  const approval=()=>{
+    const request=pending();
+    return request?.id ? {id:request.id,provider:request.provider} : undefined;
+  };
   const short=(_id:string)=>_id.slice(0,8).toUpperCase();
   const platform=(_name:string)=>_name==="telegram"?"Telegram":_name==="vk"?"VK":label("Устройство","Device");
   let version=0;
@@ -188,12 +192,12 @@ export function LinkDevice() {
             <button class="key account-id" onClick={()=>copyAsync(code())}>{code()}</button>
           </Show>
         </Show>
-        <Show when={pending()?.id}>{id=><>
+        <Show keyed when={approval()}>{request=><>
           <p>{label("Сверьте номер на втором устройстве. Подтверждайте только свой вход.","Match this number on your other device. Only confirm your own login.")}</p>
-          <strong>{platform(pending()!.provider)} · {short(id())}</strong>
-          <button class="key mint" disabled={busy()} onClick={()=>actAsync("approve",id())}>{label("Подтвердить","Approve")}</button>
+          <strong>{platform(request.provider)} · {short(request.id)}</strong>
+          <button class="key mint" disabled={busy()} onClick={()=>actAsync("approve",request.id)}>{label("Подтвердить","Approve")}</button>
         </>}</Show>
-        <Show when={info().waiting}><strong>{label("Подтвердите на первом устройстве","Approve on the first device")} · {short(current()!.id)}</strong></Show>
+        <Show keyed when={info().waiting && current()?.id}>{id => <strong>{label("Подтвердите на первом устройстве","Approve on the first device")} · {short(id)}</strong>}</Show>
         <Show when={pending() || info().waiting}><button class="key" disabled={busy()} onClick={()=>actAsync("cancel")}>{label("Отменить","Cancel")}</button></Show>
         <p>{label("Тренировки синхронизируются после серии. Повторы остаются здесь.","Training syncs after a series. Replays stay on this device.")}</p>
         <button class="key" disabled={busy() || info().waiting} onClick={()=>actAsync("sync")}>{label("Сверить тренировки","Sync training")}</button>

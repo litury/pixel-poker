@@ -61,7 +61,10 @@ export function openRoomSocket(_options: SocketOptions) {
    function resume() {
      clearTimeout(retry);
      window.removeEventListener("online", resume);
-     if (active && !socketRef && !controller && Date.now() >= blockedUntil) void connectAsync();
+     if (!active || socketRef || controller) return;
+     const remaining = blockedUntil - Date.now();
+     if (remaining > 0) retry = setTimeout(resume, remaining);
+     else void connectAsync();
    }
    function reconnect(_minimum = 0) {
      if (!active) return;

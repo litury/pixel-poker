@@ -106,9 +106,13 @@ export function impact(_strong: boolean) {
       Haptics.impact({style:_strong?ImpactStyle.Medium:ImpactStyle.Light})).catch(()=>{});
     return;
   }
-  const feedback = (window as HostWindow).Telegram?.WebApp.HapticFeedback;
-  if (PLATFORM === "telegram" && feedback) feedback.impactOccurred(_strong ? "medium" : "light");
-  else navigator.vibrate?.(_strong ? 16 : 7);
+  try {
+    const feedback = (window as HostWindow).Telegram?.WebApp?.HapticFeedback;
+    if (PLATFORM === "telegram" && feedback) feedback.impactOccurred(_strong ? "medium" : "light");
+    else if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(_strong ? 16 : 7);
+  } catch {
+    return;
+  }
 }
 
 export async function initializeHostAsync(_host: HostWindow): Promise<string | undefined> {
