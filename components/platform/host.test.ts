@@ -34,6 +34,15 @@ it.each(["telegram","vk","yandex"])("uses %s language before the browser prefere
   expect(currentLanguage()).toBe("ru");
 });
 
+it("продолжает игру при ошибке вибрации Telegram", async () => {
+  vi.stubEnv("VITE_GAME_PLATFORM", "telegram");
+  const impactOccurred = vi.fn(() => { throw new Error("Haptics unavailable"); });
+  vi.stubGlobal("window", { Telegram: { WebApp: { HapticFeedback: { impactOccurred } } } });
+  const { impact } = await import("./host");
+  expect(() => impact(false)).not.toThrow();
+  expect(impactOccurred).toHaveBeenCalledWith("light");
+});
+
 it("подключает и снимает обработчик Telegram BackButton",async()=>{
   vi.stubEnv("VITE_GAME_PLATFORM","telegram");
   const button={onClick:vi.fn(),offClick:vi.fn(),show:vi.fn(),hide:vi.fn()};

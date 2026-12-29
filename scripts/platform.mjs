@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { build, preview } from "vite";
 import {readFileSync} from "node:fs";
+import {firstTurn} from "./firstTurn.mjs";
 
 const version = JSON.parse(readFileSync("package.json","utf8")).version;
 
@@ -94,7 +95,79 @@ try {
   await lobby.getByText(/compatible version|совместимая версия/).waitFor();
   await lobby.waitForTimeout(900);
   assert.equal(denied,1);
+  await firstTurn(lobby);
+  await lobby.locator(".radio-prompt .coach-context").filter({hasText:/rival/}).waitFor();
+  await lobby.locator(".actions.choosing .key.mint").click();
+  await lobby.locator(".radio-prompt .coach-context").waitFor({state:"detached"});
+  await lobby.locator(".seat.mine").waitFor();
   await lobby.close();
+  const retry = await browser.newPage();
+  await retry.route("https://telegram.org/**", route => route.fulfill({
+    contentType:"application/javascript",body:'window.Telegram={WebApp:{ready(){},expand(){},initData:"test-proof"}}'
+  }));
+  const attempts = [];
+  await retry.route("**/api/**",async route=>{
+    if(!route.request().url().endsWith("/api/ticket")) return route.fulfill({status:204});
+    attempts.push(Date.now());
+    if(attempts.length>1) return route.fulfill({status:409,json:{error:"incompatible_client"}});
+    await retry.evaluate(()=>Object.defineProperty(navigator,"onLine",{configurable:true,value:false}));
+    return route.fulfill({status:429,headers:{"retry-after":"2"},json:{}});
+  });
+  const limited = retry.waitForResponse(response=>response.status()===429);
+  await retry.goto(server.resolvedUrls.local[0]+"room/QUICK-PLAY");
+  await limited;
+  await retry.waitForTimeout(200);
+  await retry.evaluate(()=>{
+    delete navigator.onLine;
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await retry.getByText(/compatible version|совместимая версия/).waitFor({timeout:5000});
+  assert.equal(attempts.length,2);
+  assert.ok(attempts[1]-attempts[0]>=1950);
+  await retry.close();
+  for (const locale of ["en-US","ru-RU"]) {
+    const practice = await browser.newPage({locale,viewport:{width:360,height:740}});
+    practice.setDefaultTimeout(12000);
+    await practice.route("https://telegram.org/**",route=>route.fulfill({
+      contentType:"application/javascript",body:'window.Telegram={WebApp:{ready(){},expand(){},initData:"test-proof"}}'
+    }));
+    await practice.route("**/api/**",route=>route.fulfill({status:204}));
+    const errors=[];
+    practice.on("console",message=>{
+      if(/^Pixel Poker: (screen|coach) error/.test(message.text())) errors.push(message.text());
+    });
+    practice.on("pageerror",error=>errors.push(error.message));
+    await practice.goto(server.resolvedUrls.local[0]);
+    await firstTurn(practice);
+    await practice.locator(".radio-prompt .coach-context").waitFor();
+    const auto=practice.locator(".coach-switches button").last();
+    await auto.click();
+    await practice.locator(".radio-prompt").click();
+    await practice.getByText(/Auto off|Авто выключено/).waitFor();
+    assert.equal(await auto.getAttribute("aria-pressed"),"false");
+    await practice.keyboard.press("Escape");
+    await auto.evaluate(button=>{
+      const original=button.setAttribute;
+      button.setAttribute=function(name,value){
+        if(name==="aria-pressed" && String(value)==="true"){
+          delete button.setAttribute;
+          throw new Error("test coach");
+        }
+        return original.call(this,name,value);
+      };
+    });
+    await auto.click();
+    await practice.getByText(/Retry coach|Вернуть тренера/).waitFor();
+    const move=practice.locator(".actions.choosing .key.mint");
+    const before=await move.elementHandle();
+    await move.click();
+    await practice.waitForFunction(button=>!button.isConnected,before);
+    await practice.locator(".seat.mine").waitFor();
+    assert.equal(errors.length,1,errors.join("\n"));
+    assert.match(errors[0],/^Pixel Poker: coach error/);
+    await practice.close();
+  }
   const broken = await browser.newPage();
   await broken.route("**/api/counters", _route => _route.fulfill({ status: 204 }));
   let failures = 0;

@@ -14,6 +14,7 @@ it("compares numeric versions without treating a rollback as an update",()=>{
 
 it("allows legacy installs, but not unsupported wire formats",()=>{
   expect(compatible(undefined,undefined)).toBe(true);
+  expect(compatible(1,"1.0.0")).toBe(true);
   expect(compatible(protocolVersion,gameVersion)).toBe(true);
   expect(compatible(protocolVersion+1,gameVersion)).toBe(false);
   expect(compatible(null,gameVersion)).toBe(false);
@@ -33,4 +34,9 @@ it("bounds version buckets and rejects identifiers",async()=>{
   await post(gameVersion);
   await post("999.999.999");
   expect(events).toEqual(["visit","version_legacy","visit","version_"+gameVersion,"visit","version_other"]);
+  events.length=0;
+  await post(gameVersion,"coach_error");
+  await post("999.999.999","client_error");
+  expect((await post("player@example.org","client_error")).status).toBe(400);
+  expect(events).toEqual(["coach_error","coach_error_"+gameVersion,"client_error","client_error_other"]);
 });

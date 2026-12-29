@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { glob, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { chromium } from "playwright-core";
+import {firstTurn} from "./firstTurn.mjs";
 
 const origin = "http://127.0.0.1:" + (process.argv[2] ?? "5191");
 for (const [source, target, status] of [["/solo/", "/solo", 308], ["/room/ABCDE/", "/room/ABCDE", 308], ["/duel", "/league", 307]]) {
@@ -61,13 +62,7 @@ try {
   await page.locator(".daily-actions .mint").click();
   await page.locator(".daily [role=status]").waitFor();
   await page.locator(".menu-dock a").click();
-  await page.evaluate(() => {
-    window.originalRandom = Math.random;
-    Math.random = () => 0.51;
-  });
-  await page.locator("a[href='/solo']").click();
-  await page.locator(".actions.choosing .red:enabled").waitFor();
-  await page.evaluate(() => { Math.random = window.originalRandom; });
+  await firstTurn(page,()=>page.locator("a[href='/solo']").click());
   await page.locator(".coach .radio-prompt:enabled").waitFor();
   await page.locator(".table-title").click();
   await page.waitForFunction(() => window.effects.audio.some(_duration => _duration > 0.6));

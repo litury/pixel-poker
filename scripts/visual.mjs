@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright-core";
+import {firstTurn} from "./firstTurn.mjs";
 
 const port=Number(process.argv[2]);
 assert.ok(Number.isInteger(port) && port>0 && port<=65535,"Use npm run test:visual");
@@ -23,6 +24,9 @@ async function openPage(viewport,locale="ru-RU"){
   const page=await browser.newPage({viewport,reducedMotion:"reduce",locale});
   page.setDefaultTimeout(12000);
   page.on("pageerror",error=>errors.push(error.message));
+  page.on("console",message=>{
+    if (/^Pixel Poker: (screen|coach) error/.test(message.text())) errors.push(message.text());
+  });
   return page;
 }
 
@@ -71,7 +75,7 @@ async function languageCheck(){
     const path=new URL(request.url()).pathname;
     if(path.startsWith("/voice/")) clips.push(path);
   });
-  await page.goto(base+"/solo");
+  await firstTurn(page);
   await page.locator(".coach-voice:enabled").waitFor();
   await page.locator(".coach .radio-prompt:enabled").waitFor();
   await page.locator(".table-title").click();
@@ -326,7 +330,7 @@ try{
       await page.locator(".exit-sheet .key.red").click();
       await page.locator(".lobby").waitFor();
     }
-    await page.locator('.lobby-menu a[href="/solo"]').click();
+    await firstTurn(page,()=>page.locator('.lobby-menu a[href="/solo"]').click());
     await page.locator(".seat.mine .pocket").waitFor();
     const navigation=page.locator(".table-back:visible");
     assert.equal(await navigation.count(),1);
