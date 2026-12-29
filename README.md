@@ -1,53 +1,27 @@
 # Pixel Poker
 
-Texas Hold’em with practice chips, solo training, private tables and ranked heads-up matches.
-Based on [Jev Poker Tutor](https://github.com/Kundhan73/jev-poker-tutor) by Kundhan73.
-The local coach works without API keys.
-Ranked matches mark coaching and autoplay at the table.
+[Русский](README.ru.md) · [Web](https://pixelpoker.online) · [Telegram](https://t.me/PixelPokerGameBot?startapp) · [VK](https://vk.ru/games/app54982045)
+
+Play Texas Hold'em at the same table from a browser, Telegram or VK.
+
+[![Play Pixel Poker](docs/media/social.jpg)](https://pixelpoker.online)
+
+- **Quick table.** Join a game without an invite.
+- **Private table.** Share a table code with friends.
+- **Ranked duel.** Finish six hands with more chips than your opponent.
+- **Practice.** Play against bots and compare your decisions with the coach's advice.
+
+[Watch a hand · 10 seconds](docs/media/hand.webp)
 
 ## Run locally
 
-Install Node.js 22, Bun 1.4.3 and Docker. Run `npm ci` and `npm run dev`.
-Open http://127.0.0.1:5191. Vite serves the UI with HMR and proxies API and WebSocket requests to Bun on port 8790.
-Run `npm run check` for lint, types, unused code and unit tests. Development uses an isolated PostgreSQL 16 database
-that disappears when the process stops. For persistent data set `DATABASE_URL`
-in `.env.local` and run `npm run dev:local` instead.
-For Docker, voice credits and artwork see [LOCAL.md](LOCAL.md) and [ART.md](ART.md).
+Node.js 22 · Bun 1.4.3 · Docker
 
-## Delivery
+```sh
+npm ci
+npm run dev
+```
 
-GitHub Actions checks lint, types, unit tests, PostgreSQL integration tests,
-the SolidJS/Vite build and Compose. A successful main run requests a Dokploy
-deployment via the repository secret `DOKPLOY_WEBHOOK`. The job verifies
-the release fingerprint in both the live HTML and HTTPS `/health`.
-The production proxy image includes its nginx configuration. Telegram uses
-a separately pinned web image and does not follow main automatically.
+Open the [lobby](http://127.0.0.1:5191). The coach needs no API keys. The development database is discarded on shutdown.
 
-Use a Git source on main with `compose.production.yml`, a private random
-hex `POSTGRES_PASSWORD` and `POKER_HOST` (hostname only). Do not register a
-second push webhook. Keep the database volume and password across releases.
-The external Traefik network must be attachable; match the trusted proxy
-subnet in `deploy/traefik.conf` to that network before deploying.
-See [staging](deploy/STAGING.md) for private test environments.
-
-## Modules
-
-| Path | Purpose |
-| --- | --- |
-| `lib/poker/` | Cards, 7-card evaluator, ranges, Monte Carlo equity, bet-size menu, EV model |
-| `lib/game/index.ts` | Hold'em engine entry point shared by the client, trainer, league and room server |
-| `lib/game/contracts.ts` | State, actions and engine interface for replacing the rules implementation |
-| `lib/training/` | Solo progress, rewards and browser storage |
-| `lib/game/bots.ts` | Five bot personalities |
-| `lib/coach/analysis.ts` | Glues the math engine, opponent reads and grading together |
-| `server/src/api/` | HTTP endpoints for coaching, owner access and connection tickets |
-| `client/` | SolidJS browser entry, routes and client lifecycle |
-| `server/src/index.ts` | Bun and Elysia: static files, API and WebSocket connections |
-| `store/game.ts` | Solid signals: solo table, room updates and coaching loop |
-| `server/src/rooms/` | Game server: seating, dealing, card privacy, timers, recovery |
-| `server/src/database/`, `server/sql/` | PostgreSQL repository and migrations |
-| `lib/room/` | Shared room protocol, card redaction, and per-browser player identity |
-| `components/table/` | Table, action bar, coach panel and hand review |
-| `components/cards/`, `components/arcade/`, `components/platform/` | Card artwork, controls and host SDK integration |
-
-Use the coach for training in Pixel Poker. Respect the fair play rules of other platforms.
+[Setup (RU)](LOCAL.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Credits](CREDITS.md) · [Report a bug](https://github.com/litury/pixel-poker/issues/new/choose)
