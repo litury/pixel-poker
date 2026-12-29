@@ -1,4 +1,4 @@
-export interface Portrait {
+interface Portrait {
   account: string;
   label: string;
   photo?: string;

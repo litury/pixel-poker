@@ -1,8 +1,6 @@
 import { usePortrait } from "@/components/platform/portrait";
-import { gamePlatform } from "@/lib/platform";
 import { For } from "solid-js";
 import { createSignal, createMemo, Show } from "solid-js";
-import { savedName, saveName } from "@/lib/room/identity";
 import { type ClientMessage } from "@/lib/room/protocol";
 import { useGame } from "@/store";
 import { Invite } from "@/components/sharing/Invite";
@@ -15,16 +13,13 @@ export function RoomPanel(_props: {
 }) {
   const model = {
     get name() {
-      return hosted() ? portrait()?.name || fallback : name();
+      return portrait()?.name || "Player";
     }
   };
   const textState = useText();
   const [picked, pick] = createSignal("");
   const room = createMemo(() => useGame(state => state.room));
-  const hosted = () => ["vk","telegram"].includes(gamePlatform()) || !!portrait()?.name;
   const portrait = usePortrait();
-  const fallback = gamePlatform() === "vk" ? "VK" : gamePlatform() === "telegram" ? "Telegram" : "Player";
-  const [name, rename] = createSignal(savedName());
   return <Show when={room()}>{currentRoom => {
     const panelState = {
       get me() {
@@ -51,15 +46,14 @@ export function RoomPanel(_props: {
     {!currentRoom().quick && !panelState.me && players() < 6 && <form class="inline-form" onSubmit={event => {
         event.preventDefault();
         if (!model.name.trim()) return;
-        if (!hosted()) saveName(model.name.trim());
         const seatIndex = picked() !== "" && !currentRoom().seats[Number(picked())] ? Number(picked()) : undefined;
         _props.send({
           type: "sit",
-          name: hosted() ? fallback : model.name.trim(),
+          name: model.name,
           seatIndex
         });
       }}>
-      {hosted() ? <strong>{model.name}</strong> : <input id="name-input" placeholder="Имя" aria-label="Ваше имя" value={model.name} onInput={event => rename(event.target.value)} maxlength={16} />}
+      <strong>{model.name}</strong>
       <select aria-label="Место за столом" value={picked() && !currentRoom().seats[Number(picked())] ? picked() : ""} onInput={event => pick(event.target.value)}>
         <option value="">Любое</option>
         {<For each={currentRoom().seats}>{(seat, index) => !seat && <option value={index()}>№ {index() + 1}</option>}</For>}

@@ -1,6 +1,4 @@
 import {setHostLanguage} from "@/lib/language";
-import { publishPortrait } from "./sdkPortrait";
-import {vkName,vkPhoto} from "@/lib/room/vkPhoto";
 
 interface TelegramApp {
   BackButton?:{
@@ -113,26 +111,6 @@ export function impact(_strong: boolean) {
   else navigator.vibrate?.(_strong ? 16 : 7);
 }
 
-let yandexPlayer:YandexSdk|undefined;
-let requestVersion=0;
-export async function refreshHostPortraitAsync(_host:HostWindow){
-  if(PLATFORM!=="vk" && PLATFORM!=="yandex") return;
-  const version=++requestVersion;
-  if(PLATFORM==="vk"){
-    const id=new URLSearchParams(VK_PARAMS || _host.location?.search).get("vk_user_id");
-    if(!id || !/^\d+$/.test(id) || !_host.vkBridge) return;
-    const info=await _host.vkBridge.send("VKWebAppGetUserInfo") as {id:number;first_name?:string;last_name?:string;photo_200?:string;photo_100?:string};
-    if(version!==requestVersion) return;
-    if(String(info.id)!==id) return publishPortrait();
-    publishPortrait("vk:"+id,"VK",vkName(info,true),vkPhoto(info.photo_200)??vkPhoto(info.photo_100));
-  }else if(yandexPlayer?.getPlayer){
-    const player=await yandexPlayer.getPlayer({scopes:false});
-    if(version!==requestVersion) return;
-    if(!player.isAuthorized()) return publishPortrait();
-    publishPortrait("yandex:"+player.getUniqueID(),"Яндекс",player.getName(),player.getPhoto("medium"));
-  }
-}
-
 export async function initializeHostAsync(_host: HostWindow): Promise<string | undefined> {
   if (PLATFORM === "telegram" && _host.Telegram) {
     const app = _host.Telegram.WebApp;
@@ -144,7 +122,6 @@ export async function initializeHostAsync(_host: HostWindow): Promise<string | u
   if (PLATFORM === "vk") {
     setHostLanguage(new URLSearchParams(_host.location?.search || VK_PARAMS).get("vk_language")??undefined);
     await _host.vkBridge?.send("VKWebAppInit");
-    void refreshHostPortraitAsync(_host).catch(()=>{});
     return destination(_host.location?.hash.slice(1));
   } else if (PLATFORM === "yandex") {
     const sdk = await _host.YaGames?.init();
@@ -155,8 +132,6 @@ export async function initializeHostAsync(_host: HostWindow): Promise<string | u
     sdk?.on?.("game_api_pause", () => _host.dispatchEvent?.(new Event("pixel-pause")));
     sdk?.on?.("game_api_resume", () => _host.dispatchEvent?.(new Event("pixel-resume")));
     sdk?.features?.LoadingAPI?.ready();
-    yandexPlayer=sdk;
-    void refreshHostPortraitAsync(_host).catch(()=>{});
     return destination(sdk.environment?.payload);
   }
 }

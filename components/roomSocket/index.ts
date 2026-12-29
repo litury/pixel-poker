@@ -1,6 +1,7 @@
 import { onCleanup } from "solid-js";
 import { setConnectionError } from "./ConnectionIssue";
 import { count } from "@/lib/analytics";
+import { publishPortrait } from "../platform/sdkPortrait";
 import { loginProof } from "../platform/host";
 import {archivePlatform,apiUrl,publicOrigin} from "@/lib/platform";
 export {ConnectionIssue} from "./ConnectionIssue";
@@ -104,8 +105,9 @@ export function openRoomSocket(_options: SocketOptions) {
          }
          return reconnect();
        }
-       const {ticket,archiveOwner} = await response.json();
+       const {ticket,archiveOwner,alias} = await response.json();
        if (!active) return;
+       if(alias) publishPortrait(archiveOwner,"Pixel",alias);
        try{
          const storage=archivePlatform()==="web"?localStorage:sessionStorage;
          if(archiveOwner) storage.setItem("pixel-archive-owner",archiveOwner);

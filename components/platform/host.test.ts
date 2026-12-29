@@ -7,14 +7,14 @@ it("не показывает заглушки VK и посторонние URL 
   expect(vkPhoto("https://sun1-5.vkuserphoto.ru/a.jpg?size=100")).toBe("https://sun1-5.vkuserphoto.ru/a.jpg?size=100");
 });
 
-it("берёт актуальное имя Telegram независимо от старых настроек",async()=>{
+it("не показывает данные Telegram без разрешения",async()=>{
   vi.stubEnv("VITE_GAME_PLATFORM","telegram");
   const app={initData:""};
   vi.stubGlobal("window",Object.assign(new EventTarget(),{Telegram:{WebApp:app}}));
   vi.stubGlobal("localStorage",{getItem:()=> "manual"});
   const {currentPortrait}=await import("./portrait");
   app.initData=new URLSearchParams({user:JSON.stringify({id:42,first_name:"Ира",last_name:"Иванова"})}).toString();
-  expect(currentPortrait()).toMatchObject({account:"telegram:42",name:"Ира Иванова"});
+  expect(currentPortrait()).toBeUndefined();
   app.initData="";
   expect(currentPortrait()).toBeUndefined();
 });
@@ -48,7 +48,7 @@ it("подключает и снимает обработчик Telegram BackBut
   expect(button.hide).toHaveBeenCalledOnce();
 });
 
-it("получает имя и фото VK без настроек игрока",async()=>{
+it("не запрашивает имя и фото VK при инициализации",async()=>{
   vi.stubEnv("VITE_GAME_PLATFORM","vk");
   const proof="vk_user_id=42";
   const host=Object.assign(new EventTarget(),{location:{search:"?"+proof,hash:""},
@@ -56,10 +56,9 @@ it("получает имя и фото VK без настроек игрока"
   vi.stubGlobal("window",host);
   const settings=new Map([["pixel-table-identity:vk:42","photo"]]);
   vi.stubGlobal("localStorage",{getItem:(_key:string)=>settings.get(_key)??null});
-  const {refreshHostPortraitAsync}=await import("./host");
-  const {readSdkPortrait}=await import("./sdkPortrait");
-  await refreshHostPortraitAsync(host);
-  expect(readSdkPortrait()).toMatchObject({name:"Ира Иванова",photo:"https://sun.userapi.com/test.jpg"});
+  const {initializeHostAsync}=await import("./host");
+  await initializeHostAsync(host);
+  expect(host.vkBridge.send).not.toHaveBeenCalledWith("VKWebAppGetUserInfo");
 });
 
 it("открывает только корректное приглашение VK",async()=>{

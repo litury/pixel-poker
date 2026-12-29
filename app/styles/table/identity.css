@@ -14,23 +14,30 @@
 .host-mark.ios {background:#25253e}
 .avatar.seat-portrait {position:relative;container-type:inline-size}
 .avatar.own-avatar {background:#171934}
-.pixel-initial::before {content:attr(data-initial)}
-.avatar .pixel-initial {
-  position:absolute;inset:0;display:grid;place-items:center;border:2px solid #ffdf97;
-  border-radius:15%;font:400 49cqw/1 var(--pixel);color:#fff3d4;text-shadow:0 2px #151632
+.avatar .pixel-character {
+  position:absolute;inset:0;image-rendering:pixelated;
+  background:url(/pixel/characters.webp) no-repeat 0 var(--row)/1600% 900%
+}
+@keyframes character-idle {
+  0%,48%,95% {background-position-y:var(--row)}
+  45% {background-position-y:calc(var(--row) + 37.5%)}
+  91% {background-position-y:calc(var(--row) + 75%)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .seat-tag .pixel-character {animation:character-idle 5s steps(1) infinite}
 }
 .avatar.seat-portrait:has(>.avatar) {background:none}
 .avatar.seat-portrait>.avatar,.stage .seat-tag .seat-portrait>.avatar {position:absolute;inset:0;width:100%;filter:none}
 .seat-portrait img {opacity:0}
 .seat-portrait img[data-ready=true] {opacity:1}
-.seat-portrait:has(>picture img[data-ready=true])>.pixel-initial {visibility:hidden}
+.seat-portrait:has(>picture img[data-ready=true])>.pixel-character {visibility:hidden}
 .room-person>.avatar {width:30px}
 .room-person>span:nth-child(2) {flex:1;min-width:0;overflow-wrap:anywhere}
 .inline-form>strong {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .join>strong {overflow-wrap:anywhere}
 @media (prefers-reduced-motion:no-preference){
   html:not([data-motion=off]) .seat-portrait img {transition:opacity .15s ease-out}
-  html:not([data-motion=off]) .own-avatar:has(>picture) .pixel-initial {animation:portrait-in .14s .18s backwards}
+  html:not([data-motion=off]) .own-avatar:has(>picture) .pixel-character {animation:portrait-in .14s .18s backwards}
 }
 @keyframes portrait-in {from {opacity:0}to {opacity:1}}
 .rank-person .avatar,.hand-history .avatar {width:26px;vertical-align:middle;align-self:center}

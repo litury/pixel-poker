@@ -7,6 +7,7 @@ const NAME_KEY = "jev-poker-name";
  */
 export function playerToken(): string {
   try {
+    localStorage.removeItem(NAME_KEY);
     let t = localStorage.getItem(TOKEN_KEY);
     if (!t) {
       localStorage.removeItem("pixel-archive-owner");
@@ -18,18 +19,4 @@ export function playerToken(): string {
     // Storage blocked (private mode): a per-tab token still works, just not across refreshes
     return (globalThis as { __jevToken?: string }).__jevToken ??= crypto.randomUUID() + crypto.randomUUID();
   }
-}
-
-export function savedName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export function saveName(_name: string) {
-  try {
-    localStorage.setItem(NAME_KEY, _name);
-  } catch {}
 }

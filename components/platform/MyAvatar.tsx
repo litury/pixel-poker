@@ -4,16 +4,14 @@ import { Avatar } from "@/components/cards";
 import { apiUrl,gamePlatform } from "@/lib/platform";
 import type { TableProfile } from "@/lib/room/protocol";
 import { usePortrait } from "./portrait";
-const colors = ["#494879", "#873c61", "#265c60", "#744735", "#414d87", "#7b3751"];
-function Monogram(_props: {
-  name: string;
-  seed: string;
-}) {
-  const hash = () => Array.from(_props.seed).reduce((total, letter) => total * 31 + letter.charCodeAt(0) >>> 0, 0);
-  const letter = () => _props.name.match(/[\p{L}\p{N}]/u)?.[0] ?? String.fromCharCode(65 + hash() % 26);
-  return <span aria-hidden class="pixel-initial" data-initial={Array.from(letter().toUpperCase())[0]} style={{
-    "background-color": colors[hash() % colors.length]
-  }} />;
+import { characterIndex } from "@/lib/room/character";
+function Character(_props: {name:string}) {
+  const index=()=>characterIndex(_props.name);
+  return <span aria-hidden class="pixel-character" style={{
+    "background-position-x":(index()%16)*100/15+"%",
+    "--row":Math.floor(index()/16)*12.5+"%",
+    "animation-delay":-(index()%15)/4+"s"
+  }}/>;
 }
 function Photo(_props: {
   url: string;
@@ -53,7 +51,7 @@ export function PlayerAvatar(_props: {
   const contentView = () => {
     if ((_props.crew ?? false) || !_props.photo && !_props.name) return <Avatar slot={_props.slot} crew={_props.crew ?? false} />;
     return <span class="avatar seat-portrait own-avatar" aria-hidden>
-    <Monogram name={_props.name ?? ""} seed={_props.name?.trim().split(/\s/)[0] || String(_props.slot)} />
+    <Character name={_props.name || String(_props.slot)} />
     {_props.photo && <Show keyed when={String(_props.photo)}>{_key => <Photo url={apiUrl(_props.photo!)} />}</Show>}
   </span>;
   };

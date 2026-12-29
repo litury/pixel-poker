@@ -2,7 +2,7 @@ import { watch } from "@/client/reactivity";
 import { createSignal, Show, onCleanup, onMount, type JSX } from "solid-js";
 import Script from "@/client/Script";
 import { usePathname, useRouter } from "@/client";
-import { bindBack, impact, initializeHostAsync, loginProof, refreshHostPortraitAsync, SDK_SOURCE } from "./host";
+import { bindBack, impact, initializeHostAsync, loginProof, SDK_SOURCE } from "./host";
 import { gamePlatform } from "@/lib/platform";
 import { startTrainingSync } from "@/client/trainingSync";
 export default function Platform(_props: { children: JSX.Element }) {
@@ -56,7 +56,6 @@ export default function Platform(_props: { children: JSX.Element }) {
       } else if (!started && SDK_SOURCE) {
         if ("Telegram" in window || "vkBridge" in window || "YaGames" in window) void initializeAsync();
       } else {
-        void refreshHostPortraitAsync(window).catch(() => {});
         window.dispatchEvent(new Event("pixel-table-identity"));
       }
     }

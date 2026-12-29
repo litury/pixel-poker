@@ -3,7 +3,7 @@ import { TableScreen } from "@/components/table";
 import { TableIdentity } from "@/components/platform/TableIdentity";
 import { RoomPanel } from "@/app/room/components";
 import { openRoomSocket } from "@/components/roomSocket";
-import { playerToken, savedName } from "@/lib/room/identity";
+import { playerToken } from "@/lib/room/identity";
 import { deepTable } from "@/lib/room/progress";
 import { currentLanguage } from "@/lib";
 import type { ClientMessage, ServerMessage } from "@/lib/room/protocol";
@@ -85,7 +85,7 @@ function TableRoom(_props: { code: string; skip?: string; change: (_key: string)
           notify(label + view.game.sb + "/" + view.game.bb, false);
         }
         if (!leaving && !view.mySeatId && !view.waitingForSeat) {
-          send({ type: "sit", name: savedName() || "P" + crypto.randomUUID().slice(0, 3).toUpperCase() });
+          send({ type: "sit", name: "Player" });
         }
       }
       applyRoomView(quick && view.game?.handOver && !view.mySeatId ? { ...view, game: null } : view);

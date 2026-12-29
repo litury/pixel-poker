@@ -1,10 +1,9 @@
 import { usePortrait } from "@/components/platform/portrait";
 import { rankedTable } from "@/lib/room/progress";
-import { gamePlatform } from "@/lib/platform";
 import { untrack, For, createMemo, createSignal, Show } from "solid-js";
 import { useText } from "@/components/locale";
 import { ConnectionIssue } from "@/components/roomSocket";
-import { playerToken, saveName, savedName } from "@/lib/room/identity";
+import { playerToken } from "@/lib/room/identity";
 import { division, levels, rankProgress, ROUNDS } from "@/lib/room/league";
 import { DUEL_SECONDS } from "@/lib/room/protocol";
 import { Leaderboard } from "./Leaderboard";
@@ -32,17 +31,14 @@ function League(_props: {
 }) {
   const model = {
     get name() {
-      return hosted() ? portrait()?.name || fallback : name();
+      return portrait()?.name || "Player";
     }
   };
   const textState = useText();
   const leagueState = useLeague(untrack(() => _props.token));
   const hash = useLocationHash();
   const friends = () => hash() === "friends";
-  const hosted = () => ["vk","telegram"].includes(gamePlatform()) || !!portrait()?.name;
   const portrait = usePortrait();
-  const fallback = gamePlatform() === "vk" ? "VK" : gamePlatform() === "telegram" ? "Telegram" : "Player";
-  const [name, rename] = createSignal(savedName());
   const [rules, setRules] = createSignal(false);
   const ready = createMemo(() => !!leagueState.view);
   const showResult = createMemo(() => {
@@ -122,13 +118,12 @@ function League(_props: {
       </> : <form class="join" onSubmit={event => {
           event.preventDefault();
           if (!model.name.trim() || !leagueState.online || !leagueState.view) return;
-          if (!hosted()) saveName(model.name.trim());
           leagueState.send({
             type: "queue",
-            name: hosted() ? fallback : model.name.trim()
+            name: model.name
           });
         }}>
-        {hosted() ? <strong>{model.name}</strong> : <input aria-label={textState.t("Имя в рейтинге")} placeholder={textState.t("Имя в рейтинге")} value={model.name} onInput={event => rename(event.target.value)} maxlength={16} />}
+        <strong>{model.name}</strong>
         <button class="key gold" disabled={!leagueState.online || !leagueState.view || !model.name.trim()}><Icon name="duel" />{textState.t("Найти соперника")}</button>
       </form>}
       {leagueState.error && <p role="alert">{leagueState.error}</p>}
