@@ -1,31 +1,60 @@
-name-template: 'Pixel Poker v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 tag-prefix: v
 include-commits: true
-change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS'
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE)'
 change-title-escapes: '\<*_`&#@'
 change-authors-exclude-bots: true
 categories:
-  - title: Fixes
+  - title: Breaking Changes
+    exclusive: true
     when:
-      label: bug
-  - title: Accessibility
+      - conventional: { breaking: true }
+      - label: breaking
+  - title: Core
+    exclusive: true
     when:
-      label: accessibility
-  - title: Features
+      - conventional: { scope: core }
+      - label: core
+  - title: Gameplay
+    exclusive: true
     when:
-      label: enhancement
-  - title: Maintenance
+      - conventional: { scopes: [gameplay, poker] }
+      - label: gameplay
+  - title: AI Coach
+    exclusive: true
     when:
-      labels: [dependencies, documentation]
+      - conventional: { scope: coach }
+      - label: coach
+  - title: Multiplayer
+    exclusive: true
+    when:
+      - conventional: { scopes: [multiplayer, room, league] }
+      - label: multiplayer
+  - title: UI/UX
+    exclusive: true
+    when:
+      - conventional: { scopes: [ui, ux] }
+      - labels: [ui, accessibility]
+  - title: Localization
+    exclusive: true
+    when:
+      - conventional: { scopes: [i18n, localization] }
+      - label: i18n
+  - title: Performance
+    exclusive: true
+    when:
+      - conventional: { type: perf }
+      - label: performance
+  - title: Fixed
+    exclusive: true
+    when:
+      - conventional: { type: fix }
+      - label: bug
+  - title: Infrastructure
+    exclusive: true
+    when:
+      - conventional: { types: [ci, build] }
+      - labels: [infrastructure, dependencies]
+  - title: Other changes
 template: |
-
-
-  <details>
-  <summary>Technical details</summary>
-
   $CHANGES
-
-  </details>
-
-  **Contributors:** $CONTRIBUTORS

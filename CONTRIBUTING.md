@@ -13,16 +13,17 @@ See [credits and rights](CREDITS.md).
 
 ## Release notes
 
-Write a short English PR title describing the change. Use the existing
-`enhancement`, `bug`, `accessibility`, `documentation` or `dependencies` label
-when applicable. Direct commits are also included.
+Write short English PR and commit titles, e.g. `feat(coach): explain pot odds`.
+Use scopes `core`, `gameplay`, `coach`, `multiplayer`, `ui` or `i18n`.
+Mark breaking changes with `!`. Unscoped `perf`, `fix`, `ci` and `build`
+also have dedicated sections. Direct commits and PRs are included once.
 
 For an untagged version in `package.json`, pushes to main refresh a GitHub
-draft. Write concise player-facing summaries in both `en` and `ru` in
-`lib/release-notes.json`. Both appear in the game and above the collapsible
-English technical notes on GitHub. Use **Draft game release** with **Preview**
-enabled to test formatting without changing the release.
-After the final push, review the draft, name it `vX.Y.Z · Short headline`
-and put player-facing changes first. Further pushes can replace edits.
+draft. Update `.github/release.json` with that version, a short English
+headline and a Russian summary. Keep player-facing translations separate
+in `lib/release-notes.json`. Use **Draft game release** with **Preview**
+enabled to test formatting without publishing. Review the draft after
+the final push. Keep the main technical changes visible, remove noise and
+check contributor credits. Further pushes can replace edits.
 Wait for the production deployment before pushing the matching tag.
 Publishing checks the deployed SHA and keeps the draft title and body.

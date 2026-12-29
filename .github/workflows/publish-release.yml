@@ -35,7 +35,9 @@ jobs:
           draft=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp |
             jq -er --arg tag "$GITHUB_REF_NAME" --arg sha "$GITHUB_SHA" '
               [.[][] | select(.draft and .tag_name == $tag and .target_commitish == $sha
-                and (.name | length > 0)
-                and (.body | contains("### English") and contains("### Русский")))] |
+                and (.name | startswith($tag + " · "))
+                and (.body | contains("[Full changelog]")
+                  and test("(?m)^- [^\\n]*[A-Za-z]")
+                  and test("### Что изменилось\\s+[^\\n]*[А-Яа-яЁё]")))] |
               if length == 1 then .[0].id else error("Missing or stale release draft") end')
           gh api "repos/$GITHUB_REPOSITORY/releases/$draft" -X PATCH -F draft=false --silent

@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - id: game
-        name: Validate bilingual notes and skip published versions
+        name: Validate GitHub release metadata and skip published versions
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEW: ${{ inputs.preview || false }}
@@ -32,26 +32,29 @@ jobs:
           set -euo pipefail
           version=$(jq -er '.version' package.json)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          jq -e '[.en, .ru] | all(type == "string" and test("\\S"))' lib/release-notes.json >/dev/null
           tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[].ref')
           if [[ "$PREVIEW" == true ]] || ! grep -Fxq "refs/tags/v$version" <<< "$tags"; then
+            jq -e --arg version "$version" '
+              .version == $version and (.title | test("[A-Za-z]")) and (.ru | test("[А-Яа-яЁё]"))
+            ' .github/release.json >/dev/null
             echo "version=$version" >> "$GITHUB_OUTPUT"
-            echo "notes=$(jq -c '{en, ru}' lib/release-notes.json)" >> "$GITHUB_OUTPUT"
+            echo "notes=$(jq -c '{title, ru}' .github/release.json)" >> "$GITHUB_OUTPUT"
           fi
       - uses: release-drafter/release-drafter@a8c0645c9a394340fc4c35b945a4c5d227fd82da
         if: steps.game.outputs.version != ''
         with:
           version: ${{ steps.game.outputs.version }}
+          name: v${{ steps.game.outputs.version }} · ${{ fromJSON(steps.game.outputs.notes).title }}
           tag: v${{ steps.game.outputs.version }}
           commitish: ${{ github.sha }}
           publish: false
           dry-run: ${{ inputs.preview || false }}
-          footer: '[Full changelog](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...${{ inputs.preview && github.sha || ''$RESOLVED_TAG'' }})'
-          header: |
-            [Web](https://pixelpoker.online) · [Telegram](https://t.me/PixelPokerGameBot?startapp) · [VK](https://vk.ru/games/app54982045)
-
-            ### English
-            ${{ fromJSON(steps.game.outputs.notes).en }}
-
-            ### Русский
+          footer: |
+            ### Что изменилось
             ${{ fromJSON(steps.game.outputs.notes).ru }}
+
+            **Contributors:** $CONTRIBUTORS
+
+            [Full changelog](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...${{ inputs.preview && github.sha || '$RESOLVED_TAG' }})
+
+            [Web](https://pixelpoker.online) · [Telegram](https://t.me/PixelPokerGameBot?startapp) · [VK](https://vk.ru/games/app54982045)
