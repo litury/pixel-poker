@@ -1,12 +1,14 @@
 import { watch, onMount } from "@/client/reactivity";
 import { createSignal, Show, onCleanup } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { useText } from "@/components/locale";
 import Script from "@/client/Script";
 import { usePathname, useRouter } from "@/client";
 import { bindBack, impact, initializeHostAsync, loginProof, SDK_SOURCE } from "./host";
 import { gamePlatform } from "@/lib/platform";
 import { startTrainingSync } from "@/client/trainingSync";
 export default function Platform(_props: { children: JSX.Element }) {
+  const text = useText();
   const telegram = gamePlatform() === "telegram";
   const router = useRouter();
   let started = false;
@@ -137,9 +139,9 @@ export default function Platform(_props: { children: JSX.Element }) {
         onError={() => setFailed(true)} onReady={() => void initializeAsync()} />
     }</Show>}
     <Show when={!telegram || ready()} fallback={<main class="lab" role="status">
-      <Show when={failed()} fallback="Вход через Telegram…">
-        Откройте игру в Telegram
-        <button class="mint" onClick={reload}>Повторить вход</button>
+      <Show when={failed()} fallback={text.t("Вход через Telegram…")}>
+        {text.t("Откройте игру в Telegram")}
+        <button class="mint" onClick={reload}>{text.t("Повторить вход")}</button>
       </Show>
     </main>}>{_props.children}</Show>
   </>;

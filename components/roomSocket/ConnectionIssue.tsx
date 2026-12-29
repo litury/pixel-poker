@@ -1,12 +1,13 @@
 import { createSignal } from "solid-js";
 import { watch } from "@/client/reactivity";
-import {currentLanguage} from "@/lib/language";
+import { useText } from "@/components/locale";
 import {gamePlatform} from "@/lib/platform";
 export const [connectionError, setConnectionError] = createSignal("");
 export function ConnectionIssue(_props: {
   playing?: boolean;
 }) {
   const [delayed, setDelayed] = createSignal(false);
+  const text = useText();
   watch(() => [_props.playing], () => {
     setDelayed(false);
     const timer = setTimeout(() => setDelayed(true), _props.playing ? 8000 : 3500);
@@ -14,7 +15,7 @@ export function ConnectionIssue(_props: {
   });
   const contentView = () => {
     if (connectionError() === "incompatible_client") {
-      const english = currentLanguage() === "en";
+      const english = text.en;
       const mobile = ["android","ios"].includes(gamePlatform());
       return <div class="notice connection" role="alert">
         <strong>{english ? "Online play needs a compatible version" : "Для онлайна нужна совместимая версия"}</strong>
@@ -25,17 +26,17 @@ export function ConnectionIssue(_props: {
       </div>;
     }
     if (connectionError()) return <div class="notice connection" role="alert">
-      <strong>{connectionError()}</strong>
-      <button class="key gold" onClick={() => location.reload()}>Повторить вход</button>
-      <a class="small-link" href="/">В лобби</a>
+      <strong>{text.t(connectionError())}</strong>
+      <button class="key gold" onClick={() => location.reload()}>{text.t("Повторить вход")}</button>
+      <a class="small-link" href="/">{text.t("В лобби")}</a>
     </div>;
-    if (!delayed()) return _props.playing ?? false ? <span class="notice" role="status">Восстанавливаем связь…</span> : null;
+    if (!delayed()) return _props.playing ?? false ? <span class="notice" role="status">{text.t("Восстанавливаем связь…")}</span> : null;
     return <div class="notice connection" role="alert">
-    <strong>Нет связи с сервером</strong>
-    <span>{_props.playing ?? false ? "Игра продолжается. Пытаемся вернуться…" : "Пробуем подключиться снова…"}</span>
-    <button class="key gold" onClick={() => location.reload()}>Повторить</button>
-    <a class="small-link" href="/">В лобби</a>
-    {!(_props.playing ?? false) && <a class="small-link" href="/solo">Играть с ботами</a>}
+    <strong>{text.t("Нет связи с сервером")}</strong>
+    <span>{text.t(_props.playing ? "Игра продолжается. Пытаемся вернуться…" : "Пробуем подключиться снова…")}</span>
+    <button class="key gold" onClick={() => location.reload()}>{text.t("Повторить")}</button>
+    <a class="small-link" href="/">{text.t("В лобби")}</a>
+    {!(_props.playing ?? false) && <a class="small-link" href="/solo">{text.t("Играть с ботами")}</a>}
   </div>;
   };
   return <>{contentView()}</>;

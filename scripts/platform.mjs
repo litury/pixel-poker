@@ -24,7 +24,7 @@ try {
   server = await preview(config);
   browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL ?? "chrome" });
   for (const route of ["room/QUICK-PLAY", "league", "daily"]) {
-    const page = await browser.newPage();
+    const page = await browser.newPage({locale:"ru-RU"});
     page.setDefaultTimeout(6000);
     let attempts = 0;
     await page.route("https://telegram.org/**", async _route => {
@@ -87,6 +87,19 @@ try {
   });
   await lobby.goto(server.resolvedUrls.local[0]);
   await lobby.getByRole("button",{name:/Later|Позже/}).click();
+  const checkEnglish = async () => {
+    assert.equal(await lobby.locator("html").getAttribute("lang"), "en");
+    assert.doesNotMatch(await lobby.locator("body").innerText(), /\p{Script=Cyrillic}/u);
+  };
+  await checkEnglish();
+  await lobby.getByRole("button",{name:"How to play"}).click();
+  await lobby.getByText("Your cards",{exact:true}).waitFor();
+  await checkEnglish();
+  await lobby.keyboard.press("Escape");
+  await lobby.getByRole("button",{name:"History"}).click();
+  await lobby.getByText("Completed hands will appear here.").waitFor();
+  await checkEnglish();
+  await lobby.keyboard.press("Escape");
   await lobby.getByRole("button",{name:/Settings|Настройки/}).click();
   await lobby.getByRole("button",{name:/About|Об игре/}).click();
   await lobby.getByText(version,{exact:true}).waitFor();
@@ -168,7 +181,7 @@ try {
     assert.match(errors[0],/^Pixel Poker: coach error/);
     await practice.close();
   }
-  const broken = await browser.newPage();
+  const broken = await browser.newPage({locale:"ru-RU"});
   await broken.route("**/api/counters", _route => _route.fulfill({ status: 204 }));
   let failures = 0;
   await broken.route("https://telegram.org/**", _route => _route.fulfill({

@@ -32,11 +32,12 @@ function TakeOver(_props: {
   stop: () => void;
   delay?: keyof typeof autoDelay;
 }) {
+  const textState = useText();
   const settings = useContext(TableOptions);
   return <button class="key mint next-hand take-control" data-delay={_props.delay} style={{
     "animation-duration": _props.delay ? autoDelay[_props.delay] / (settings.fastAuto ? 2 : 1) + "ms" : undefined
   }} onClick={() => _props.stop()}>
-    <span>{_props.action}</span>Взять управление
+    <span>{_props.action}</span>{textState.en ? "Take control" : "Взять управление"}
   </button>;
 }
 export function ActionBar(_props: {
@@ -113,7 +114,7 @@ export function ActionBar(_props: {
         {_props.auto && <button class="key mint stop-auto" onClick={_props.takeOver}>{textState.en ? "Stop auto" : "Стоп авто"}</button>}
       </> : practice().hands === SERIES_LENGTH ? <div class="series-actions">
           <button class="key gold next-hand" onClick={startHand()}>{textState.t("Новая серия")}</button>
-          <a href="/league#friends">К друзьям ›</a>
+          <a href="/league#friends">{textState.en ? "Friends" : "К друзьям"} ›</a>
         </div> : <button class="key gold next-hand solo-deal" onClick={startHand()}><i aria-hidden="true" class="deck-strip" />{textState.en ? "Deal" : "Раздать"}</button>}
     </> : kind() === "solo" && currentGame.players.find(player => player.id === heroId())?.folded ? <button class="key next-hand" onClick={skipFoldedHand()}>{textState.t("Пропустить ходы ботов")}</button> : mine() ? <Show keyed when={String(currentGame.handNumber + ":" + currentGame.history.length)}>{_key => <Decision game={currentGame} />}</Show> : panelState.step ? null : <TableStatus actor={acting()?.id} name={panelState.actor} deadline={model.room?.turnDeadline} />}
   </div>;
@@ -143,7 +144,7 @@ function Preselect(_props: {
   });
   const contentView = () => {
     if (_props.mine || suspended()) return null;
-    return <button class="preselect" aria-pressed={armed() ? "true" : "false"} title="Отменится при изменении ставки" onClick={() => arm(!armed())}>
+    return <button class="preselect" aria-pressed={armed() ? "true" : "false"} title={textState.en ? "Canceled if the bet changes" : "Отменится при изменении ставки"} onClick={() => arm(!armed())}>
     {armed() ? "✓ " : ""}{_props.check ? textState.t("Авточек") : textState.t("Автопас")}
   </button>;
   };
@@ -207,7 +208,7 @@ function Decision(_props: {
   }, "call");
   const afterCall = () => pot(_props.game) + legal().callAmount;
   const presets = () => [legal().minRaiseTo, _props.game.currentBet + Math.round(afterCall() / 2), _props.game.currentBet + afterCall(), legal().maxRaiseTo];
-  const labels = () => ["Мин", "½ банка", "Банк", "Макс"];
+  const labels = () => textState.en ? ["Min", "½ pot", "Pot", "Max"] : ["Мин", "½ банка", "Банк", "Макс"];
   const valid = () => draft() === undefined || /^\d+$/.test(draft() ?? "") && Number(draft()) >= legal().minRaiseTo && Number(draft()) <= legal().maxRaiseTo;
   function choose(_value: number) {
     edit(undefined);
@@ -235,14 +236,14 @@ function Decision(_props: {
       }}>{textState.t("Олл-ин")} · {_props.game.players[_props.game.toAct].stack}</button>
   </>;
     if (raise()) return <>
-    <div class="wager" role="group" aria-label="Размер ставки" onKeyDown={event => {
+    <div class="wager" role="group" aria-label={textState.en ? "Bet size" : "Размер ставки"} onKeyDown={event => {
         if (event.key === "Escape") closeRaise();
       }}>
       <div class="presets">
         {<For each={presets()}>{(value, index) => <button disabled={value < legal().minRaiseTo || value > legal().maxRaiseTo} aria-pressed={valid() && model.amount === value ? "true" : "false"} onClick={() => choose(value)}>
           {labels()[index()]}
         </button>}</For>}
-        <input type="text" inputmode="numeric" aria-label="Точная ставка" aria-invalid={!valid() ? "true" : "false"} value={draft() ?? String(model.amount)} onFocus={event => event.target.select()} onInput={event => {
+        <input type="text" inputmode="numeric" aria-label={textState.en ? "Exact amount" : "Точная ставка"} aria-invalid={!valid() ? "true" : "false"} value={draft() ?? String(model.amount)} onFocus={event => event.target.select()} onInput={event => {
             const value = event.target.value;
             edit(value);
             if (/^\d+$/.test(value) && Number(value) >= legal().minRaiseTo && Number(value) <= legal().maxRaiseTo) change(Number(value));
@@ -252,14 +253,14 @@ function Decision(_props: {
       </div>
       <button ref={_element => {
           cancel.current = _element;
-        }} class="square cancel" aria-label="Отменить ставку" onClick={closeRaise}>×</button>
-      <button class="square" aria-label="Уменьшить" disabled={model.amount <= legal().minRaiseTo} onClick={() => choose(model.amount - 1)}>−</button>
+        }} class="square cancel" aria-label={textState.en ? "Cancel bet" : "Отменить ставку"} onClick={closeRaise}>×</button>
+      <button class="square" aria-label={textState.en ? "Decrease" : "Уменьшить"} disabled={model.amount <= legal().minRaiseTo} onClick={() => choose(model.amount - 1)}>−</button>
       <input ref={_element => {
           amountInput.current = _element;
-        }} type="range" min={legal().minRaiseTo} max={legal().maxRaiseTo} value={model.amount} aria-label="Сумма" disabled={legal().minRaiseTo === legal().maxRaiseTo} style={{
+        }} type="range" min={legal().minRaiseTo} max={legal().maxRaiseTo} value={model.amount} aria-label={textState.en ? "Amount" : "Сумма"} disabled={legal().minRaiseTo === legal().maxRaiseTo} style={{
           "background-size": 100 * (model.amount - legal().minRaiseTo) / Math.max(1, legal().maxRaiseTo - legal().minRaiseTo) + "% 7px,100% 11px"
         }} onInput={event => choose(Number(event.target.value))} />
-      <button class="square" aria-label="Увеличить" disabled={model.amount >= legal().maxRaiseTo} onClick={() => choose(model.amount + 1)}>+</button>
+      <button class="square" aria-label={textState.en ? "Increase" : "Увеличить"} disabled={model.amount >= legal().maxRaiseTo} onClick={() => choose(model.amount + 1)}>+</button>
       <button class="key gold submit-bet" disabled={!valid()} onClick={submit}>
         {!valid() ? legal().minRaiseTo + "…" + legal().maxRaiseTo : <>{allIn() ? textState.t("Олл-ин") : legal().isBet ? textState.t("Ставка") : textState.t("Рейз до")} <b><ChipStack amount={model.amount} />{model.amount}</b></>}
       </button>

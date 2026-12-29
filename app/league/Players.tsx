@@ -1,3 +1,5 @@
+import { playersMessages } from "./playersMessages";
+import { useText } from "@/components/locale";
 import { For } from "solid-js";
 import { createSignal, Show } from "solid-js";
 import { Disclosure, Icon, Popup, RankBadge } from "@/components/arcade";
@@ -18,30 +20,36 @@ function PublicStats(_props: {
   player: Rank;
   profile?: TableProfile;
 }) {
+  const textState = useText();
+  const copy = () => textState.messages(playersMessages);
   return <>
     <div class="player-summary">
     <SeatAvatar mine={false} profile={_props.profile} slot={_props.player.avatar ?? 0} />
     <div>
     <small>#{_props.player.id.slice(0, 6)}</small>
-    {!_props.player.guest && <b class="division"><RankBadge rating={_props.player.rating} />{division(_props.player.rating)} · {_props.player.rating} Elo</b>}
-    {_props.player.games > 0 && <span>Побед: {_props.player.wins} из {_props.player.games}{_props.player.games >= 10 && " · " + Math.round(_props.player.wins * 100 / _props.player.games) + "%"}</span>}
-    {_props.player.balance != null && <span><span class="chip" /> {chips(_props.player.balance)}{_props.player.profit != null && " · Прибыль " + signed(_props.player.profit)}</span>}
+    {!_props.player.guest && <b class="division"><RankBadge rating={_props.player.rating} />{textState.t(division(_props.player.rating))} · {_props.player.rating} Elo</b>}
+    {_props.player.games > 0 && <span>{copy().wins} {_props.player.wins} {copy().of} {_props.player.games}{_props.player.games >= 10 && " · " + Math.round(_props.player.wins * 100 / _props.player.games) + "%"}</span>}
+    {_props.player.balance != null && <span><span class="chip" /> {chips(_props.player.balance)}{_props.player.profit != null && copy().profit + signed(_props.player.profit)}</span>}
     </div></div>
     <Show keyed when={String(_props.player.id)}>{_key => <PublicStyle id={_props.player.id} />}</Show>
-    {!!_props.player.form?.length && <><small>Последние дуэли</small><div class="form-strip">{<For each={_props.player.form}>{score => <span data-score={score}>{score === 1 ? "П" : score === 0 ? "ПР" : "Н"}</span>}</For>}</div></>}
+    {!!_props.player.form?.length && <><small>{copy().recent}</small><div class="form-strip">{<For each={_props.player.form}>{score => <span data-score={score}>{score === 1 ? copy().win : score === 0 ? copy().loss : copy().draw}</span>}</For>}</div></>}
   </>;
 }
 function BlockButton(_props: {
   block: () => void;
 }) {
+  const textState = useText();
+  const copy = () => textState.messages(playersMessages);
   const [confirm, ask] = createSignal(false);
   return <button class="small-link block-player" onBlur={() => ask(false)} onClick={() => confirm() ? _props.block() : ask(true)}>
-    {confirm() ? "Да, заблокировать" : "Заблокировать"}
+    {confirm() ? copy().confirm : copy().block}
   </button>;
 }
 export function Players(_props: Props & {
   compact?: boolean;
 }) {
+  const textState = useText();
+  const copy = () => textState.messages(playersMessages);
   const [opened] = createSignal((() => typeof window !== "undefined" && location.hash === "#friends")());
   const contentView = () => {
     const {
@@ -53,7 +61,7 @@ export function Players(_props: Props & {
     const name = (_player: Rank) => profile(_player)?.displayName ?? _player.name;
     const avatar = (_player: Rank) => <SeatAvatar mine={false} profile={profile(_player)} slot={_player.avatar ?? 0} />;
     if (!own || !social || _props.view.waiting || selected?.guest) return selected ? <Popup menu title={name(selected)} close={() => _props.select()}>
-    <div class="player-card"><PublicStats player={selected} profile={profile(selected)} />{!selected.guest && <small>Сыграйте в Лиге, чтобы добавить друзей.</small>}</div>
+    <div class="player-card"><PublicStats player={selected} profile={profile(selected)} />{!selected.guest && <small>{copy().unlock}</small>}</div>
   </Popup> : null;
     const action = (_action: SocialAction, _id: string) => _props.send({
       type: "social",
@@ -68,48 +76,48 @@ export function Players(_props: Props & {
     const row = (_player: Rank) => {
       const available = () => social.available.includes(_player.id);
       return <Show keyed when={String(_player.id)}>{_key => <div class="person">
-      <button onClick={() => _props.select(_player)}>{avatar(_player)}<span>{name(_player)}<small>{_player.rating} Elo{available() ? " · В лиге" : ""}</small></span></button>
-      {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>Принять</button><button aria-label="Отклонить заявку" onClick={() => action("remove", _player.id)}>×</button></> : available() && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>Вызвать</button> : <button aria-label="Карточка игрока" onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
+      <button onClick={() => _props.select(_player)}>{avatar(_player)}<span>{name(_player)}<small>{_player.rating} Elo{available() ? copy().status : ""}</small></span></button>
+      {pending(_player.id) ? <><button onClick={() => action("request", _player.id)}>{copy().accept}</button><button aria-label={copy().declineRequest} onClick={() => action("remove", _player.id)}>×</button></> : available() && !social.outgoing && !social.incoming.length ? <button onClick={() => action("challenge", _player.id)}>{copy().challenge}</button> : <button aria-label={copy().card} onClick={() => _props.select(_player)}><Icon name="arrow" /></button>}
     </div>}</Show>;
     };
     return <>
     {<For each={social.incoming}>{entry => <div class="challenge">
-      <strong>{name(entry)} зовёт на дуэль без Elo</strong>
+      <strong>{name(entry)} {copy().invites}</strong>
       <div class="paired-actions">
-        <button class="key mint" onClick={() => action("accept", entry.id)}>Принять</button>
-        <button class="small-link" onClick={() => action("decline", entry.id)}>Отклонить</button>
+        <button class="key mint" onClick={() => action("accept", entry.id)}>{copy().accept}</button>
+        <button class="small-link" onClick={() => action("decline", entry.id)}>{copy().decline}</button>
       </div>
     </div>}</For>}
-    {social.outgoing && <button class="small-link" onClick={() => action("decline", social.outgoing!.id)}>Ждём {name(social.outgoing)} · Отменить</button>}
+    {social.outgoing && <button class="small-link" onClick={() => action("decline", social.outgoing!.id)}>{copy().waiting} {name(social.outgoing)} · {copy().cancel}</button>}
     {!(_props.compact ?? false) && recent && <div class="rivalry">
-      <button onClick={() => _props.select(recent)}>{avatar(recent)}{recent.meeting && <>Вы {recent.meeting.wins} : {recent.meeting.losses} </>}{name(recent)}</button>
-      {social.rematchReady && !social.outgoing && !social.incoming.length && <button onClick={() => action("challenge", recent.id)}>Реванш без Elo</button>}
+      <button onClick={() => _props.select(recent)}>{avatar(recent)}{recent.meeting && <>{copy().you} {recent.meeting.wins} : {recent.meeting.losses} </>}{name(recent)}</button>
+      {social.rematchReady && !social.outgoing && !social.incoming.length && <button onClick={() => action("challenge", recent.id)}>{copy().rematch}</button>}
     </div>}
-    {!(_props.compact ?? false) && <Disclosure label="Друзья" icon="friends" initial={opened() || !!social.pending.length} count={social.pending.length ? "Заявки: " + social.pending.length : social.contacts.length ? "В сети: " + social.available.length : undefined}>
-      {social.pending.length > 0 && <><h3>Заявки</h3>{social.pending.map(row)}</>}
-      {social.contacts.length ? social.contacts.map(row) : <p>Откройте карточку соперника после дуэли и отправьте заявку.</p>}
-      {!!social.recent.length && <><h3>Недавние соперники</h3>{social.recent.map(row)}</>}
-      {<For each={social.blocked}>{entry => <button class="small-link" onClick={() => action("unblock", entry.id)}>Разблокировать · {entry.name}</button>}</For>}
+    {!(_props.compact ?? false) && <Disclosure label={copy().friends} icon="friends" initial={opened() || !!social.pending.length} count={social.pending.length ? copy().requestsCount + social.pending.length : social.contacts.length ? copy().online + social.available.length : undefined}>
+      {social.pending.length > 0 && <><h3>{copy().requests}</h3>{social.pending.map(row)}</>}
+      {social.contacts.length ? social.contacts.map(row) : <p>{copy().addHint}</p>}
+      {!!social.recent.length && <><h3>{copy().opponents}</h3>{social.recent.map(row)}</>}
+      {<For each={social.blocked}>{entry => <button class="small-link" onClick={() => action("unblock", entry.id)}>{copy().unblock} · {entry.name}</button>}</For>}
     </Disclosure>}
     {selected && <Popup menu title={name(selected)} close={() => _props.select()}>
       <div class="player-card">
         <PublicStats player={selected} profile={profile(selected)} />
-        {friend(selected.id) && <small>{social.available.includes(selected.id) ? "В лиге" : "Сейчас недоступен"}</small>}
-        {meeting && <strong>Личный счёт: {meeting.wins} : {meeting.losses}{meeting.ties > 0 && <> · Ничьих: {meeting.ties}</>}</strong>}
+        {friend(selected.id) && <small>{social.available.includes(selected.id) ? copy().available : copy().offline}</small>}
+        {meeting && <strong>{copy().score} {meeting.wins} : {meeting.losses}{meeting.ties > 0 && <> · {copy().ties} {meeting.ties}</>}</strong>}
         {social.available.includes(selected.id) && !social.outgoing && !social.incoming.length && <button class="key mint" onClick={() => {
             action("challenge", selected.id);
             _props.select();
-          }}>Вызвать без Elo</button>}
-        {social.blocked.some(entry => entry.id === selected.id) ? <button class="key" onClick={() => action("unblock", selected.id)}>Разблокировать</button> : <>
+          }}>{copy().invite}</button>}
+        {social.blocked.some(entry => entry.id === selected.id) ? <button class="key" onClick={() => action("unblock", selected.id)}>{copy().unblock}</button> : <>
         <button class="key gold" onClick={() => action(friend(selected.id) || social.sent.includes(selected.id) ? "remove" : "request", selected.id)}>
-          {friend(selected.id) ? "Удалить из друзей" : pending(selected.id) ? "Принять заявку" : social.sent.includes(selected.id) ? "Отозвать заявку" : "Добавить в друзья"}
+          {friend(selected.id) ? copy().remove : pending(selected.id) ? copy().approve : social.sent.includes(selected.id) ? copy().withdraw : copy().add}
         </button>
         <div class="paired-actions">
-          <button class="small-link" aria-label={saved() ? "Убрать из избранного" : "В избранное"} aria-pressed={!!saved() ? "true" : "false"} onClick={() => _props.send({
+          <button class="small-link" aria-label={saved() ? copy().removeFavorite : copy().favorite} aria-pressed={!!saved() ? "true" : "false"} onClick={() => _props.send({
                 type: "follow",
                 id: selected.id,
                 enabled: !saved()
-              })}><Icon name="star" />{saved() ? "В избранном" : "В избранное"}</button>
+              })}><Icon name="star" />{saved() ? copy().saved : copy().favorite}</button>
           <Show keyed when={String(selected.id)}>{_key => <BlockButton block={() => {
                   action("block", selected.id);
                   _props.select();

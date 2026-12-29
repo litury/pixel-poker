@@ -1,3 +1,5 @@
+import { reviewMessages } from "./reviewMessages";
+import { useText } from "@/components/locale";
 import { watch } from "@/client/reactivity";
 import { createSignal } from "solid-js";
 import type { Replay } from "@/lib/training/archive";
@@ -7,6 +9,9 @@ import { Faces } from "./ReviewTools";
 export function Playback(_props: {
   data: Replay;
 }) {
+  const textState = useText();
+  const copy = () => textState.messages(reviewMessages);
+  const player = (_name: string) => _name === "Вы" ? textState.t(_name) : _name;
   const model = {
     get step() {
       return step();
@@ -33,9 +38,9 @@ export function Playback(_props: {
   });
   return <div class="playback">
     <Faces hole={_props.data.hole} board={_props.data.board.slice(0, count())} />
-    <div class="replay-caption"><small>{model.event ? stages[model.event.street] : "Итог"}</small><small>{model.step + 1}/{end() + 1}</small></div>
-    <p>{model.event ? <>{_props.data.names[model.event.playerId]} · {describeMove(model.event)} <b>Банк {model.event.potAfter}</b></> : _props.data.paid.join(" · ")}</p>
-    <input type="range" aria-label="Ход повтора" min={0} max={end()} value={model.step} style={{
+    <div class="replay-caption"><small>{model.event ? textState.t(stages[model.event.street]) : copy().net}</small><small>{model.step + 1}/{end() + 1}</small></div>
+    <p>{model.event ? <>{player(_props.data.names[model.event.playerId])} · {describeMove(model.event, textState.en)} <b>{copy().pot} {model.event.potAfter}</b></> : _props.data.paid.map(entry => entry.replace(/^Вы /, player("Вы") + " ")).join(" · ")}</p>
+    <input type="range" aria-label={copy().step} min={0} max={end()} value={model.step} style={{
       "background-size": model.step * 100 / end() + "% 6px,100% 10px"
     }} onInput={event => {
       play(false);
@@ -45,16 +50,16 @@ export function Playback(_props: {
       <button class="square" disabled={!model.step} onClick={() => {
         play(false);
         seek(model.step - 1);
-      }} aria-label="Предыдущий ход"><Icon name="arrow" /></button>
+      }} aria-label={copy().previous}><Icon name="arrow" /></button>
       <button class="key mint" onClick={() => {
         const restart = model.step === end();
         if (restart) seek(0);
         play(restart || !playing());
-      }}><Icon name={playing() && model.step !== end() ? "pause" : "play"} />{model.step === end() ? "Сначала" : playing() ? "Пауза" : "Повтор"}</button>
+      }}><Icon name={playing() && model.step !== end() ? "pause" : "play"} />{model.step === end() ? copy().restart : playing() ? copy().pause : copy().play}</button>
       <button class="square" disabled={model.step === end()} onClick={() => {
         play(false);
         seek(model.step + 1);
-      }} aria-label="Следующий ход"><Icon name="arrow" /></button>
+      }} aria-label={copy().nextMove}><Icon name="arrow" /></button>
     </div>
   </div>;
 }

@@ -1,3 +1,4 @@
+import { playersMessages } from "./playersMessages";
 import { usePortrait } from "@/components/platform/portrait";
 import { rankedTable } from "@/lib/room/progress";
 import { untrack, For, createMemo, createSignal, Show } from "solid-js";
@@ -18,9 +19,11 @@ import { MyAvatar } from "@/components/platform/MyAvatar";
 export default function LeaguePage(_props: {
   ranking?: boolean;
 }) {
+  const textState = useText();
+  const copy = () => textState.messages(playersMessages);
   const token = () => playerToken();
   const contentView = () => {
-    if (!token()) return <MenuLoading label={_props.ranking ?? false ? "Рейтинг" : "Лига"} />;
+    if (!token()) return <MenuLoading label={_props.ranking ?? false ? copy().ranking : copy().league} />;
     return <TableIdentity><League token={token()} ranking={_props.ranking ?? false} /></TableIdentity>;
   };
   return <>{contentView()}</>;
@@ -35,6 +38,7 @@ function League(_props: {
     }
   };
   const textState = useText();
+  const copy = () => textState.messages(playersMessages);
   const leagueState = useLeague(untrack(() => _props.token));
   const hash = useLocationHash();
   const friends = () => hash() === "friends";
@@ -68,7 +72,7 @@ function League(_props: {
     </div>}
     {leagueState.error && <span class="notice">{leagueState.error}</span>}
   </>;
-    if (!ready()) return <><MenuLoading label={_props.ranking ? "Рейтинг" : "Лига"} /><ConnectionIssue /></>;
+    if (!ready()) return <><MenuLoading label={_props.ranking ? copy().ranking : copy().league} /><ConnectionIssue /></>;
     const me = () => leagueState.view?.me;
     if (showResult()) {
       return <DuelResultScreen view={leagueState.view!} send={leagueState.send} online={leagueState.online} error={leagueState.error} change={leagueState.change} dismiss={() => {
@@ -107,11 +111,11 @@ function League(_props: {
         {panelState.me?.place && <span>№ {panelState.me.place}</span>}
       </div>
       {!!panelState.me?.games && rankInfo.next && <div class="rank-progress">
-        <span>{division(rankInfo.next)} · осталось {rankInfo.next - panelState.me.rating} Elo</span>
-        <progress aria-label={"До лиги " + division(rankInfo.next)} max={rankInfo.next - rankInfo.floor} value={Math.max(0, panelState.me.rating - rankInfo.floor)} />
+        <span>{textState.t(division(rankInfo.next))} · {copy().remaining} {rankInfo.next - panelState.me.rating} Elo</span>
+        <progress aria-label={copy().until + textState.t(division(rankInfo.next))} max={rankInfo.next - rankInfo.floor} value={Math.max(0, panelState.me.rating - rankInfo.floor)} />
       </div>}
       {_props.ranking ? null : leagueState.view?.waiting ? <>
-        <p role="status" class="searching"><Icon name="duel" />{!leagueState.online ? "Восстанавливаем связь…" : leagueState.view.online <= 1 ? "Ждём второго игрока…" : "Ищем соперника…"}</p>
+        <p role="status" class="searching"><Icon name="duel" />{!leagueState.online ? copy().reconnecting : leagueState.view.online <= 1 ? copy().second : copy().matching}</p>
         <button class="key" disabled={!leagueState.online} onClick={() => leagueState.send({
             type: "cancelQueue"
           })}>{textState.t("Отменить поиск")}</button>
@@ -127,14 +131,14 @@ function League(_props: {
         <button class="key gold" disabled={!leagueState.online || !leagueState.view || !model.name.trim()}><Icon name="duel" />{textState.t("Найти соперника")}</button>
       </form>}
       {leagueState.error && <p role="alert">{leagueState.error}</p>}
-      {!panelState.me && friends() && <p class="note">После первой дуэли можно добавить соперника в друзья.</p>}
+      {!panelState.me && friends() && <p class="note">{copy().after}</p>}
       {leagueState.view && <Show keyed when={String(String(friends()))}>{_key => <Players view={leagueState.view!} send={leagueState.send} selected={leagueState.selected} select={leagueState.selectPlayer} />}</Show>}
       {!_props.ranking && !leagueState.view?.waiting && <a class="small-link desktop-return" href="/ranking"><Icon name="trophy" />{textState.t("Таблица лидеров")}</a>}
-      {!_props.ranking && <Disclosure label="Как выиграть дуэль?" icon="info">
+      {!_props.ranking && <Disclosure label={copy().how} icon="info">
         <p>{textState.en ? "Bring 500 chips. Keep your final stack. Lead after six hands or win all chips to win the duel. Equal stacks draw." : "Каждый берёт 500 фишек и забирает свой итоговый стек. Побеждает тот, у кого больше фишек после шести раздач или кто забрал все фишки раньше. При равенстве ничья."}</p>
         <p>{textState.en ? "If you quit or time out, your opponent takes the current pot. Rematches are free." : "При сдаче или поражении по времени текущий банк получает соперник. Реванш бесплатный."}</p>
         <p>{textState.en ? "First timeout: auto-check or fold. Two missed turns in a row or surrender lose the duel." : "Первый пропуск: авточек или пас. Два пропуска подряд или сдача означают поражение."}</p>
-        <p>Пропала связь? Вернитесь за 45 секунд.</p>
+        <p>{copy().disconnect}</p>
       </Disclosure>}
       {_props.ranking && <>
       {leagueState.view?.testLeague && <small class="note">{textState.en ? "Includes browser tests. Separate from live rankings." : "Здесь есть матчи автотестов. На основной рейтинг они не влияют."}</small>}
@@ -149,7 +153,7 @@ function League(_props: {
       </>}
     </section>
     <MenuDock>
-      {_props.ranking ? <a class="key gold" href="/league"><Icon name="duel" />{textState.t("К дуэли")}</a> : !leagueState.view?.waiting && <a class="key" href="/ranking"><Icon name="trophy" />{textState.t("Рейтинг")}</a>}
+      {_props.ranking ? <a class="key gold" href="/league"><Icon name="duel" />{textState.t("К дуэли")}</a> : !leagueState.view?.waiting && <a class="key" href="/ranking"><Icon name="trophy" />{textState.t(copy().ranking)}</a>}
     </MenuDock>
   </main>;
   };

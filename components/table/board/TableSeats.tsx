@@ -205,10 +205,10 @@ export function TableSeats(_props: SeatProps) {
           {model.over && model.room?.reactions?.[occupant().id] !== undefined ? <Show keyed when={String("reaction" + model.hand)}>{_key => <span class="table-emote" data-face={model.room!.reactions![occupant().id]}>{["Класс!", "Ого!", "GG"][model.room!.reactions![occupant().id]]}</span>}</Show> : _props.animate && model.over && position.winner && <Show keyed when={String("smile" + model.hand)}>{_key => <i class="pixel-fx fx-reaction" aria-hidden="true" />}</Show>}
           {face}
           <span class="identity"><span class="player-name">{position.seat?.profile?.displayName || (position.mine ? portrait()?.name || position.seat?.name || textState.t("Вы") : textState.playerName(occupant(), model.room))}</span>
-          <span class="stack" aria-label={"Фишки: " + occupant().stack}><span class="chip" />{contextState.blinds ? (occupant().stack / blinds).toLocaleString("ru-RU", {
+          <span class="stack" aria-label={(textState.en ? "Chips: " : "Фишки: ") + occupant().stack}><span class="chip" />{contextState.blinds ? (occupant().stack / blinds).toLocaleString("ru-RU", {
                 maximumFractionDigits: 1
               }) + " ББ" : <Show keyed when={String(model.hand + ":" + position.paid + ":" + _props.animate)}>{_key => <Counter amount={occupant().stack} paid={_props.animate ? position.paid ?? 0 : 0} delay={cashAt} />}</Show>}</span></span>
-          {model.game?.button === position.index && <small class="dealer" title="Дилер" aria-label="Дилер" />}
+          {model.game?.button === position.index && <small class="dealer" title={textState.en ? "Dealer" : "Дилер"} aria-label={textState.en ? "Dealer" : "Дилер"} />}
           {position.mode && !position.seat?.away && position.seat?.connected !== false && <Assistance mode={position.mode} />}
           <Show when={position.seat && !position.seat.isBot && (position.seat.away || !position.seat.connected || position.seat.leaving) && position.seat}>{entry =>
             <span class="role"><SeatStatus seat={entry()} /></span>}

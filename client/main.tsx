@@ -1,3 +1,5 @@
+import { screen } from "./screenMessages";
+import { useText } from "@/components/locale";
 import { render } from "@solidjs/web";
 import { Arcade } from "@/components/arcade";
 import { Platform } from "@/components/platform";
@@ -36,6 +38,8 @@ function follow(_event: MouseEvent) {
 }
 
 function App() {
+  const text = useText();
+  const copy = () => text.messages(screen);
   const reset=()=>{
     if(location.pathname==="/profile" || location.pathname==="/"){
       activeGame?.getState().resetOwner();
@@ -50,12 +54,12 @@ function App() {
   onCleanup(() => document.removeEventListener("click", follow));
   return <Show keyed when={path()}>{_path => {
     if (_path === "/") return <Lobby/>;
-    if (_path === "/solo") return <Loading fallback={<main class="lab">Загрузка…</main>}><Practice/></Loading>;
-    if (_path.startsWith("/room/")) return <Loading fallback={<main class="lab">Подключение…</main>}><Room code={_path.slice(6).toUpperCase()}/></Loading>;
-    if (_path === "/daily") return <Loading fallback={<main class="lab">Загрузка…</main>}><Daily/></Loading>;
+    if (_path === "/solo") return <Loading fallback={<main class="lab">{copy().loading}</main>}><Practice/></Loading>;
+    if (_path.startsWith("/room/")) return <Loading fallback={<main class="lab">{copy().connecting}</main>}><Room code={_path.slice(6).toUpperCase()}/></Loading>;
+    if (_path === "/daily") return <Loading fallback={<main class="lab">{copy().loading}</main>}><Daily/></Loading>;
     const page = _path.slice(1);
     const Screen = Object.hasOwn(pages, page) ? pages[page as keyof typeof pages] : Lobby;
-    return <Loading fallback={<main class="lab">Загрузка…</main>}><Screen/></Loading>;
+    return <Loading fallback={<main class="lab">{copy().loading}</main>}><Screen/></Loading>;
   }}</Show>;
 }
 
@@ -72,14 +76,16 @@ window.addEventListener("vite:preloadError", () => {
 });
 
 function recover(_error: unknown) {
+  const text = useText();
+  const copy = () => text.messages(screen);
   const diagnostic = reportFailure("screen", _error);
   return <main class="lab"><section class="frame" role="alert">
-    <h1>Не удалось открыть экран</h1>
-    <p>Произошла ошибка в игре. Обновите экран или вернитесь в лобби.</p>
-    <button class="key gold" onClick={() => location.reload()}>Обновить</button>
-    <button class="key" onClick={() => location.assign("/")}>В лобби</button>
+    <h1>{copy().failed}</h1>
+    <p>{copy().retry}</p>
+    <button class="key gold" onClick={() => location.reload()}>{copy().reload}</button>
+    <button class="key" onClick={() => location.assign("/")}>{copy().lobby}</button>
     <details>
-      <summary>Детали ошибки</summary>
+      <summary>{copy().details}</summary>
       <code style={{ "overflow-wrap": "anywhere", "user-select": "text" }}>
         {diagnostic}
       </code>

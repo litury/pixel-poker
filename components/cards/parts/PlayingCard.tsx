@@ -1,3 +1,4 @@
+import { useText } from "@/components/locale";
 import { RANKS, rankOf, SUITS, suitOf, SUIT_SYMBOL } from "@/lib/poker/cards";
 const pips = {
   s: "M6 0h2v2h2v2h2v2h2v4h-2v1H9V9H8v3h2v2H4v-2h2V9H5v2H2v-1H0V6h2V4h2V2h2z",
@@ -10,6 +11,7 @@ export function PlayingCard(_props: {
   delay?: number;
   highlight?: boolean;
 }) {
+  const textState = useText();
   const style = () => ({
     "animation-delay": (_props.delay ?? 0) + "ms"
   });
@@ -20,7 +22,7 @@ export function PlayingCard(_props: {
       }
     };
     const card=_props.card;
-    if (card === undefined || card < 0) return <span class="pc back-card" style={style()} aria-label="Закрытая карта" />;
+    if (card === undefined || card < 0) return <span class="pc back-card" style={style()} aria-label={textState.en ? "Face-down card" : "Закрытая карта"} />;
     const rank = () => RANKS[rankOf(card)];
     const suit = () => SUITS[suitOf(card)];
     const face = () => "JQK".indexOf(panelState.rank);

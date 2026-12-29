@@ -1,4 +1,4 @@
 {
-  "en": "Updated the game client to Solid 2. If the coach fails, autoplay stops and you can keep playing manually or restart the coach.",
-  "ru": "Перевели клиент на Solid 2. Если тренер даст сбой, автоход отключится. Можно продолжить вручную или вернуть тренера."
+  "en": "Improved English in the lobby, rules, hand history, practice, player profiles and table controls. Connection errors now follow your language setting.",
+  "ru": "Доработали английский перевод лобби, правил, истории, тренировок, профилей и кнопок за столом. Сообщения о проблемах со связью теперь учитывают выбранный язык."
 }

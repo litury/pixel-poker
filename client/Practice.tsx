@@ -2,10 +2,12 @@ import { createSignal, lazy, onCleanup, Show } from "solid-js";
 import { onMount } from "@/client/reactivity";
 import { useGame } from "@/store";
 import { readPractice } from "@/lib/training";
+import { useText } from "@/components/locale";
 
 const TableScreen = lazy(() => import("@/components/table").then(_module => ({default: _module.TableScreen})));
 
 export function Practice() {
+  const text = useText();
   const ready = () => useGame(_state => _state.kind === "solo");
   const [failed, setFailed] = createSignal(false);
   let suspended = false;
@@ -29,6 +31,6 @@ export function Practice() {
     });
   });
   return <Show when={!failed() && ready()} fallback={<main class="lab" role="status">
-    {failed() ? "Не удалось открыть тренировку." : "Подготовка стола…"} <a href="/">Лобби</a>
+    {text.t(failed() ? "Не удалось открыть тренировку." : "Подготовка стола…")} <a href="/">{text.t("Лобби")}</a>
   </main>}><TableScreen/></Show>;
 }

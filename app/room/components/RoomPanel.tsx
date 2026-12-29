@@ -42,7 +42,7 @@ export function RoomPanel(_props: {
       <div>{textState.en ? "Manual" : "Вручную"}<strong>{signed(currentRoom().session!.manual)}</strong></div>
       <div>{textState.en ? "Auto" : "Авто"}<strong>{signed(currentRoom().session!.auto)}</strong></div>
     </div>}
-    {currentRoom().quick && !panelState.me && <a href="/" class="small-link">В лобби</a>}
+    {currentRoom().quick && !panelState.me && <a href="/" class="small-link">{textState.en ? "Lobby" : "В лобби"}</a>}
     {!currentRoom().quick && !panelState.me && players() < 6 && <form class="inline-form" onSubmit={event => {
         event.preventDefault();
         if (!model.name.trim()) return;
@@ -54,33 +54,33 @@ export function RoomPanel(_props: {
         });
       }}>
       <strong>{model.name}</strong>
-      <select aria-label="Место за столом" value={picked() && !currentRoom().seats[Number(picked())] ? picked() : ""} onInput={event => pick(event.target.value)}>
-        <option value="">Любое</option>
+      <select aria-label={textState.en ? "Seat" : "Место за столом"} value={picked() && !currentRoom().seats[Number(picked())] ? picked() : ""} onInput={event => pick(event.target.value)}>
+        <option value="">{textState.en ? "Any" : "Любое"}</option>
         {<For each={currentRoom().seats}>{(seat, index) => !seat && <option value={index()}>№ {index() + 1}</option>}</For>}
       </select>
-      <button class="key gold" disabled={!model.name.trim()}>Сесть</button>
+      <button class="key gold" disabled={!model.name.trim()}>{textState.en ? "Sit down" : "Сесть"}</button>
     </form>}
-    {!currentRoom().quick && !panelState.me && players() === 6 && <span>Все места заняты. Можно наблюдать за игрой.</span>}
+    {!currentRoom().quick && !panelState.me && players() === 6 && <span>{textState.en ? "Table full. You can spectate." : "Все места заняты. Можно наблюдать за игрой."}</span>}
     {host() && <div class="inline-form">
       {players() < 6 && <button class="key" onClick={() => _props.send({
           type: "addBot"
-        })}>+ Бот</button>}
+        })}>{textState.en ? "+ Bot" : "+ Бот"}</button>}
       {!currentRoom().started && <button class="key gold" disabled={players() < 2} onClick={() => _props.send({
           type: "start"
-        })}>Начать</button>}
+        })}>{textState.en ? "Start" : "Начать"}</button>}
     </div>}
-    {panelState.me && !host() && !currentRoom().started && !currentRoom().quick && <span>Ждём, пока ведущий начнёт игру</span>}
+    {panelState.me && !host() && !currentRoom().started && !currentRoom().quick && <span>{textState.en ? "Waiting for the host to start" : "Ждём, пока ведущий начнёт игру"}</span>}
     {panelState.me?.away && <button class="key mint" onClick={() => _props.send({
         type: "back"
-      })}>Вернуться</button>}
-    {panelState.me && <Disclosure initial={currentRoom().started} label="Участники" icon="friends">
+      })}>{textState.en ? "Rejoin" : "Вернуться"}</button>}
+    {panelState.me && <Disclosure initial={currentRoom().started} label={textState.en ? "Players" : "Участники"} icon="friends">
       {<For each={currentRoom().seats}>{(seat, index) => seat && <Show keyed when={String(seat.seatId)}>{_key => <div class="sizes room-person">
         <SeatAvatar mine={seat === panelState.me} crew={seat.isBot} personality={seat.personality} profile={seat.profile} slot={index()} />
-        <span>{seat.profile?.displayName ?? seat.name} <small>{[seat.isBot ? "Бот" : seat.seatId === currentRoom().hostSeatId ? "Ведущий" : "", seat.auto ? "Автоход" : seat.coached ? "С тренером" : ""].filter(Boolean).join(" · ")}</small></span>
+        <span>{seat.profile?.displayName ?? seat.name} <small>{[seat.isBot ? (textState.en ? "Bot" : "Бот") : seat.seatId === currentRoom().hostSeatId ? (textState.en ? "Host" : "Ведущий") : "", seat.auto ? (textState.en ? "Autoplay" : "Автоход") : seat.coached ? (textState.en ? "With coach" : "С тренером") : ""].filter(Boolean).join(" · ")}</small></span>
         {host() && seat !== panelState.me && <button class="small-link" disabled={seat.leaving} onClick={() => _props.send({
                 type: seat.isBot ? "removeBot" : "kick",
                 seatId: seat.seatId
-              })}>{seat.leaving ? "Выходит" : "Убрать"}</button>}
+              })}>{seat.leaving ? (textState.en ? "Leaving" : "Выходит") : (textState.en ? "Remove" : "Убрать")}</button>}
       </div>}</Show>}</For>}
     </Disclosure>}
   </section>;

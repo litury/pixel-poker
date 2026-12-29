@@ -39,18 +39,19 @@ function SkipNote(_props: {
 export function Results(_props: {
   replay: Replay;
 }) {
+  const textState = useText();
   const contentView = () => {
     if (!_props.replay.results?.length) return null;
     const total = () => (_props.replay.results ?? []).reduce((sum, result) => sum + result.amount, 0);
-    return <Disclosure label="Выплаты" icon="trophy" count={"Банк " + total()}>
+    return <Disclosure label={textState.en ? "Payouts" : "Выплаты"} icon="trophy" count={textState.t("Банк") + " " + total()}>
     {<For each={_props.replay.results}>{(result, index) => <section>
-      {_props.replay.results!.length > 1 && <small>{index() ? "Доп. банк " + index() : "Основной банк"} · {result.amount}</small>}
+      {_props.replay.results!.length > 1 && <small>{index() ? (textState.en ? "Side pot " : "Доп. банк ") + index() : textState.en ? "Main pot" : "Основной банк"} · {result.amount}</small>}
       {<For each={result.winners}>{id => {
               const hole = _props.replay.shown[id];
               const five = hole ? bestFive([...hole, ..._props.replay.board]) : [];
               return <div>
           <div class="decision-grade"><span>{_props.replay.names[id]}</span><b class="profit">{payout(result, id)}</b></div>
-          {!!five.length && <><small>{combinationOf(five).name}</small><div class="board winning-five">{<For each={five}>{card => <PlayingCard card={card} />}</For>}</div></>}
+          {!!five.length && <><small>{textState.t(combinationOf(five).name)}</small><div class="board winning-five">{<For each={five}>{card => <PlayingCard card={card} />}</For>}</div></>}
         </div>;
             }}</For>}
     </section>}</For>}
@@ -294,12 +295,12 @@ export function PokerTable(_props: {
   const winningHand = () => highlighted().length ? combinationOf(highlighted()).name : model.stage === "showdown" ? "Вскрытие" : "Без вскрытия";
   return <section ref={_element => {
     stageRef.current = _element;
-  }} data-level={level() || undefined} class={"stage" + (highlighted().length ? " revealed" : "") + (!model.over && raised() && added() >= 20 ? " big-raise" : "") + (tension() ? " tension" : "")} aria-label="Стол">
+  }} data-level={level() || undefined} class={"stage" + (highlighted().length ? " revealed" : "") + (!model.over && raised() && added() >= 20 ? " big-raise" : "") + (tension() ? " tension" : "")} aria-label={textState.en ? "Table" : "Стол"}>
     <div class="rail"><div class="cloth" /></div>
     {!model.over && raised() && added() < 20 && model.action !== "allin" && <Show keyed when={String(model.actionKey)}>{_key => <div aria-hidden="true" class="felt-wave" />}</Show>}
     <div class="community">
       {model.game ? <>
-        {model.over && model.hero ? <Show keyed when={String("result" + model.hand)}>{_key => <div role="status" aria-label={model.outcome + ", изменение вашего стека " + model.net} class={"bank outcome " + (model.victory ? "won" : model.shared ? "split" : model.hero?.folded || model.net === 0 ? "neutral" : "lost") + (rare() || model.tier === 3 ? " premium" : model.tier === 2 ? " major" : "")}>
+        {model.over && model.hero ? <Show keyed when={String("result" + model.hand)}>{_key => <div role="status" aria-label={model.outcome + (textState.en ? ", stack change " : ", изменение вашего стека ") + model.net} class={"bank outcome " + (model.victory ? "won" : model.shared ? "split" : model.hero?.folded || model.net === 0 ? "neutral" : "lost") + (rare() || model.tier === 3 ? " premium" : model.tier === 2 ? " major" : "")}>
           {model.victory && <i class="prize-crown" aria-hidden="true" />}<span class="result-label">{model.outcome}</span>
           {animate() && highlighted().length > 0 && <i class="pixel-fx fx-combo" aria-hidden="true" />}
           {!model.hero?.folded && model.net !== 0 && <><b aria-hidden="true" style={{
@@ -316,7 +317,7 @@ export function PokerTable(_props: {
           })}</div>
         {!model.room && model.skipped && model.skipped.hand === model.hand && !model.over && model.stage === "preflop" && <Show keyed when={String(model.hand)}>{_key => <SkipNote summary={model.skipped!.summary} />}</Show>}
         <Show keyed when={String(model.hand + ":" + model.stage + ":" + model.over)}>{_key => <div class="street">{model.over ? textState.t(winningHand()) : <>{model.stage && textState.t(streets[model.stage])}{combination().name && !model.hero?.folded ? <> · <strong>{textState.t(combination().name)}</strong></> : teaching() && !model.hero?.folded && model.stage === "preflop" && hole().length === 2 && <> · {pocketName(hole(), textState.t)}</>}</>}</div>}</Show>
-      </> : model.room?.quick ? <div class="board">{Array.from({ length: 5 }, () => <span class="card-slot" />)}</div> : <div class="text-center">{model.room ? "Стол " + model.room.code : "Подключение…"}<br /><small>{model.room?.mySeatId ? "Вы за столом" : model.room ? "Выберите место" : ""}</small></div>}
+      </> : model.room?.quick ? <div class="board">{Array.from({ length: 5 }, () => <span class="card-slot" />)}</div> : <div class="text-center">{model.room ? textState.t("Стол") + " " + model.room.code : textState.en ? "Connecting…" : "Подключение…"}<br /><small>{model.room?.mySeatId ? textState.en ? "Seated" : "Вы за столом" : model.room ? textState.en ? "Choose a seat" : "Выберите место" : ""}</small></div>}
     </div>
     <TableSeats animate={animate()} highlighted={highlighted()} net={model.net} inspect={inspect} control={control} />
     {animate() && model.over && model.victory && <Show keyed when={String("prize" + model.hand)}>{_key => <i class={"pixel-fx " + (rare() || model.tier === 3 ? "fx-royal" : model.tier === 2 ? "fx-payout major-payout" : "fx-payout")} aria-hidden="true" />}</Show>}
@@ -355,7 +356,7 @@ export function PokerTable(_props: {
           {sample().hands >= 10 && (textState.en ? " · VPIP " : " · Вход в банк ") + Math.round(100 * sample().vpipHands / sample().hands) + "%"}
         </p>}</Show>
         <Show when={moves().length > 0}><Disclosure label={textState.en ? "This hand" : "Ходы раздачи"} icon="history">
-          <For each={moves()}>{event => <div class="decision-grade"><small>{textState.t(streets[event.street])}</small><span>{describeMove(event)}</span></div>}</For>
+          <For each={moves()}>{event => <div class="decision-grade"><small>{textState.t(streets[event.street])}</small><span>{describeMove(event, textState.en)}</span></div>}</For>
         </Disclosure></Show>
         {model.detail === heroId() && detailSeat()?.away && _props.resume && <button class="key mint" onClick={() => { inspect(""); _props.resume?.(); }}>{textState.en ? "Return to play" : "Вернуться к игре"}</button>}
       </Popup>
