@@ -1,0 +1,31 @@
+name-template: 'Pixel Poker v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+tag-prefix: v
+include-commits: true
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS'
+change-title-escapes: '\<*_`&#@'
+change-authors-exclude-bots: true
+categories:
+  - title: Fixes
+    when:
+      label: bug
+  - title: Accessibility
+    when:
+      label: accessibility
+  - title: Features
+    when:
+      label: enhancement
+  - title: Maintenance
+    when:
+      labels: [dependencies, documentation]
+template: |
+  <details>
+  <summary>Technical details</summary>
+
+  $CHANGES
+
+  </details>
+
+  **Contributors:** $CONTRIBUTORS
+
+  [Full changelog](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG)

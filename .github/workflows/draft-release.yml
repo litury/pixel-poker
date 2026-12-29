@@ -1,0 +1,56 @@
+name: Draft game release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview without creating or changing a draft
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  pull-requests: read
+concurrency:
+  group: game-release-notes
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.repository == 'litury/pixel-poker' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: game
+        name: Validate bilingual notes and skip published versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview || false }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version' package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          jq -e '[.en, .ru] | all(type == "string" and test("\\S"))' lib/release-notes.json >/dev/null
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[].ref')
+          if [[ "$PREVIEW" == true ]] || ! grep -Fxq "refs/tags/v$version" <<< "$tags"; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "notes=$(jq -c '{en, ru}' lib/release-notes.json)" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: release-drafter/release-drafter@a8c0645c9a394340fc4c35b945a4c5d227fd82da
+        if: steps.game.outputs.version != ''
+        with:
+          version: ${{ steps.game.outputs.version }}
+          tag: v${{ steps.game.outputs.version }}
+          commitish: ${{ github.sha }}
+          publish: false
+          dry-run: ${{ inputs.preview || false }}
+          header: |
+            [Web](https://pixelpoker.online) · [Telegram](https://t.me/PixelPokerGameBot?startapp) · [VK](https://vk.ru/games/app54982045)
+
+            ### English
+            ${{ fromJSON(steps.game.outputs.notes).en }}
+
+            ### Русский
+            ${{ fromJSON(steps.game.outputs.notes).ru }}
