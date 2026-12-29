@@ -1,6 +1,6 @@
 {
   "name": "pixel-poker",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "preview:server-test": "bash scripts/preview.sh test",
@@ -9,7 +9,7 @@
     "dev": "bash scripts/preview.sh",
     "dev:local": "bash scripts/preview.sh local",
     "build": "vite build",
-    "mobile:sync": "vite build --mode mobile --outDir build/mobile && cap sync",
+    "mobile:sync": "node scripts/mobile-version.mjs && vite build --mode mobile --outDir build/mobile && cap sync",
     "mobile:android": "npm run mobile:sync && cd android && ./gradlew assembleDebug",
     "mobile:ios": "npm run mobile:sync && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios build",
     "start": "bun server/src/index.ts",

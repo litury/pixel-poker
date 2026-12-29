@@ -1,0 +1,40 @@
+name: Publish game release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'litury/pixel-poker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify tag and successful main deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version' package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          test "$runs" -gt 0
+          curl -fsS --max-time 15 https://pixelpoker.online/health | jq -e --arg sha "$GITHUB_SHA" '.ok and .commit == $sha'
+      - name: Publish bilingual notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/notes.md"
+          echo '[Web](https://pixelpoker.online) · [Telegram](https://t.me/PixelPokerGameBot?startapp) · [VK](https://vk.ru/games/app54982045)' > "$notes"
+          jq -er '"\n" + .en + "\n\n" + .ru' lib/release-notes.json >> "$notes"
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases" | jq -r --arg tag "$GITHUB_REF_NAME" '.[] | select(.draft and .tag_name == $tag) | .id')
+          if [[ -n "$draft" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/$draft" -X PATCH -f tag_name="$GITHUB_REF_NAME" -f target_commitish="$GITHUB_SHA" -F body=@"$notes" -F draft=false --silent
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pixel Poker $GITHUB_REF_NAME" --notes-file "$notes"
+          fi

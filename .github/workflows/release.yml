@@ -41,6 +41,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node scripts/mobile-version.mjs --check
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3
