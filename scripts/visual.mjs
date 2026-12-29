@@ -24,6 +24,12 @@ async function openPage(viewport,locale="ru-RU"){
   const page=await browser.newPage({viewport,reducedMotion:"reduce",locale});
   page.setDefaultTimeout(12000);
   page.on("pageerror",error=>errors.push(error.message));
+  page.on("response",response=>{
+    const path=new URL(response.url()).pathname;
+    if(path.startsWith("/api/") && response.status()>=400){
+      console.log(path,response.status(),"retry-after",response.headers()["retry-after"]);
+    }
+  });
   page.on("console",message=>{
     if (/^Pixel Poker: (screen|coach) error/.test(message.text())) errors.push(message.text());
   });
@@ -237,8 +243,12 @@ async function privateSeatExitCheck(){
   try{
     for(const page of pages){
       await page.emulateMedia({reducedMotion:"no-preference"});
+      const ticket=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/ticket");
       await page.goto(base+"/room/EXIT3");
-      await page.locator(".room-panel form strong").filter({hasNotText:/^Player$/}).waitFor();
+      const response=await ticket;
+      const retry=response.status()===429 ? Number(response.headers()["retry-after"]) : 0;
+      assert.ok(Number.isFinite(retry) && retry>=0 && retry<=30);
+      await page.locator(".room-panel form strong").filter({hasNotText:/^Player$/}).waitFor({timeout:12000+retry*1000});
       if(page===third){
         await host.getByRole("button",{name:"Начать",exact:true}).hover();
         await host.mouse.down();
